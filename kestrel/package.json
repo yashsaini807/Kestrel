@@ -1,0 +1,36 @@
+{
+  "name": "kestrel",
+  "version": "1.0.0",
+  "description": "A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.",
+  "type": "module",
+  "bin": {
+    "kestrel": "./bin/kestrel.mjs"
+  },
+  "files": [
+    "bin",
+    "examples",
+    "README.md",
+    "LANGUAGE_SPEC.md",
+    "PUBLISHING_GUIDE.md"
+  ],
+  "scripts": {
+    "test": "node ./bin/kestrel.mjs examples/hello.kst && node ./bin/kestrel.mjs examples/errors_and_types.kst && node ./bin/kestrel.mjs examples/modules_demo.kst",
+    "check": "node ./bin/kestrel.mjs --check examples/tic_tac_toe.kst"
+  },
+  "keywords": [
+    "programming-language",
+    "compiler",
+    "interpreter",
+    "kestrel",
+    "kst"
+  ],
+  "author": "Kestrel Contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/kestrel"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

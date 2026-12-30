@@ -1,0 +1,15 @@
+// Recursive Fibonacci sequence in Kestrel
+fn fib(n: int) -> int {
+  if n <= 1 {
+    return n
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+
+let results = []
+for i in range(10) {
+  push(results, fib(i))
+}
+
+print("First 10 numbers:", join(results, ", "))
+print("Total sum:", sum(results))

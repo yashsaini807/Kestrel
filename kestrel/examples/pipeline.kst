@@ -1,0 +1,8 @@
+// Functional data pipelines with inline arrow functions
+fn keep_even(items) => filter(items, fn(n) => n % 2 == 0)
+fn square_all(items) => map(items, fn(n) => n * n)
+
+let total = [1, 2, 3, 4, 5, 6, 7, 8] |> keep_even |> square_all |> sum
+print("Sum of squared evens:", total)
+let stats = { "min": min([4, 16, 36, 64]), "max": max([4, 16, 36, 64]), "avg": total / 4 }
+print("Summary:", stats)

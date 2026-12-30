@@ -1,0 +1,24 @@
+// Classes, methods, and state in Kestrel
+class Checklist {
+  fn init(title) {
+    this.title = title
+    this.items = []
+  }
+
+  fn add(task) {
+    push(this.items, task)
+  }
+
+  fn show() {
+    print(this.title + " (" + str(len(this.items)) + " tasks)")
+    for item in this.items {
+      print("  - " + item)
+    }
+  }
+}
+
+let launch = Checklist("Kestrel v0.1.0 Launch")
+launch.add("Write clear syntax rules")
+launch.add("Export standalone CLI binary")
+launch.add("Publish package to npm")
+launch.show()

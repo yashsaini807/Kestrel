@@ -1,0 +1,6 @@
+{
+  "name": "Foundry",
+  "description": "Design, run, document, and publish your own programming language directly in the browser with a real compiler, interactive playground, and standalone CLI exporter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

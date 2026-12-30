@@ -1,0 +1,14 @@
+// Welcome to Kestrel — edit any line and press Run
+let language: str = "Kestrel"
+let stars: int = 100
+
+fn greet(name: str) -> str {
+  return "Hello, {name}! Welcome to Kestrel."
+}
+
+print(greet("Builder"))
+print("Language:", language, "| Target goal:", stars * 10, "developers")
+
+if stars >= 50 and not false {
+  print("Ready to publish your first release.")
+}

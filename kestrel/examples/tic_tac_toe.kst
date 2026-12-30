@@ -1,0 +1,99 @@
+// Tic-Tac-Toe game in Kestrel using the built-in function library
+let win_lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+
+fn cell_label(val, idx) {
+  if val == " " {
+    return str(idx + 1)
+  }
+  return val
+}
+
+fn draw_board(b) {
+  let labels = map(b, cell_label)
+  let rows = chunk(labels, 3)
+  let sep = repeat("-", 9)
+  print(" " + join(rows[0], " | "))
+  print(" " + sep)
+  print(" " + join(rows[1], " | "))
+  print(" " + sep)
+  print(" " + join(rows[2], " | "))
+}
+
+fn check_winner(b, player) {
+  return any(win_lines, fn(line) => all(line, fn(i) => b[i] == player))
+}
+
+fn open_squares(b) {
+  return filter(range(9), fn(i) => b[i] == " ")
+}
+
+fn find_winning_move(b, player) {
+  for pos in open_squares(b) {
+    let copy = slice(b, 0)
+    copy[pos] = player
+    if check_winner(copy, player) {
+      return pos
+    }
+  }
+  return null
+}
+
+fn pick_move(b, player, opponent) {
+  let win = find_winning_move(b, player)
+  if win != null {
+    return win
+  }
+  let block = find_winning_move(b, opponent)
+  if block != null {
+    return block
+  }
+  if b[4] == " " {
+    return 4
+  }
+  let corner = find([0, 2, 6, 8], fn(i) => b[i] == " ")
+  if corner != null {
+    return corner
+  }
+  return open_squares(b)[0]
+}
+
+fn play_game(custom_moves) {
+  let b = map(range(9), fn(i) => " ")
+  let player = "X"
+  let opponent = "O"
+  let turn = 0
+  print("=== Tic-Tac-Toe ===")
+  draw_board(b)
+  print("")
+  while len(open_squares(b)) > 0 {
+    let move = null
+    if turn < len(custom_moves) {
+      let candidate = custom_moves[turn]
+      if candidate >= 0 and candidate < 9 and b[candidate] == " " {
+        move = candidate
+      }
+    }
+    if move == null {
+      move = pick_move(b, player, opponent)
+    }
+    b[move] = player
+    turn += 1
+    print("Turn {turn}: {player} plays square {move + 1}")
+    draw_board(b)
+    print("")
+    if check_winner(b, player) {
+      print("Winner: {player} in {turn} moves!")
+      return player
+    }
+    let prev = player
+    player = opponent
+    opponent = prev
+  }
+  print("It is a draw!")
+  return "draw"
+}
+
+// Edit moves (0-8) to play your own game, or use [] for auto vs auto
+let moves = [0, 4, 8, 2, 6]
+let result = play_game(moves)
+print("Result:", result)

@@ -1,0 +1,5 @@
+// Multi-file module import demo
+import "./math_utils.kst"
+
+print("square(9) =", square(9))
+print("factorial(6) =", factorial(6))

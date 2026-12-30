@@ -1,0 +1,801 @@
+import type { KeywordKey, KeywordMap, LanguageConfig } from './types';
+
+export const KEYWORD_META: { key: KeywordKey; label: string; group: 'Bindings' | 'Control' | 'Values' | 'Logic' | 'Types' }[] = [
+  { key: 'let', label: 'Variable declaration', group: 'Bindings' },
+  { key: 'fn', label: 'Function definition', group: 'Bindings' },
+  { key: 'class', label: 'Class / type definition', group: 'Types' },
+  { key: 'this', label: 'Instance self reference', group: 'Types' },
+  { key: 'if', label: 'Conditional branch', group: 'Control' },
+  { key: 'elif', label: 'Else-if branch', group: 'Control' },
+  { key: 'else', label: 'Fallback branch', group: 'Control' },
+  { key: 'for', label: 'Loop over iterable', group: 'Control' },
+  { key: 'in', label: 'Iterable connector', group: 'Control' },
+  { key: 'while', label: 'Condition loop', group: 'Control' },
+  { key: 'return', label: 'Return from function', group: 'Control' },
+  { key: 'break', label: 'Exit loop early', group: 'Control' },
+  { key: 'continue', label: 'Skip to next iteration', group: 'Control' },
+  { key: 'end', label: 'Close block (keyword mode)', group: 'Control' },
+  { key: 'print', label: 'Console output keyword', group: 'Bindings' },
+  { key: 'true', label: 'Boolean true literal', group: 'Values' },
+  { key: 'false', label: 'Boolean false literal', group: 'Values' },
+  { key: 'null', label: 'Empty / null literal', group: 'Values' },
+  { key: 'and', label: 'Logical AND', group: 'Logic' },
+  { key: 'or', label: 'Logical OR', group: 'Logic' },
+  { key: 'not', label: 'Logical NOT', group: 'Logic' },
+  { key: 'try', label: 'Start error-handling block', group: 'Control' },
+  { key: 'catch', label: 'Handle raised error', group: 'Control' },
+  { key: 'finally', label: 'Always-run cleanup block', group: 'Control' },
+  { key: 'throw', label: 'Raise an error value', group: 'Control' },
+  { key: 'import', label: 'Load another source module', group: 'Bindings' },
+];
+
+export const LANGUAGE_PRESETS: LanguageConfig[] = [
+  {
+    id: 'kestrel',
+    name: 'Kestrel',
+    extension: 'kst',
+    cliCommand: 'kestrel',
+    version: '1.0.0',
+    author: 'Kestrel Contributors',
+    license: 'MIT',
+    tagline: 'A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.',
+    repoUrl: 'https://github.com/your-org/kestrel',
+    blockStyle: 'braces',
+    commentStyle: 'slash',
+    requireSemicolons: false,
+    pipeOperator: true,
+    typeAnnotations: true,
+    stringInterpolation: true,
+    keywords: {
+      let: 'let',
+      fn: 'fn',
+      if: 'if',
+      elif: 'elif',
+      else: 'else',
+      for: 'for',
+      in: 'in',
+      while: 'while',
+      return: 'return',
+      print: 'print',
+      true: 'true',
+      false: 'false',
+      null: 'null',
+      and: 'and',
+      or: 'or',
+      not: 'not',
+      break: 'break',
+      continue: 'continue',
+      class: 'class',
+      this: 'this',
+      end: 'end',
+      try: 'try',
+      catch: 'catch',
+      finally: 'finally',
+      throw: 'throw',
+      import: 'import',
+    },
+  },
+  {
+    id: 'pyre',
+    name: 'Pyre',
+    extension: 'pyr',
+    cliCommand: 'pyre',
+    version: '0.1.0',
+    author: 'Foundry Author',
+    license: 'MIT',
+    tagline: 'Clean indentation-first scripting built for clarity, automation, and fast prototyping.',
+    repoUrl: 'https://github.com/your-org/pyre',
+    blockStyle: 'indent',
+    commentStyle: 'hash',
+    requireSemicolons: false,
+    pipeOperator: true,
+    typeAnnotations: true,
+    stringInterpolation: true,
+    keywords: {
+      let: 'let',
+      fn: 'def',
+      if: 'if',
+      elif: 'elif',
+      else: 'else',
+      for: 'for',
+      in: 'in',
+      while: 'while',
+      return: 'return',
+      print: 'print',
+      true: 'True',
+      false: 'False',
+      null: 'None',
+      and: 'and',
+      or: 'or',
+      not: 'not',
+      break: 'break',
+      continue: 'continue',
+      class: 'class',
+      this: 'self',
+      end: 'end',
+      try: 'try',
+      catch: 'except',
+      finally: 'finally',
+      throw: 'raise',
+      import: 'import',
+    },
+  },
+  {
+    id: 'verge',
+    name: 'Verge',
+    extension: 'vrg',
+    cliCommand: 'verge',
+    version: '0.1.0',
+    author: 'Foundry Author',
+    license: 'Apache-2.0',
+    tagline: 'Explicit, brace-delimited language with optional static annotations for dependable apps.',
+    repoUrl: 'https://github.com/your-org/verge',
+    blockStyle: 'braces',
+    commentStyle: 'slash',
+    requireSemicolons: true,
+    pipeOperator: false,
+    typeAnnotations: true,
+    stringInterpolation: true,
+    keywords: {
+      let: 'var',
+      fn: 'func',
+      if: 'if',
+      elif: 'elseif',
+      else: 'else',
+      for: 'for',
+      in: 'in',
+      while: 'while',
+      return: 'return',
+      print: 'println',
+      true: 'true',
+      false: 'false',
+      null: 'null',
+      and: 'and',
+      or: 'or',
+      not: 'not',
+      break: 'break',
+      continue: 'continue',
+      class: 'class',
+      this: 'this',
+      end: 'end',
+      try: 'try',
+      catch: 'catch',
+      finally: 'finally',
+      throw: 'throw',
+      import: 'import',
+    },
+  },
+  {
+    id: 'loom',
+    name: 'Loom',
+    extension: 'lm',
+    cliCommand: 'loom',
+    version: '0.1.0',
+    author: 'Foundry Author',
+    license: 'MIT',
+    tagline: 'Expressive keyword-block syntax that reads like plain prose and ships anywhere Node runs.',
+    repoUrl: 'https://github.com/your-org/loom',
+    blockStyle: 'keywords',
+    commentStyle: 'hash',
+    requireSemicolons: false,
+    pipeOperator: true,
+    typeAnnotations: false,
+    stringInterpolation: true,
+    keywords: {
+      let: 'set',
+      fn: 'define',
+      if: 'if',
+      elif: 'otherwise_if',
+      else: 'else',
+      for: 'each',
+      in: 'in',
+      while: 'while',
+      return: 'give',
+      print: 'say',
+      true: 'yes',
+      false: 'no',
+      null: 'empty',
+      and: 'and',
+      or: 'or',
+      not: 'not',
+      break: 'stop',
+      continue: 'skip',
+      class: 'model',
+      this: 'self',
+      end: 'end',
+      try: 'attempt',
+      catch: 'rescue',
+      finally: 'always',
+      throw: 'fail',
+      import: 'use',
+    },
+  },
+];
+
+export const DEFAULT_LANGUAGE: LanguageConfig = LANGUAGE_PRESETS[0];
+
+export interface KeywordValidationIssue {
+  key: KeywordKey;
+  message: string;
+}
+
+export function validateKeywords(keywords: KeywordMap): KeywordValidationIssue[] {
+  const issues: KeywordValidationIssue[] = [];
+  const seen = new Map<string, KeywordKey>();
+  const identPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+  for (const meta of KEYWORD_META) {
+    const raw = (keywords[meta.key] ?? '').trim();
+    if (!raw) {
+      issues.push({ key: meta.key, message: `Keyword for "${meta.key}" cannot be empty.` });
+      continue;
+    }
+    if (!identPattern.test(raw)) {
+      issues.push({
+        key: meta.key,
+        message: `"${raw}" must start with a letter or underscore and contain only letters, digits, or underscores.`,
+      });
+      continue;
+    }
+    const existing = seen.get(raw);
+    if (existing) {
+      issues.push({
+        key: meta.key,
+        message: `"${raw}" conflicts with "${existing}". Every keyword must be unique.`,
+      });
+    } else {
+      seen.set(raw, meta.key);
+    }
+  }
+  return issues;
+}
+
+export interface ExampleProgram {
+  id: string;
+  title: string;
+  description: string;
+  build: (cfg: LanguageConfig) => string;
+}
+
+function fmtBlock(
+  cfg: LanguageConfig,
+  header: string,
+  bodyLines: string[],
+  indent = ''
+): string[] {
+  const inner = bodyLines.map((l) => `${indent}  ${l}`);
+  if (cfg.blockStyle === 'braces') {
+    return [`${indent}${header} {`, ...inner, `${indent}}`];
+  }
+  if (cfg.blockStyle === 'indent') {
+    return [`${indent}${header}:`, ...inner];
+  }
+  return [`${indent}${header}`, ...inner, `${indent}${cfg.keywords.end}`];
+}
+
+function stmtEnd(cfg: LanguageConfig): string {
+  return cfg.requireSemicolons ? ';' : '';
+}
+
+function cmt(cfg: LanguageConfig, text: string): string {
+  return cfg.commentStyle === 'hash' ? `# ${text}` : `// ${text}`;
+}
+
+export function buildHelloExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const typeStr = cfg.typeAnnotations ? ': str' : '';
+  const typeNum = cfg.typeAnnotations ? ': int' : '';
+  const retStr = cfg.typeAnnotations ? ' -> str' : '';
+  const greeting = cfg.stringInterpolation
+    ? `"Hello, {name}! Welcome to ${cfg.name}."`
+    : `"Hello, " + name + "! Welcome to ${cfg.name}."`;
+
+  const lines: string[] = [
+    cmt(cfg, `Welcome to ${cfg.name} — edit any line and press Run`),
+    `${k.let} language${typeStr} = "${cfg.name}"${s}`,
+    `${k.let} stars${typeNum} = 100${s}`,
+    '',
+    ...fmtBlock(cfg, `${k.fn} greet(name${typeStr})${retStr}`, [
+      `${k.return} ${greeting}${s}`,
+    ]),
+    '',
+    `${k.print}(greet("Builder"))${s}`,
+    `${k.print}("Language:", language, "| Target goal:", stars * 10, "developers")${s}`,
+    '',
+    ...fmtBlock(cfg, `${k.if} stars >= 50 ${k.and} ${k.not} ${k.false}`, [
+      `${k.print}("Ready to publish your first release.")${s}`,
+    ]),
+  ];
+  return lines.join('\n');
+}
+
+export function buildFibonacciExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const typeNum = cfg.typeAnnotations ? ': int' : '';
+  const retNum = cfg.typeAnnotations ? ' -> int' : '';
+
+  const ifPart =
+    cfg.blockStyle === 'braces'
+      ? [
+          `  ${k.if} n <= 1 {`,
+          `    ${k.return} n${s}`,
+          `  }`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `  ${k.if} n <= 1:`,
+          `    ${k.return} n${s}`,
+        ]
+      : [
+          `  ${k.if} n <= 1`,
+          `    ${k.return} n${s}`,
+          `  ${k.end}`,
+        ];
+
+  const fnLines =
+    cfg.blockStyle === 'braces'
+      ? [
+          `${k.fn} fib(n${typeNum})${retNum} {`,
+          ...ifPart,
+          `  ${k.return} fib(n - 1) + fib(n - 2)${s}`,
+          `}`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `${k.fn} fib(n${typeNum})${retNum}:`,
+          ...ifPart,
+          `  ${k.return} fib(n - 1) + fib(n - 2)${s}`,
+        ]
+      : [
+          `${k.fn} fib(n${typeNum})${retNum}`,
+          ...ifPart,
+          `  ${k.return} fib(n - 1) + fib(n - 2)${s}`,
+          `${k.end}`,
+        ];
+
+  return [
+    cmt(cfg, `Recursive Fibonacci sequence in ${cfg.name}`),
+    ...fnLines,
+    '',
+    `${k.let} results = []${s}`,
+    ...fmtBlock(cfg, `${k.for} i ${k.in} range(10)`, [
+      `push(results, fib(i))${s}`,
+    ]),
+    '',
+    `${k.print}("First 10 numbers:", join(results, ", "))${s}`,
+    `${k.print}("Total sum:", sum(results))${s}`,
+  ].join('\n');
+}
+
+export function buildClassExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const t = k.this;
+
+  const initMethod = fmtBlock(cfg, `${k.fn} init(title)`, [
+    `${t}.title = title${s}`,
+    `${t}.items = []${s}`,
+  ], '  ');
+
+  const addMethod = fmtBlock(cfg, `${k.fn} add(task)`, [
+    `push(${t}.items, task)${s}`,
+  ], '  ');
+
+  const showMethod = fmtBlock(cfg, `${k.fn} show()`, [
+    `${k.print}(${t}.title + " (" + str(len(${t}.items)) + " tasks)")${s}`,
+    ...fmtBlock(cfg, `${k.for} item ${k.in} ${t}.items`, [
+      `${k.print}("  - " + item)${s}`,
+    ]),
+  ], '  ');
+
+  const classLines =
+    cfg.blockStyle === 'braces'
+      ? [`${k.class} Checklist {`, ...initMethod, '', ...addMethod, '', ...showMethod, `}`]
+      : cfg.blockStyle === 'indent'
+      ? [`${k.class} Checklist:`, ...initMethod, '', ...addMethod, '', ...showMethod]
+      : [`${k.class} Checklist`, ...initMethod, '', ...addMethod, '', ...showMethod, `${k.end}`];
+
+  return [
+    cmt(cfg, `Classes, methods, and state in ${cfg.name}`),
+    ...classLines,
+    '',
+    `${k.let} launch = Checklist("${cfg.name} v${cfg.version} Launch")${s}`,
+    `launch.add("Write clear syntax rules")${s}`,
+    `launch.add("Export standalone CLI binary")${s}`,
+    `launch.add("Publish package to npm")${s}`,
+    `launch.show()${s}`,
+  ].join('\n');
+}
+
+export function buildFizzBuzzExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+
+  const cond =
+    cfg.blockStyle === 'braces'
+      ? [
+          `  ${k.if} n % 15 == 0 {`,
+          `    ${k.print}("FizzBuzz")${s}`,
+          `  } ${k.elif} n % 3 == 0 {`,
+          `    ${k.print}("Fizz")${s}`,
+          `  } ${k.elif} n % 5 == 0 {`,
+          `    ${k.print}("Buzz")${s}`,
+          `  } ${k.else} {`,
+          `    ${k.print}(n)${s}`,
+          `  }`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `  ${k.if} n % 15 == 0:`,
+          `    ${k.print}("FizzBuzz")${s}`,
+          `  ${k.elif} n % 3 == 0:`,
+          `    ${k.print}("Fizz")${s}`,
+          `  ${k.elif} n % 5 == 0:`,
+          `    ${k.print}("Buzz")${s}`,
+          `  ${k.else}:`,
+          `    ${k.print}(n)${s}`,
+        ]
+      : [
+          `  ${k.if} n % 15 == 0`,
+          `    ${k.print}("FizzBuzz")${s}`,
+          `  ${k.elif} n % 3 == 0`,
+          `    ${k.print}("Fizz")${s}`,
+          `  ${k.elif} n % 5 == 0`,
+          `    ${k.print}("Buzz")${s}`,
+          `  ${k.else}`,
+          `    ${k.print}(n)${s}`,
+          `  ${k.end}`,
+        ];
+
+  const loop =
+    cfg.blockStyle === 'braces'
+      ? [`${k.for} n ${k.in} range(1, 16) {`, ...cond, `}`]
+      : cfg.blockStyle === 'indent'
+      ? [`${k.for} n ${k.in} range(1, 16):`, ...cond]
+      : [`${k.for} n ${k.in} range(1, 16)`, ...cond, `${k.end}`];
+
+  return [cmt(cfg, 'Classic FizzBuzz using loops and conditionals'), ...loop].join('\n');
+}
+
+export function buildPipelineExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+
+  const fnEvenOnly =
+    cfg.blockStyle === 'braces'
+      ? `${k.fn} keep_even(items) => filter(items, ${k.fn}(n) => n % 2 == 0)${s}`
+      : cfg.blockStyle === 'indent'
+      ? `${k.fn} keep_even(items):\n  ${k.return} filter(items, ${k.fn}(n) => n % 2 == 0)${s}`
+      : `${k.fn} keep_even(items)\n  ${k.return} filter(items, ${k.fn}(n) => n % 2 == 0)${s}\n${k.end}`;
+
+  const fnSquareAll =
+    cfg.blockStyle === 'braces'
+      ? `${k.fn} square_all(items) => map(items, ${k.fn}(n) => n * n)${s}`
+      : cfg.blockStyle === 'indent'
+      ? `${k.fn} square_all(items):\n  ${k.return} map(items, ${k.fn}(n) => n * n)${s}`
+      : `${k.fn} square_all(items)\n  ${k.return} map(items, ${k.fn}(n) => n * n)${s}\n${k.end}`;
+
+  const compute = cfg.pipeOperator
+    ? `${k.let} total = [1, 2, 3, 4, 5, 6, 7, 8] |> keep_even |> square_all |> sum${s}`
+    : `${k.let} total = sum(square_all(keep_even([1, 2, 3, 4, 5, 6, 7, 8])))${s}`;
+
+  return [
+    cmt(cfg, 'Functional data pipelines with inline arrow functions'),
+    fnEvenOnly,
+    fnSquareAll,
+    '',
+    compute,
+    `${k.print}("Sum of squared evens:", total)${s}`,
+    `${k.let} stats = { "min": min([4, 16, 36, 64]), "max": max([4, 16, 36, 64]), "avg": total / 4 }${s}`,
+    `${k.print}("Summary:", stats)${s}`,
+  ].join('\n');
+}
+
+export function buildTicTacToeExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const interp = (txt: string, fallback: string) => (cfg.stringInterpolation ? txt : fallback);
+
+  const cellLabelFn = fmtBlock(cfg, `${k.fn} cell_label(val, idx)`, [
+    ...fmtBlock(cfg, `${k.if} val == " "`, [
+      `${k.return} str(idx + 1)${s}`,
+    ]),
+    `${k.return} val${s}`,
+  ]);
+
+  const drawBoardFn = fmtBlock(cfg, `${k.fn} draw_board(b)`, [
+    `${k.let} labels = map(b, cell_label)${s}`,
+    `${k.let} rows = chunk(labels, 3)${s}`,
+    `${k.let} sep = repeat("-", 9)${s}`,
+    `${k.print}(" " + join(rows[0], " | "))${s}`,
+    `${k.print}(" " + sep)${s}`,
+    `${k.print}(" " + join(rows[1], " | "))${s}`,
+    `${k.print}(" " + sep)${s}`,
+    `${k.print}(" " + join(rows[2], " | "))${s}`,
+  ]);
+
+  const checkWinnerFn = fmtBlock(cfg, `${k.fn} check_winner(b, player)`, [
+    `${k.return} any(win_lines, ${k.fn}(line) => all(line, ${k.fn}(i) => b[i] == player))${s}`,
+  ]);
+
+  const openSquaresFn = fmtBlock(cfg, `${k.fn} open_squares(b)`, [
+    `${k.return} filter(range(9), ${k.fn}(i) => b[i] == " ")${s}`,
+  ]);
+
+  const findWinMoveFn = fmtBlock(cfg, `${k.fn} find_winning_move(b, player)`, [
+    ...fmtBlock(cfg, `${k.for} pos ${k.in} open_squares(b)`, [
+      `${k.let} copy = slice(b, 0)${s}`,
+      `copy[pos] = player${s}`,
+      ...fmtBlock(cfg, `${k.if} check_winner(copy, player)`, [
+        `${k.return} pos${s}`,
+      ]),
+    ]),
+    `${k.return} ${k.null}${s}`,
+  ]);
+
+  const pickMoveFn = fmtBlock(cfg, `${k.fn} pick_move(b, player, opponent)`, [
+    `${k.let} win = find_winning_move(b, player)${s}`,
+    ...fmtBlock(cfg, `${k.if} win != ${k.null}`, [
+      `${k.return} win${s}`,
+    ]),
+    `${k.let} block = find_winning_move(b, opponent)${s}`,
+    ...fmtBlock(cfg, `${k.if} block != ${k.null}`, [
+      `${k.return} block${s}`,
+    ]),
+    ...fmtBlock(cfg, `${k.if} b[4] == " "`, [
+      `${k.return} 4${s}`,
+    ]),
+    `${k.let} corner = find([0, 2, 6, 8], ${k.fn}(i) => b[i] == " ")${s}`,
+    ...fmtBlock(cfg, `${k.if} corner != ${k.null}`, [
+      `${k.return} corner${s}`,
+    ]),
+    `${k.return} open_squares(b)[0]${s}`,
+  ]);
+
+  const playGameFn = fmtBlock(cfg, `${k.fn} play_game(custom_moves)`, [
+    `${k.let} b = map(range(9), ${k.fn}(i) => " ")${s}`,
+    `${k.let} player = "X"${s}`,
+    `${k.let} opponent = "O"${s}`,
+    `${k.let} turn = 0${s}`,
+    `${k.print}("=== Tic-Tac-Toe ===")${s}`,
+    `draw_board(b)${s}`,
+    `${k.print}("")${s}`,
+    ...fmtBlock(cfg, `${k.while} len(open_squares(b)) > 0`, [
+      `${k.let} move = ${k.null}${s}`,
+      ...fmtBlock(cfg, `${k.if} turn < len(custom_moves)`, [
+        `${k.let} candidate = custom_moves[turn]${s}`,
+        ...fmtBlock(cfg, `${k.if} candidate >= 0 ${k.and} candidate < 9 ${k.and} b[candidate] == " "`, [
+          `move = candidate${s}`,
+        ]),
+      ]),
+      ...fmtBlock(cfg, `${k.if} move == ${k.null}`, [
+        `move = pick_move(b, player, opponent)${s}`,
+      ]),
+      `b[move] = player${s}`,
+      `turn += 1${s}`,
+      `${k.print}(${interp('"Turn {turn}: {player} plays square {move + 1}"', '"Turn " + str(turn) + ": " + player + " plays square " + str(move + 1)')})${s}`,
+      `draw_board(b)${s}`,
+      `${k.print}("")${s}`,
+      ...fmtBlock(cfg, `${k.if} check_winner(b, player)`, [
+        `${k.print}(${interp('"Winner: {player} in {turn} moves!"', '"Winner: " + player + " in " + str(turn) + " moves!"')})${s}`,
+        `${k.return} player${s}`,
+      ]),
+      `${k.let} prev = player${s}`,
+      `player = opponent${s}`,
+      `opponent = prev${s}`,
+    ]),
+    `${k.print}("It is a draw!")${s}`,
+    `${k.return} "draw"${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Tic-Tac-Toe game in ${cfg.name} using the built-in function library`),
+    `${k.let} win_lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]${s}`,
+    '',
+    ...cellLabelFn,
+    '',
+    ...drawBoardFn,
+    '',
+    ...checkWinnerFn,
+    '',
+    ...openSquaresFn,
+    '',
+    ...findWinMoveFn,
+    '',
+    ...pickMoveFn,
+    '',
+    ...playGameFn,
+    '',
+    cmt(cfg, 'Edit moves (0-8) to play your own game, or use [] for auto vs auto'),
+    `${k.let} moves = [0, 4, 8, 2, 6]${s}`,
+    `${k.let} result = play_game(moves)${s}`,
+    `${k.print}("Result:", result)${s}`,
+  ].join('\n');
+}
+
+export function buildErrorDemoExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  return [
+    cmt(cfg, 'See how friendly compiler errors help beginners fix bugs fast'),
+    `${k.let} score = 95${s}`,
+    `${k.print}("Score:", score + unknown_bonus)${s}`,
+  ].join('\n');
+}
+
+export function buildErrorsAndTypesExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const typeInt = cfg.typeAnnotations ? ': int' : '';
+  const retInt = cfg.typeAnnotations ? ' -> int' : '';
+
+  const divideFn = fmtBlock(cfg, `${k.fn} safe_divide(a${typeInt}, b${typeInt})${retInt}`, [
+    ...fmtBlock(cfg, `${k.if} b == 0`, [
+      `${k.throw} "Cannot divide by zero"${s}`,
+    ]),
+    `${k.return} a / b${s}`,
+  ]);
+
+  const tryLines =
+    cfg.blockStyle === 'braces'
+      ? [
+          `${k.try} {`,
+          `  ${k.print}("10 / 2 =", safe_divide(10, 2))${s}`,
+          `  ${k.print}("10 / 0 =", safe_divide(10, 0))${s}`,
+          `} ${k.catch} err {`,
+          `  ${k.print}("Recovered:", err)${s}`,
+          `} ${k.finally} {`,
+          `  ${k.print}("Cleanup complete.")${s}`,
+          `}`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `${k.try}:`,
+          `  ${k.print}("10 / 2 =", safe_divide(10, 2))${s}`,
+          `  ${k.print}("10 / 0 =", safe_divide(10, 0))${s}`,
+          `${k.catch} err:`,
+          `  ${k.print}("Recovered:", err)${s}`,
+          `${k.finally}:`,
+          `  ${k.print}("Cleanup complete.")${s}`,
+        ]
+      : [
+          `${k.try}`,
+          `  ${k.print}("10 / 2 =", safe_divide(10, 2))${s}`,
+          `  ${k.print}("10 / 0 =", safe_divide(10, 0))${s}`,
+          `${k.catch} err`,
+          `  ${k.print}("Recovered:", err)${s}`,
+          `${k.finally}`,
+          `  ${k.print}("Cleanup complete.")${s}`,
+          `${k.end}`,
+        ];
+
+  return [
+    cmt(cfg, `Error handling (${k.try}/${k.catch}/${k.finally}), JSON, and runtime type checks`),
+    ...divideFn,
+    '',
+    ...tryLines,
+    '',
+    `${k.let} payload = json_stringify({ "language": "${cfg.name}", "version": "${cfg.version}", "ok": ${k.true} })${s}`,
+    `${k.print}("JSON:", payload)${s}`,
+    `${k.let} parsed = json_parse(payload)${s}`,
+    `${k.print}("Parsed version:", parsed["version"])${s}`,
+  ].join('\n');
+}
+
+export function buildMathUtilsModule(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const typeInt = cfg.typeAnnotations ? ': int' : '';
+  const retInt = cfg.typeAnnotations ? ' -> int' : '';
+  return [
+    cmt(cfg, `Reusable math module — import with ${k.import} "./math_utils.${sanitizeExtension(cfg.extension)}"`),
+    ...fmtBlock(cfg, `${k.fn} square(n${typeInt})${retInt}`, [
+      `${k.return} n * n${s}`,
+    ]),
+    '',
+    ...fmtBlock(cfg, `${k.fn} factorial(n${typeInt})${retInt}`, [
+      ...fmtBlock(cfg, `${k.if} n <= 1`, [`${k.return} 1${s}`]),
+      `${k.return} n * factorial(n - 1)${s}`,
+    ]),
+  ].join('\n');
+}
+
+export function buildModulesDemoExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const ext = sanitizeExtension(cfg.extension);
+  return [
+    cmt(cfg, `Multi-file module import demo`),
+    `${k.import} "./math_utils.${ext}"${s}`,
+    '',
+    `${k.print}("square(9) =", square(9))${s}`,
+    `${k.print}("factorial(6) =", factorial(6))${s}`,
+  ].join('\n');
+}
+
+export function buildWebServerExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const ext = sanitizeExtension(cfg.extension);
+  return [
+    cmt(cfg, `Real HTTP web server in ${cfg.name} — run with: ${sanitizeCli(cfg.cliCommand)} examples/server.${ext}`),
+    `${k.fn} handle(req) {`,
+    `  ${k.if} req.path == "/api/status" {`,
+    `    ${k.return} {`,
+    `      "status": 200,`,
+    `      "type": "application/json",`,
+    `      "body": json_stringify({ "language": "${cfg.name}", "version": "${cfg.version}", "ok": ${k.true} })`,
+    `    }`,
+    `  }`,
+    `  ${k.return} {`,
+    `    "status": 200,`,
+    `    "type": "text/html; charset=utf-8",`,
+    `    "body": "<h1>Hello from ${cfg.name}</h1><p>Try <a href='/api/status'>/api/status</a></p>"`,
+    `  }`,
+    `}`,
+    '',
+    `${k.let} port = num(env("PORT", "4000"))`,
+    `${k.print}("Starting ${cfg.name} server at http://localhost:{port}")`,
+    `serve(port, handle)`,
+  ].join('\n');
+}
+
+export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'tic_tac_toe',
+    title: 'Tic-Tac-Toe',
+    description: 'Complete game using chunk, any, all, find, slice, and smart AI.',
+    build: buildTicTacToeExample,
+  },
+  {
+    id: 'errors_and_types',
+    title: 'Errors, Types & JSON',
+    description: 'try/catch/finally, throw, runtime type checking, and JSON helpers.',
+    build: buildErrorsAndTypesExample,
+  },
+  {
+    id: 'hello',
+    title: 'Hello World',
+    description: 'Variables, functions, strings, and conditionals.',
+    build: buildHelloExample,
+  },
+  {
+    id: 'fibonacci',
+    title: 'Fibonacci',
+    description: 'Recursive functions, lists, and loops.',
+    build: buildFibonacciExample,
+  },
+  {
+    id: 'checklist',
+    title: 'Launch Checklist',
+    description: 'Classes, instance state, and methods.',
+    build: buildClassExample,
+  },
+  {
+    id: 'fizzbuzz',
+    title: 'FizzBuzz',
+    description: 'Ranges and chained conditional branches.',
+    build: buildFizzBuzzExample,
+  },
+  {
+    id: 'pipeline',
+    title: 'Data Pipeline',
+    description: 'Higher-order functions, maps, and pipe operator.',
+    build: buildPipelineExample,
+  },
+  {
+    id: 'error-demo',
+    title: 'Error Diagnostics',
+    description: 'Preview line-exact error reporting and hints.',
+    build: buildErrorDemoExample,
+  },
+];
+
+export function sanitizeExtension(ext: string): string {
+  return ext.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8) || 'lang';
+}
+
+export function sanitizeCli(cmd: string): string {
+  return cmd.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase().slice(0, 24) || 'mylang';
+}
