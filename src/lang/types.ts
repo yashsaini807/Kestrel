@@ -160,7 +160,7 @@ export interface SavedLanguage {
 
 export interface StdlibEntry {
   name: string;
-  category: 'Core' | 'Math' | 'Strings' | 'Collections' | 'System';
+  category: 'Core' | 'Math' | 'Strings' | 'Collections' | 'Data' | 'AI & Stats' | 'System';
   signature: string;
   description: string;
   exampleArgs: string;

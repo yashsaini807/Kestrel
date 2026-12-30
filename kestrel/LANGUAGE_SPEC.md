@@ -126,3 +126,28 @@ pipe        = or_expr { "|>" or_expr } ;
 | `args()` | System | Returns the list of command-line arguments passed after the script filename (CLI). |
 | `env(name, fallback?)` | System | Reads an environment variable with an optional fallback value (CLI). |
 | `serve(port, handlerFn)` | System | Starts an HTTP server calling handlerFn(req) for every request (standalone CLI). |
+| `csv_parse(text)` | Data | Parses CSV text (supporting quoted fields) into a list of row lists. |
+| `csv_stringify(rows)` | Data | Formats a list of row lists into valid CSV text with safe quoting. |
+| `regex_match(text, pattern, flags?)` | Data | Returns a list of substrings matching regular expression pattern (global by default). |
+| `regex_replace(text, pattern, replacement, flags?)` | Data | Replaces matches of regular expression pattern with replacement. |
+| `base64_encode(text)` | Data | Encodes a UTF-8 string as Base64. |
+| `base64_decode(encoded)` | Data | Decodes a Base64 string back into UTF-8 text. |
+| `hash(text)` | Data | Computes a fast deterministic hexadecimal FNV-1a digest of text. |
+| `db_open(name)` | Data | Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI). |
+| `db_set(store, key, value)` | Data | Stores any JSON-serializable value under key and persists it immediately. |
+| `db_get(store, key, fallback?)` | Data | Reads the stored value for key, or returns fallback (default null) if missing. |
+| `db_del(store, key)` | Data | Deletes key from the store and returns true if it existed. |
+| `db_keys(store)` | Data | Returns a list of all keys currently saved in store. |
+| `db_all(store)` | Data | Returns a map containing all key-value pairs stored in store. |
+| `mean(list)` | AI & Stats | Returns the arithmetic mean of a non-empty list of numbers. |
+| `median(list)` | AI & Stats | Returns the median value of a non-empty list of numbers. |
+| `variance(list)` | AI & Stats | Computes population variance across a non-empty list of numbers. |
+| `std_dev(list)` | AI & Stats | Computes population standard deviation across a list of numbers. |
+| `dot(vecA, vecB)` | AI & Stats | Computes the dot product of two equal-length numeric vectors. |
+| `cosine_sim(vecA, vecB)` | AI & Stats | Computes cosine similarity (-1 to 1) between two numeric embedding vectors. |
+| `normalize(list)` | AI & Stats | Min-max scales a list of numbers into the [0, 1] range. |
+| `linear_regression(xs, ys)` | AI & Stats | Fits an ordinary least-squares line and returns { slope, intercept, predict }. |
+| `http_get(url)` | System | Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI). |
+| `http_post(url, body, headers?)` | System | Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI). |
+| `parallel_get(urls)` | System | Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI). |
+| `sleep(ms)` | System | Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI). |

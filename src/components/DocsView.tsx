@@ -24,7 +24,7 @@ interface DocsViewProps {
   onTryCode: (title: string, code: string) => void;
 }
 
-const CATEGORIES: ('All' | StdlibEntry['category'])[] = ['All', 'Core', 'Math', 'Strings', 'Collections', 'System'];
+const CATEGORIES: ('All' | StdlibEntry['category'])[] = ['All', 'Core', 'Math', 'Strings', 'Collections', 'Data', 'AI & Stats', 'System'];
 
 export function DocsView({ config, onTryCode }: DocsViewProps) {
   const [query, setQuery] = useState('');

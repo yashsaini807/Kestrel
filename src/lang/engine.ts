@@ -1713,6 +1713,250 @@ export function createStdlibEnv(
     return JSON.stringify(args[0], null, indent);
   });
 
+  // Data & encoding helpers
+  def('csv_parse', (args) => {
+    const text = String(args[0] ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (!text.length) return [];
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field); field = '';
+      } else if (ch === '\n') {
+        row.push(field); field = '';
+        if (row.length > 1 || row[0] !== '') rows.push(row);
+        row = [];
+      } else {
+        field += ch;
+      }
+    }
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+    return rows;
+  });
+
+  def('csv_stringify', (args, line, col) => {
+    const rows = args[0];
+    if (!Array.isArray(rows)) throw new LangError('runtime', 'csv_stringify() expects a list of rows.', line, col);
+    return rows
+      .map((row) =>
+        (Array.isArray(row) ? row : [row])
+          .map((cell) => {
+            const s = cell === null || cell === undefined ? '' : String(cell);
+            return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+          })
+          .join(',')
+      )
+      .join('\n');
+  });
+
+  def('regex_match', (args, line, col) => {
+    try {
+      const flags = args[2] !== undefined && args[2] !== null ? String(args[2]) : 'g';
+      const re = new RegExp(String(args[1] ?? ''), flags.includes('g') ? flags : flags + 'g');
+      return String(args[0] ?? '').match(re) ?? [];
+    } catch (e) {
+      throw new LangError('runtime', `Invalid regex: ${e instanceof Error ? e.message : String(e)}`, line, col);
+    }
+  });
+
+  def('regex_replace', (args, line, col) => {
+    try {
+      const flags = args[3] !== undefined && args[3] !== null ? String(args[3]) : 'g';
+      const re = new RegExp(String(args[1] ?? ''), flags);
+      return String(args[0] ?? '').replace(re, String(args[2] ?? ''));
+    } catch (e) {
+      throw new LangError('runtime', `Invalid regex: ${e instanceof Error ? e.message : String(e)}`, line, col);
+    }
+  });
+
+  def('base64_encode', (args) => {
+    const bytes = new TextEncoder().encode(String(args[0] ?? ''));
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  });
+
+  def('base64_decode', (args, line, col) => {
+    try {
+      const bin = atob(String(args[0] ?? ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    } catch {
+      throw new LangError('runtime', 'base64_decode() received invalid Base64 input.', line, col);
+    }
+  });
+
+  def('hash', (args) => {
+    const str = String(args[0] ?? '');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  });
+
+  // Persistent key-value store (localStorage in browser, in-memory fallback in Node tests)
+  const memoryDbs = new Map<string, Record<string, unknown>>();
+  const safeDbName = (raw: unknown) =>
+    String(raw ?? 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
+  const loadDb = (name: string): Record<string, unknown> => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(`kestrel_db_${name}`);
+        return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      }
+    } catch {
+      // fall through to memory store
+    }
+    return memoryDbs.get(name) ?? {};
+  };
+  const saveDb = (name: string, data: Record<string, unknown>) => {
+    memoryDbs.set(name, data);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(`kestrel_db_${name}`, JSON.stringify(data));
+      }
+    } catch {
+      // ignore quota/storage errors
+    }
+  };
+  const getDbName = (store: unknown, fnName: string, line: number, col: number) => {
+    if (!store || typeof store !== 'object' || !('__db' in store)) {
+      throw new LangError('runtime', `${fnName}() expects a store created by db_open(name).`, line, col);
+    }
+    return safeDbName((store as { __db: string }).__db);
+  };
+
+  def('db_open', (args) => {
+    const name = safeDbName(args[0]);
+    if (!memoryDbs.has(name)) memoryDbs.set(name, loadDb(name));
+    return { __db: name, name };
+  });
+  def('db_set', (args, line, col) => {
+    const name = getDbName(args[0], 'db_set', line, col);
+    const data = loadDb(name);
+    data[String(args[1] ?? '')] = args[2] === undefined ? null : args[2];
+    saveDb(name, data);
+    return args[2] === undefined ? null : args[2];
+  });
+  def('db_get', (args, line, col) => {
+    const name = getDbName(args[0], 'db_get', line, col);
+    const data = loadDb(name);
+    const key = String(args[1] ?? '');
+    return Object.prototype.hasOwnProperty.call(data, key)
+      ? data[key]
+      : args[2] !== undefined
+      ? args[2]
+      : null;
+  });
+  def('db_del', (args, line, col) => {
+    const name = getDbName(args[0], 'db_del', line, col);
+    const data = loadDb(name);
+    const key = String(args[1] ?? '');
+    if (!Object.prototype.hasOwnProperty.call(data, key)) return false;
+    delete data[key];
+    saveDb(name, data);
+    return true;
+  });
+  def('db_keys', (args, line, col) => {
+    const name = getDbName(args[0], 'db_keys', line, col);
+    return Object.keys(loadDb(name));
+  });
+  def('db_all', (args, line, col) => {
+    const name = getDbName(args[0], 'db_all', line, col);
+    return { ...loadDb(name) };
+  });
+
+  // AI & Statistics helpers
+  const requireNumList = (v: unknown, fnName: string, line: number, col: number): number[] => {
+    if (!Array.isArray(v) || v.length === 0) {
+      throw new LangError('runtime', `${fnName}() expects a non-empty list of numbers.`, line, col);
+    }
+    return v.map((n) => requireNum(n, fnName, line, col));
+  };
+
+  def('mean', (args, line, col) => {
+    const xs = requireNumList(args[0], 'mean', line, col);
+    return xs.reduce((a, b) => a + b, 0) / xs.length;
+  });
+  def('median', (args, line, col) => {
+    const xs = [...requireNumList(args[0], 'median', line, col)].sort((a, b) => a - b);
+    const mid = Math.floor(xs.length / 2);
+    return xs.length % 2 === 0 ? (xs[mid - 1] + xs[mid]) / 2 : xs[mid];
+  });
+  def('variance', (args, line, col) => {
+    const xs = requireNumList(args[0], 'variance', line, col);
+    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return xs.reduce((acc, x) => acc + (x - m) * (x - m), 0) / xs.length;
+  });
+  def('std_dev', (args, line, col) => {
+    const xs = requireNumList(args[0], 'std_dev', line, col);
+    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return Math.sqrt(xs.reduce((acc, x) => acc + (x - m) * (x - m), 0) / xs.length);
+  });
+  def('dot', (args, line, col) => {
+    const a = requireNumList(args[0], 'dot', line, col);
+    const b = requireNumList(args[1], 'dot', line, col);
+    if (a.length !== b.length) throw new LangError('runtime', 'dot() vectors must have the same length.', line, col);
+    let total = 0;
+    for (let i = 0; i < a.length; i++) total += a[i] * b[i];
+    return total;
+  });
+  def('cosine_sim', (args, line, col) => {
+    const a = requireNumList(args[0], 'cosine_sim', line, col);
+    const b = requireNumList(args[1], 'cosine_sim', line, col);
+    if (a.length !== b.length) throw new LangError('runtime', 'cosine_sim() vectors must have the same length.', line, col);
+    let d = 0, ma = 0, mb = 0;
+    for (let i = 0; i < a.length; i++) {
+      d += a[i] * b[i]; ma += a[i] * a[i]; mb += b[i] * b[i];
+    }
+    const denom = Math.sqrt(ma) * Math.sqrt(mb);
+    return denom === 0 ? 0 : d / denom;
+  });
+  def('normalize', (args, line, col) => {
+    const xs = requireNumList(args[0], 'normalize', line, col);
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    if (hi === lo) return xs.map(() => 0);
+    return xs.map((x) => (x - lo) / (hi - lo));
+  });
+  def('linear_regression', (args, line, col) => {
+    const xs = requireNumList(args[0], 'linear_regression', line, col);
+    const ys = requireNumList(args[1], 'linear_regression', line, col);
+    if (xs.length !== ys.length) throw new LangError('runtime', 'linear_regression() lists must have equal length.', line, col);
+    const n = xs.length;
+    const mx = xs.reduce((a, b) => a + b, 0) / n;
+    const my = ys.reduce((a, b) => a + b, 0) / n;
+    let num = 0, den = 0;
+    for (let i = 0; i < n; i++) {
+      num += (xs[i] - mx) * (ys[i] - my);
+      den += (xs[i] - mx) * (xs[i] - mx);
+    }
+    const slope = den === 0 ? 0 : num / den;
+    const intercept = my - slope * mx;
+    const predict: Callable = {
+      __callable: true,
+      name: 'predict',
+      call: (pArgs, pLine, pCol) => slope * requireNum(pArgs[0], 'predict', pLine, pCol) + intercept,
+    };
+    return { slope, intercept, predict };
+  });
+
   const cliOnly = (name: string) => (_args: unknown[], line: number, col: number) => {
     throw new LangError(
       'runtime',
@@ -1728,6 +1972,10 @@ export function createStdlibEnv(
   def('args', cliOnly('args'));
   def('env', (_args) => (_args[1] !== undefined ? _args[1] : null));
   def('serve', cliOnly('serve'));
+  def('http_get', cliOnly('http_get'));
+  def('http_post', cliOnly('http_post'));
+  def('parallel_get', cliOnly('parallel_get'));
+  def('sleep', cliOnly('sleep'));
 
   return env;
 }

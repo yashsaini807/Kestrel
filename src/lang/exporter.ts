@@ -8,6 +8,7 @@ import {
   buildMathUtilsModule,
   buildModulesDemoExample,
   buildWebServerExample,
+  buildDataAndAiExample,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
@@ -62,12 +63,15 @@ export function buildStandaloneCLI(config: LanguageConfig): string {
  *   node ./bin/${cli}.mjs --compile hello.${ext}
  *   node ./bin/${cli}.mjs --eval '${config.keywords.print}("Hello")'
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import readline from 'node:readline';
 
 const CONFIG = ${cfgJson};
+const STDLIB_DOCS = ${JSON.stringify(STDLIB_ENTRIES.map((e) => ({ name: e.name, sig: e.signature, desc: e.description })))};
 
 function buildKwMap() {
   const m = new Map();
@@ -280,6 +284,126 @@ function createRuntime() {
   env.set('chunk', (l, size) => { const out = []; for (let i = 0; i < l.length; i += size) out.push(l.slice(i, i + size)); return out; });
   env.set('json_parse', (s) => JSON.parse(String(s)));
   env.set('json_stringify', (v, indent) => JSON.stringify(v, null, indent === null || indent === undefined ? undefined : Number(indent)));
+
+  // Data & encoding helpers
+  env.set('csv_parse', (raw) => {
+    const text = String(raw ?? '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');
+    if (!text.length) return [];
+    const rows = []; let row = []; let field = ''; let inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQ) {
+        if (ch === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+        else field += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') { row.push(field); field = ''; }
+      else if (ch === '\\n') { row.push(field); field = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+      else field += ch;
+    }
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+    return rows;
+  });
+  env.set('csv_stringify', (rows) => rows.map((r) => (Array.isArray(r) ? r : [r]).map((c) => {
+    const s = c === null || c === undefined ? '' : String(c);
+    return /[",\\n\\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\\n'));
+  env.set('regex_match', (s, pat, flags = 'g') => String(s ?? '').match(new RegExp(String(pat ?? ''), String(flags).includes('g') ? String(flags) : String(flags) + 'g')) ?? []);
+  env.set('regex_replace', (s, pat, rep, flags = 'g') => String(s ?? '').replace(new RegExp(String(pat ?? ''), String(flags)), String(rep ?? '')));
+  env.set('base64_encode', (s) => Buffer.from(String(s ?? ''), 'utf8').toString('base64'));
+  env.set('base64_decode', (s) => Buffer.from(String(s ?? ''), 'base64').toString('utf8'));
+  env.set('hash', (s) => {
+    const str = String(s ?? ''); let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  });
+
+  // Persistent JSON key-value store on disk (.kestrel-db/<name>.json)
+  const dbDir = path.resolve(process.cwd(), '.kestrel-db');
+  const safeDb = (raw) => String(raw ?? 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
+  const dbFile = (name) => path.join(dbDir, safeDb(name) + '.json');
+  const loadDb = (name) => {
+    const fp = dbFile(name);
+    if (!fs.existsSync(fp)) return {};
+    try { return JSON.parse(fs.readFileSync(fp, 'utf8')); } catch { return {}; }
+  };
+  const saveDb = (name, data) => {
+    fs.mkdirSync(dbDir, { recursive: true });
+    fs.writeFileSync(dbFile(name), JSON.stringify(data, null, 2), 'utf8');
+  };
+  const dbNameOf = (store) => {
+    if (!store || typeof store !== 'object' || !store.__db) throw new Error('Expected a store handle from db_open(name).');
+    return safeDb(store.__db);
+  };
+  env.set('db_open', (name) => { const n = safeDb(name); return { __db: n, name: n }; });
+  env.set('db_set', (store, k, v) => { const n = dbNameOf(store); const d = loadDb(n); d[String(k)] = v === undefined ? null : v; saveDb(n, d); return d[String(k)]; });
+  env.set('db_get', (store, k, fb = null) => { const d = loadDb(dbNameOf(store)); const sk = String(k); return Object.prototype.hasOwnProperty.call(d, sk) ? d[sk] : fb; });
+  env.set('db_del', (store, k) => { const n = dbNameOf(store); const d = loadDb(n); const sk = String(k); if (!Object.prototype.hasOwnProperty.call(d, sk)) return false; delete d[sk]; saveDb(n, d); return true; });
+  env.set('db_keys', (store) => Object.keys(loadDb(dbNameOf(store))));
+  env.set('db_all', (store) => loadDb(dbNameOf(store)));
+
+  // AI & Statistics helpers
+  env.set('mean', (l) => l.reduce((a, b) => a + Number(b), 0) / l.length);
+  env.set('median', (l) => { const s = [...l].map(Number).sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 === 0 ? (s[m - 1] + s[m]) / 2 : s[m]; });
+  env.set('variance', (l) => { const xs = l.map(Number); const m = xs.reduce((a, b) => a + b, 0) / xs.length; return xs.reduce((a, x) => a + (x - m) * (x - m), 0) / xs.length; });
+  env.set('std_dev', (l) => { const xs = l.map(Number); const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, x) => a + (x - m) * (x - m), 0) / xs.length); });
+  env.set('dot', (a, b) => { if (a.length !== b.length) throw new Error('dot() vectors must have equal length.'); let t = 0; for (let i = 0; i < a.length; i++) t += Number(a[i]) * Number(b[i]); return t; });
+  env.set('cosine_sim', (a, b) => { if (a.length !== b.length) throw new Error('cosine_sim() vectors must have equal length.'); let d = 0, ma = 0, mb = 0; for (let i = 0; i < a.length; i++) { const x = Number(a[i]), y = Number(b[i]); d += x * y; ma += x * x; mb += y * y; } const dn = Math.sqrt(ma) * Math.sqrt(mb); return dn === 0 ? 0 : d / dn; });
+  env.set('normalize', (l) => { const xs = l.map(Number); const lo = Math.min(...xs), hi = Math.max(...xs); return hi === lo ? xs.map(() => 0) : xs.map((x) => (x - lo) / (hi - lo)); });
+  env.set('linear_regression', (xs, ys) => {
+    const a = xs.map(Number), b = ys.map(Number), n = a.length;
+    if (n !== b.length || n === 0) throw new Error('linear_regression() requires equal-length non-empty lists.');
+    const mx = a.reduce((p, q) => p + q, 0) / n, my = b.reduce((p, q) => p + q, 0) / n;
+    let num = 0, den = 0;
+    for (let i = 0; i < n; i++) { num += (a[i] - mx) * (b[i] - my); den += (a[i] - mx) * (a[i] - mx); }
+    const slope = den === 0 ? 0 : num / den;
+    const intercept = my - slope * mx;
+    return { slope, intercept, predict: (x) => slope * Number(x) + intercept };
+  });
+
+  // Live HTTP client & concurrent batch fetch (validates http:/https: URLs only)
+  const validateHttpUrl = (u) => {
+    const parsed = new URL(String(u));
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Only http:// and https:// URLs are allowed.');
+    return parsed.toString();
+  };
+  const runFetchWorker = (spec) => {
+    const script = \`
+      const spec = JSON.parse(process.argv[1]);
+      async function one(req) {
+        const res = await fetch(req.url, {
+          method: req.method || 'GET',
+          headers: req.headers || {},
+          body: req.body,
+          signal: AbortSignal.timeout(10000),
+        });
+        const body = await res.text();
+        let json = null;
+        try { json = JSON.parse(body); } catch {}
+        return { url: req.url, ok: res.ok, status: res.status, body, json };
+      }
+      const out = Array.isArray(spec) ? await Promise.all(spec.map(one)) : await one(spec);
+      process.stdout.write(JSON.stringify(out));
+    \`;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(spec)], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    return JSON.parse(out);
+  };
+  env.set('http_get', (url) => runFetchWorker({ url: validateHttpUrl(url), method: 'GET' }));
+  env.set('http_post', (url, body = '', headers = {}) => {
+    const isObj = body !== null && typeof body === 'object';
+    const hdrs = { ...(isObj ? { 'Content-Type': 'application/json' } : {}), ...(headers && typeof headers === 'object' ? headers : {}) };
+    return runFetchWorker({ url: validateHttpUrl(url), method: 'POST', headers: hdrs, body: isObj ? JSON.stringify(body) : String(body ?? '') });
+  });
+  env.set('parallel_get', (urls) => {
+    if (!Array.isArray(urls)) throw new Error('parallel_get() expects a list of URLs.');
+    return runFetchWorker(urls.map((u) => ({ url: validateHttpUrl(u), method: 'GET' })));
+  });
+  env.set('sleep', (ms) => {
+    const clamped = Math.min(60000, Math.max(0, Math.trunc(Number(ms) || 0)));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, clamped);
+    return null;
+  });
+
   env.set('read_file', (p) => fs.readFileSync(path.resolve(process.cwd(), String(p)), 'utf8'));
   env.set('write_file', (p, content) => { fs.writeFileSync(path.resolve(process.cwd(), String(p)), String(content), 'utf8'); return true; });
   env.set('file_exists', (p) => fs.existsSync(path.resolve(process.cwd(), String(p))));
@@ -693,6 +817,16 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'Import') {
+      if (s.path.startsWith('npm:')) {
+        const pkgName = s.path.slice(4);
+        const SAFE_PKG = /^(@[a-z0-9._-]+\\/)?[a-z0-9._-]+$/;
+        if (!SAFE_PKG.test(pkgName)) throw new Error(\`Invalid npm package name "\${pkgName}"\`);
+        const req = createRequire(path.join(baseDir, 'package.json'));
+        const loaded = req(pkgName);
+        const alias = pkgName.replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '_');
+        env.set(alias, loaded);
+        return loaded;
+      }
       const target = s.path.endsWith('.' + CONFIG.extension) ? s.path : s.path + '.' + CONFIG.extension;
       const fullMod = path.resolve(baseDir, target);
       if (!fs.existsSync(fullMod)) throw new Error(\`Cannot find module "\${s.path}" (looked at \${fullMod})\`);
@@ -759,9 +893,180 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
   return last;
 }
 
+// --- Built-in Zero-Dependency Language Server Protocol (LSP) over stdio ---
+function startLspServer() {
+  const docs = new Map();
+  const send = (msg) => {
+    const body = Buffer.from(JSON.stringify(msg), 'utf8');
+    process.stdout.write(\`Content-Length: \${body.length}\\r\\n\\r\\n\`);
+    process.stdout.write(body);
+  };
+  const extractSyms = (text) => {
+    const syms = [];
+    const lines = text.split(/\\r?\\n/);
+    const fnRe = new RegExp('^\\\\s*' + CONFIG.keywords.fn + '\\\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    const clsRe = new RegExp('^\\\\s*' + CONFIG.keywords.class + '\\\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    const letRe = new RegExp('^\\\\s*' + CONFIG.keywords.let + '\\\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    lines.forEach((line, idx) => {
+      let m = line.match(fnRe);
+      if (m) { syms.push({ name: m[1], kind: 12, line: idx }); return; }
+      m = line.match(clsRe);
+      if (m) { syms.push({ name: m[1], kind: 5, line: idx }); return; }
+      m = line.match(letRe);
+      if (m) { syms.push({ name: m[1], kind: 13, line: idx }); }
+    });
+    return syms;
+  };
+  const publishDiag = (uri, text) => {
+    const diagnostics = [];
+    try {
+      parseProgram(text);
+    } catch (err) {
+      const msg = err?.message || String(err);
+      const lm = msg.match(/Line (\\d+)/i) || msg.match(/at (\\d+):/);
+      const ln = lm ? Math.max(0, Number(lm[1]) - 1) : 0;
+      diagnostics.push({
+        range: { start: { line: ln, character: 0 }, end: { line: ln, character: 80 } },
+        severity: 1,
+        source: CONFIG.name,
+        message: msg,
+      });
+    }
+    send({ jsonrpc: '2.0', method: 'textDocument/publishDiagnostics', params: { uri, diagnostics } });
+  };
+  const wordAt = (text, pos) => {
+    const line = (text.split(/\\r?\\n/)[pos.line] || '');
+    let s = pos.character, e = pos.character;
+    while (s > 0 && /[a-zA-Z0-9_]/.test(line[s - 1])) s--;
+    while (e < line.length && /[a-zA-Z0-9_]/.test(line[e])) e++;
+    return line.slice(s, e);
+  };
+  const handle = (msg) => {
+    const { id, method, params } = msg;
+    if (method === 'initialize') {
+      send({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          capabilities: {
+            textDocumentSync: 1,
+            completionProvider: { triggerCharacters: ['.'] },
+            hoverProvider: true,
+            documentSymbolProvider: true,
+          },
+          serverInfo: { name: CONFIG.name + ' Language Server', version: CONFIG.version },
+        },
+      });
+    } else if (method === 'textDocument/didOpen') {
+      docs.set(params.textDocument.uri, params.textDocument.text);
+      publishDiag(params.textDocument.uri, params.textDocument.text);
+    } else if (method === 'textDocument/didChange') {
+      const txt = params.contentChanges?.[0]?.text ?? '';
+      docs.set(params.textDocument.uri, txt);
+      publishDiag(params.textDocument.uri, txt);
+    } else if (method === 'textDocument/completion') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const items = [
+        ...Object.values(CONFIG.keywords).filter(Boolean).map((kw) => ({ label: kw, kind: 14, detail: 'keyword' })),
+        ...STDLIB_DOCS.map((d) => ({ label: d.name, kind: 3, detail: d.sig, documentation: d.desc })),
+        ...extractSyms(txt).map((s) => ({ label: s.name, kind: s.kind === 12 ? 3 : s.kind === 5 ? 7 : 6, detail: 'symbol' })),
+      ];
+      send({ jsonrpc: '2.0', id, result: items });
+    } else if (method === 'textDocument/hover') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const w = wordAt(txt, params.position);
+      const doc = STDLIB_DOCS.find((d) => d.name === w);
+      send({
+        jsonrpc: '2.0',
+        id,
+        result: doc ? { contents: { kind: 'markdown', value: \`**\\\`\${doc.sig}\\\`**\\n\\n\${doc.desc}\` } } : null,
+      });
+    } else if (method === 'textDocument/documentSymbol') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const syms = extractSyms(txt).map((s) => ({
+        name: s.name,
+        kind: s.kind,
+        location: { uri: params.textDocument.uri, range: { start: { line: s.line, character: 0 }, end: { line: s.line, character: s.name.length } } },
+      }));
+      send({ jsonrpc: '2.0', id, result: syms });
+    } else if (method === 'shutdown') {
+      send({ jsonrpc: '2.0', id, result: null });
+    } else if (method === 'exit') {
+      process.exit(0);
+    }
+  };
+  let buf = Buffer.alloc(0);
+  process.stdin.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (true) {
+      const idx = buf.indexOf('\\r\\n\\r\\n');
+      if (idx === -1) break;
+      const hdr = buf.slice(0, idx).toString('ascii');
+      const m = hdr.match(/Content-Length:\\s*(\\d+)/i);
+      if (!m) break;
+      const len = Number(m[1]);
+      if (buf.length < idx + 4 + len) break;
+      const body = buf.slice(idx + 4, idx + 4 + len).toString('utf8');
+      buf = buf.slice(idx + 4 + len);
+      try { handle(JSON.parse(body)); } catch {}
+    }
+  });
+}
+
+// --- Built-in Package Manager (${cli}.json) ---
+const SAFE_PKG_SPEC = /^(@[a-z0-9._-]+\\/)?[a-z0-9._-]+(@[a-z0-9._^~-]+)?$/;
+const manifestPath = path.resolve(process.cwd(), '${cli}.json');
+function readManifest() {
+  if (!fs.existsSync(manifestPath)) throw new Error('No ${cli}.json found. Run "${cli} init" first.');
+  return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+}
+
 const args = process.argv.slice(2);
 if (args[0] === '--version' || args[0] === '-v') {
   console.log(\`\${CONFIG.name} \${CONFIG.version}\`);
+} else if (args[0] === 'lsp') {
+  startLspServer();
+} else if (args[0] === 'init') {
+  const pkg = {
+    name: path.basename(process.cwd()).toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'my-app',
+    version: '0.1.0',
+    main: 'main.${ext}',
+    dependencies: {},
+  };
+  if (!fs.existsSync(manifestPath)) fs.writeFileSync(manifestPath, JSON.stringify(pkg, null, 2), 'utf8');
+  const mainPath = path.resolve(process.cwd(), 'main.${ext}');
+  if (!fs.existsSync(mainPath)) fs.writeFileSync(mainPath, \`${config.keywords.print}("Hello from \${pkg.name}!")\\n\`, 'utf8');
+  console.log(\`Initialized \${pkg.name} (${cli}.json + main.${ext}).\`);
+} else if (args[0] === 'add') {
+  const spec = args[1];
+  if (!spec || !SAFE_PKG_SPEC.test(spec)) {
+    console.error('Usage: ${cli} add <package-name[@version]>');
+    process.exit(1);
+  }
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { name: path.basename(process.cwd()), version: '0.1.0', main: 'main.${ext}', dependencies: {} };
+  execFileSync('npm', ['install', '--no-audit', '--no-fund', spec], { stdio: 'inherit', cwd: process.cwd() });
+  manifest.dependencies = manifest.dependencies || {};
+  manifest.dependencies[spec.replace(/(?!^)@.+$/, '')] = spec.includes('@') && !spec.startsWith('@') ? spec.split('@')[1] : 'latest';
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+  console.log(\`Added \${spec} to ${cli}.json. Import it with: import "npm:\${spec.replace(/(?!^)@.+$/, '')}"\`);
+} else if (args[0] === 'install') {
+  const manifest = readManifest();
+  const deps = Object.entries(manifest.dependencies || {});
+  if (deps.length === 0) { console.log('No dependencies to install.'); }
+  else {
+    const specs = deps.map(([name, ver]) => {
+      const s = ver && ver !== 'latest' ? name + '@' + ver : name;
+      if (!SAFE_PKG_SPEC.test(s)) throw new Error('Invalid dependency spec: ' + s);
+      return s;
+    });
+    execFileSync('npm', ['install', '--no-audit', '--no-fund', ...specs], { stdio: 'inherit', cwd: process.cwd() });
+    console.log(\`Installed \${specs.length} dependency(ies).\`);
+  }
+} else if (args[0] === 'list') {
+  const manifest = readManifest();
+  const deps = Object.entries(manifest.dependencies || {});
+  if (deps.length === 0) console.log('No dependencies installed.');
+  else deps.forEach(([k, v]) => console.log(\`\${k}@\${v}\`));
 } else if (args[0] === '--check') {
   if (!args[1]) { console.error('Usage: ${cli} --check <file.${ext}>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), args[1]);
@@ -1025,6 +1330,185 @@ git push --follow-tags
 `;
 }
 
+export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[] {
+  const cli = sanitizeCli(config.cliCommand);
+  const ext = sanitizeExtension(config.extension);
+  const kwPattern = `\\b(${Object.values(config.keywords).filter(Boolean).join('|')})\\b`;
+  const builtinPattern = `\\b(${STDLIB_ENTRIES.map((e) => e.name).join('|')})\\b`;
+
+  const pkgJson = JSON.stringify(
+    {
+      name: `${cli}-vscode`,
+      displayName: config.name,
+      description: `Syntax highlighting, autocomplete, hover docs, and diagnostics for ${config.name} (.${ext})`,
+      version: config.version || '1.0.0',
+      engines: { vscode: '^1.80.0' },
+      categories: ['Programming Languages'],
+      main: './extension.js',
+      activationEvents: [`onLanguage:${cli}`],
+      contributes: {
+        languages: [
+          {
+            id: cli,
+            aliases: [config.name, cli],
+            extensions: [`.${ext}`],
+            configuration: './language-configuration.json',
+          },
+        ],
+        grammars: [
+          {
+            language: cli,
+            scopeName: `source.${ext}`,
+            path: `./syntaxes/${cli}.tmLanguage.json`,
+          },
+        ],
+      },
+    },
+    null,
+    2
+  );
+
+  const langCfg = JSON.stringify(
+    {
+      comments: { lineComment: config.commentStyle === 'hash' ? '#' : '//' },
+      brackets: [['{', '}'], ['[', ']'], ['(', ')']],
+      autoClosingPairs: [
+        { open: '{', close: '}' },
+        { open: '[', close: ']' },
+        { open: '(', close: ')' },
+        { open: '"', close: '"' },
+        { open: "'", close: "'" },
+      ],
+    },
+    null,
+    2
+  );
+
+  const grammar = JSON.stringify(
+    {
+      scopeName: `source.${ext}`,
+      patterns: [
+        { name: 'comment.line', match: config.commentStyle === 'hash' ? '#.*$' : '//.*$' },
+        { name: 'string.quoted.double', begin: '"', end: '"', patterns: [{ name: 'constant.character.escape', match: '\\\\.' }] },
+        { name: 'constant.numeric', match: '\\b\\d+(\\.\\d+)?\\b' },
+        { name: 'keyword.control', match: kwPattern },
+        { name: 'support.function.builtin', match: builtinPattern },
+      ],
+    },
+    null,
+    2
+  );
+
+  const extensionJs = `// Zero-dependency VS Code extension wired to "${cli} lsp"
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const vscode = require('vscode');
+
+let lspProc = null;
+let seq = 1;
+const pending = new Map();
+let buf = Buffer.alloc(0);
+
+function send(msg) {
+  if (!lspProc) return;
+  const body = Buffer.from(JSON.stringify(msg), 'utf8');
+  lspProc.stdin.write(\`Content-Length: \${body.length}\\r\\n\\r\\n\`);
+  lspProc.stdin.write(body);
+}
+
+function request(method, params) {
+  const id = seq++;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    send({ jsonrpc: '2.0', id, method, params });
+  });
+}
+
+function activate(context) {
+  const diags = vscode.languages.createDiagnosticCollection('${cli}');
+  const binPath = path.resolve(__dirname, '../../bin/${cli}.mjs');
+  lspProc = spawn(process.execPath, [binPath, 'lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
+
+  lspProc.stdout.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (true) {
+      const idx = buf.indexOf('\\r\\n\\r\\n');
+      if (idx === -1) break;
+      const m = buf.slice(0, idx).toString('ascii').match(/Content-Length:\\s*(\\d+)/i);
+      if (!m) break;
+      const len = Number(m[1]);
+      if (buf.length < idx + 4 + len) break;
+      const msg = JSON.parse(buf.slice(idx + 4, idx + 4 + len).toString('utf8'));
+      buf = buf.slice(idx + 4 + len);
+      if (msg.id && pending.has(msg.id)) {
+        pending.get(msg.id)(msg.result);
+        pending.delete(msg.id);
+      } else if (msg.method === 'textDocument/publishDiagnostics') {
+        const uri = vscode.Uri.parse(msg.params.uri);
+        diags.set(uri, msg.params.diagnostics.map((d) => new vscode.Diagnostic(
+          new vscode.Range(d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character),
+          d.message,
+          vscode.DiagnosticSeverity.Error
+        )));
+      }
+    }
+  });
+
+  request('initialize', { capabilities: {} });
+
+  context.subscriptions.push(
+    diags,
+    vscode.workspace.onDidOpenTextDocument((doc) => {
+      if (doc.languageId === '${cli}') send({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: doc.uri.toString(), languageId: '${cli}', version: doc.version, text: doc.getText() } } });
+    }),
+    vscode.workspace.onDidChangeTextDocument((ev) => {
+      if (ev.document.languageId === '${cli}') send({ jsonrpc: '2.0', method: 'textDocument/didChange', params: { textDocument: { uri: ev.document.uri.toString(), version: ev.document.version }, contentChanges: [{ text: ev.document.getText() }] } });
+    }),
+    vscode.languages.registerCompletionItemProvider('${cli}', {
+      async provideCompletionItems(doc, pos) {
+        const res = await request('textDocument/completion', { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } });
+        return (res || []).map((it) => {
+          const ci = new vscode.CompletionItem(it.label, it.kind === 14 ? vscode.CompletionItemKind.Keyword : vscode.CompletionItemKind.Function);
+          ci.detail = it.detail;
+          if (it.documentation) ci.documentation = it.documentation;
+          return ci;
+        });
+      },
+    }),
+    vscode.languages.registerHoverProvider('${cli}', {
+      async provideHover(doc, pos) {
+        const res = await request('textDocument/hover', { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } });
+        return res ? new vscode.Hover(new vscode.MarkdownString(res.contents.value)) : null;
+      },
+    })
+  );
+}
+
+function deactivate() {
+  if (lspProc) { send({ jsonrpc: '2.0', method: 'exit' }); lspProc = null; }
+}
+
+module.exports = { activate, deactivate };
+`;
+
+  const readme = `# ${config.name} for VS Code
+
+Includes syntax highlighting (\`.${ext}\`), auto-closing brackets, live diagnostics, autocomplete, and hover documentation powered by \`${cli} lsp\`.
+
+## Install locally
+1. Copy \`editors/vscode\` into \`~/.vscode/extensions/${cli}-vscode\`.
+2. Restart VS Code and open any \`.${ext}\` file.
+`;
+
+  return [
+    { path: 'editors/vscode/package.json', content: pkgJson, language: 'json' },
+    { path: 'editors/vscode/language-configuration.json', content: langCfg, language: 'json' },
+    { path: `editors/vscode/syntaxes/${cli}.tmLanguage.json`, content: grammar, language: 'json' },
+    { path: 'editors/vscode/extension.js', content: extensionJs, language: 'js' },
+    { path: 'editors/vscode/README.md', content: readme, language: 'md' },
+  ];
+}
+
 export function buildPackageFiles(config: LanguageConfig, positioning: PositioningState): PackageFile[] {
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
@@ -1037,10 +1521,12 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
     { path: `examples/fibonacci.${ext}`, content: buildFibonacciExample(config), language: 'code' },
     { path: `examples/tic_tac_toe.${ext}`, content: buildTicTacToeExample(config), language: 'code' },
+    { path: `examples/data_ai.${ext}`, content: buildDataAndAiExample(config), language: 'code' },
     { path: `examples/errors_and_types.${ext}`, content: buildErrorsAndTypesExample(config), language: 'code' },
     { path: `examples/math_utils.${ext}`, content: buildMathUtilsModule(config), language: 'code' },
     { path: `examples/modules_demo.${ext}`, content: buildModulesDemoExample(config), language: 'code' },
     { path: `examples/server.${ext}`, content: buildWebServerExample(config), language: 'code' },
+    ...buildVsCodeExtensionFiles(config),
   ];
 }
 

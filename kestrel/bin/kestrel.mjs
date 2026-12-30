@@ -7,8 +7,10 @@
  *   node ./bin/kestrel.mjs --compile hello.kst
  *   node ./bin/kestrel.mjs --eval 'print("Hello")'
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import readline from 'node:readline';
 
@@ -57,6 +59,7 @@ const CONFIG = {
     "import": "import"
   }
 };
+const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kestrel map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kestrel value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."}];
 
 function buildKwMap() {
   const m = new Map();
@@ -269,6 +272,126 @@ function createRuntime() {
   env.set('chunk', (l, size) => { const out = []; for (let i = 0; i < l.length; i += size) out.push(l.slice(i, i + size)); return out; });
   env.set('json_parse', (s) => JSON.parse(String(s)));
   env.set('json_stringify', (v, indent) => JSON.stringify(v, null, indent === null || indent === undefined ? undefined : Number(indent)));
+
+  // Data & encoding helpers
+  env.set('csv_parse', (raw) => {
+    const text = String(raw ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (!text.length) return [];
+    const rows = []; let row = []; let field = ''; let inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQ) {
+        if (ch === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+        else field += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') { row.push(field); field = ''; }
+      else if (ch === '\n') { row.push(field); field = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+      else field += ch;
+    }
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+    return rows;
+  });
+  env.set('csv_stringify', (rows) => rows.map((r) => (Array.isArray(r) ? r : [r]).map((c) => {
+    const s = c === null || c === undefined ? '' : String(c);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\n'));
+  env.set('regex_match', (s, pat, flags = 'g') => String(s ?? '').match(new RegExp(String(pat ?? ''), String(flags).includes('g') ? String(flags) : String(flags) + 'g')) ?? []);
+  env.set('regex_replace', (s, pat, rep, flags = 'g') => String(s ?? '').replace(new RegExp(String(pat ?? ''), String(flags)), String(rep ?? '')));
+  env.set('base64_encode', (s) => Buffer.from(String(s ?? ''), 'utf8').toString('base64'));
+  env.set('base64_decode', (s) => Buffer.from(String(s ?? ''), 'base64').toString('utf8'));
+  env.set('hash', (s) => {
+    const str = String(s ?? ''); let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  });
+
+  // Persistent JSON key-value store on disk (.kestrel-db/<name>.json)
+  const dbDir = path.resolve(process.cwd(), '.kestrel-db');
+  const safeDb = (raw) => String(raw ?? 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
+  const dbFile = (name) => path.join(dbDir, safeDb(name) + '.json');
+  const loadDb = (name) => {
+    const fp = dbFile(name);
+    if (!fs.existsSync(fp)) return {};
+    try { return JSON.parse(fs.readFileSync(fp, 'utf8')); } catch { return {}; }
+  };
+  const saveDb = (name, data) => {
+    fs.mkdirSync(dbDir, { recursive: true });
+    fs.writeFileSync(dbFile(name), JSON.stringify(data, null, 2), 'utf8');
+  };
+  const dbNameOf = (store) => {
+    if (!store || typeof store !== 'object' || !store.__db) throw new Error('Expected a store handle from db_open(name).');
+    return safeDb(store.__db);
+  };
+  env.set('db_open', (name) => { const n = safeDb(name); return { __db: n, name: n }; });
+  env.set('db_set', (store, k, v) => { const n = dbNameOf(store); const d = loadDb(n); d[String(k)] = v === undefined ? null : v; saveDb(n, d); return d[String(k)]; });
+  env.set('db_get', (store, k, fb = null) => { const d = loadDb(dbNameOf(store)); const sk = String(k); return Object.prototype.hasOwnProperty.call(d, sk) ? d[sk] : fb; });
+  env.set('db_del', (store, k) => { const n = dbNameOf(store); const d = loadDb(n); const sk = String(k); if (!Object.prototype.hasOwnProperty.call(d, sk)) return false; delete d[sk]; saveDb(n, d); return true; });
+  env.set('db_keys', (store) => Object.keys(loadDb(dbNameOf(store))));
+  env.set('db_all', (store) => loadDb(dbNameOf(store)));
+
+  // AI & Statistics helpers
+  env.set('mean', (l) => l.reduce((a, b) => a + Number(b), 0) / l.length);
+  env.set('median', (l) => { const s = [...l].map(Number).sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 === 0 ? (s[m - 1] + s[m]) / 2 : s[m]; });
+  env.set('variance', (l) => { const xs = l.map(Number); const m = xs.reduce((a, b) => a + b, 0) / xs.length; return xs.reduce((a, x) => a + (x - m) * (x - m), 0) / xs.length; });
+  env.set('std_dev', (l) => { const xs = l.map(Number); const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, x) => a + (x - m) * (x - m), 0) / xs.length); });
+  env.set('dot', (a, b) => { if (a.length !== b.length) throw new Error('dot() vectors must have equal length.'); let t = 0; for (let i = 0; i < a.length; i++) t += Number(a[i]) * Number(b[i]); return t; });
+  env.set('cosine_sim', (a, b) => { if (a.length !== b.length) throw new Error('cosine_sim() vectors must have equal length.'); let d = 0, ma = 0, mb = 0; for (let i = 0; i < a.length; i++) { const x = Number(a[i]), y = Number(b[i]); d += x * y; ma += x * x; mb += y * y; } const dn = Math.sqrt(ma) * Math.sqrt(mb); return dn === 0 ? 0 : d / dn; });
+  env.set('normalize', (l) => { const xs = l.map(Number); const lo = Math.min(...xs), hi = Math.max(...xs); return hi === lo ? xs.map(() => 0) : xs.map((x) => (x - lo) / (hi - lo)); });
+  env.set('linear_regression', (xs, ys) => {
+    const a = xs.map(Number), b = ys.map(Number), n = a.length;
+    if (n !== b.length || n === 0) throw new Error('linear_regression() requires equal-length non-empty lists.');
+    const mx = a.reduce((p, q) => p + q, 0) / n, my = b.reduce((p, q) => p + q, 0) / n;
+    let num = 0, den = 0;
+    for (let i = 0; i < n; i++) { num += (a[i] - mx) * (b[i] - my); den += (a[i] - mx) * (a[i] - mx); }
+    const slope = den === 0 ? 0 : num / den;
+    const intercept = my - slope * mx;
+    return { slope, intercept, predict: (x) => slope * Number(x) + intercept };
+  });
+
+  // Live HTTP client & concurrent batch fetch (validates http:/https: URLs only)
+  const validateHttpUrl = (u) => {
+    const parsed = new URL(String(u));
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Only http:// and https:// URLs are allowed.');
+    return parsed.toString();
+  };
+  const runFetchWorker = (spec) => {
+    const script = `
+      const spec = JSON.parse(process.argv[1]);
+      async function one(req) {
+        const res = await fetch(req.url, {
+          method: req.method || 'GET',
+          headers: req.headers || {},
+          body: req.body,
+          signal: AbortSignal.timeout(10000),
+        });
+        const body = await res.text();
+        let json = null;
+        try { json = JSON.parse(body); } catch {}
+        return { url: req.url, ok: res.ok, status: res.status, body, json };
+      }
+      const out = Array.isArray(spec) ? await Promise.all(spec.map(one)) : await one(spec);
+      process.stdout.write(JSON.stringify(out));
+    `;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(spec)], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    return JSON.parse(out);
+  };
+  env.set('http_get', (url) => runFetchWorker({ url: validateHttpUrl(url), method: 'GET' }));
+  env.set('http_post', (url, body = '', headers = {}) => {
+    const isObj = body !== null && typeof body === 'object';
+    const hdrs = { ...(isObj ? { 'Content-Type': 'application/json' } : {}), ...(headers && typeof headers === 'object' ? headers : {}) };
+    return runFetchWorker({ url: validateHttpUrl(url), method: 'POST', headers: hdrs, body: isObj ? JSON.stringify(body) : String(body ?? '') });
+  });
+  env.set('parallel_get', (urls) => {
+    if (!Array.isArray(urls)) throw new Error('parallel_get() expects a list of URLs.');
+    return runFetchWorker(urls.map((u) => ({ url: validateHttpUrl(u), method: 'GET' })));
+  });
+  env.set('sleep', (ms) => {
+    const clamped = Math.min(60000, Math.max(0, Math.trunc(Number(ms) || 0)));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, clamped);
+    return null;
+  });
+
   env.set('read_file', (p) => fs.readFileSync(path.resolve(process.cwd(), String(p)), 'utf8'));
   env.set('write_file', (p, content) => { fs.writeFileSync(path.resolve(process.cwd(), String(p)), String(content), 'utf8'); return true; });
   env.set('file_exists', (p) => fs.existsSync(path.resolve(process.cwd(), String(p))));
@@ -682,6 +805,16 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'Import') {
+      if (s.path.startsWith('npm:')) {
+        const pkgName = s.path.slice(4);
+        const SAFE_PKG = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/;
+        if (!SAFE_PKG.test(pkgName)) throw new Error(`Invalid npm package name "${pkgName}"`);
+        const req = createRequire(path.join(baseDir, 'package.json'));
+        const loaded = req(pkgName);
+        const alias = pkgName.replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '_');
+        env.set(alias, loaded);
+        return loaded;
+      }
       const target = s.path.endsWith('.' + CONFIG.extension) ? s.path : s.path + '.' + CONFIG.extension;
       const fullMod = path.resolve(baseDir, target);
       if (!fs.existsSync(fullMod)) throw new Error(`Cannot find module "${s.path}" (looked at ${fullMod})`);
@@ -748,9 +881,180 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
   return last;
 }
 
+// --- Built-in Zero-Dependency Language Server Protocol (LSP) over stdio ---
+function startLspServer() {
+  const docs = new Map();
+  const send = (msg) => {
+    const body = Buffer.from(JSON.stringify(msg), 'utf8');
+    process.stdout.write(`Content-Length: ${body.length}\r\n\r\n`);
+    process.stdout.write(body);
+  };
+  const extractSyms = (text) => {
+    const syms = [];
+    const lines = text.split(/\r?\n/);
+    const fnRe = new RegExp('^\\s*' + CONFIG.keywords.fn + '\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    const clsRe = new RegExp('^\\s*' + CONFIG.keywords.class + '\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    const letRe = new RegExp('^\\s*' + CONFIG.keywords.let + '\\s+([a-zA-Z_][a-zA-Z0-9_]*)');
+    lines.forEach((line, idx) => {
+      let m = line.match(fnRe);
+      if (m) { syms.push({ name: m[1], kind: 12, line: idx }); return; }
+      m = line.match(clsRe);
+      if (m) { syms.push({ name: m[1], kind: 5, line: idx }); return; }
+      m = line.match(letRe);
+      if (m) { syms.push({ name: m[1], kind: 13, line: idx }); }
+    });
+    return syms;
+  };
+  const publishDiag = (uri, text) => {
+    const diagnostics = [];
+    try {
+      parseProgram(text);
+    } catch (err) {
+      const msg = err?.message || String(err);
+      const lm = msg.match(/Line (\d+)/i) || msg.match(/at (\d+):/);
+      const ln = lm ? Math.max(0, Number(lm[1]) - 1) : 0;
+      diagnostics.push({
+        range: { start: { line: ln, character: 0 }, end: { line: ln, character: 80 } },
+        severity: 1,
+        source: CONFIG.name,
+        message: msg,
+      });
+    }
+    send({ jsonrpc: '2.0', method: 'textDocument/publishDiagnostics', params: { uri, diagnostics } });
+  };
+  const wordAt = (text, pos) => {
+    const line = (text.split(/\r?\n/)[pos.line] || '');
+    let s = pos.character, e = pos.character;
+    while (s > 0 && /[a-zA-Z0-9_]/.test(line[s - 1])) s--;
+    while (e < line.length && /[a-zA-Z0-9_]/.test(line[e])) e++;
+    return line.slice(s, e);
+  };
+  const handle = (msg) => {
+    const { id, method, params } = msg;
+    if (method === 'initialize') {
+      send({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          capabilities: {
+            textDocumentSync: 1,
+            completionProvider: { triggerCharacters: ['.'] },
+            hoverProvider: true,
+            documentSymbolProvider: true,
+          },
+          serverInfo: { name: CONFIG.name + ' Language Server', version: CONFIG.version },
+        },
+      });
+    } else if (method === 'textDocument/didOpen') {
+      docs.set(params.textDocument.uri, params.textDocument.text);
+      publishDiag(params.textDocument.uri, params.textDocument.text);
+    } else if (method === 'textDocument/didChange') {
+      const txt = params.contentChanges?.[0]?.text ?? '';
+      docs.set(params.textDocument.uri, txt);
+      publishDiag(params.textDocument.uri, txt);
+    } else if (method === 'textDocument/completion') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const items = [
+        ...Object.values(CONFIG.keywords).filter(Boolean).map((kw) => ({ label: kw, kind: 14, detail: 'keyword' })),
+        ...STDLIB_DOCS.map((d) => ({ label: d.name, kind: 3, detail: d.sig, documentation: d.desc })),
+        ...extractSyms(txt).map((s) => ({ label: s.name, kind: s.kind === 12 ? 3 : s.kind === 5 ? 7 : 6, detail: 'symbol' })),
+      ];
+      send({ jsonrpc: '2.0', id, result: items });
+    } else if (method === 'textDocument/hover') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const w = wordAt(txt, params.position);
+      const doc = STDLIB_DOCS.find((d) => d.name === w);
+      send({
+        jsonrpc: '2.0',
+        id,
+        result: doc ? { contents: { kind: 'markdown', value: `**\`${doc.sig}\`**\n\n${doc.desc}` } } : null,
+      });
+    } else if (method === 'textDocument/documentSymbol') {
+      const txt = docs.get(params.textDocument.uri) || '';
+      const syms = extractSyms(txt).map((s) => ({
+        name: s.name,
+        kind: s.kind,
+        location: { uri: params.textDocument.uri, range: { start: { line: s.line, character: 0 }, end: { line: s.line, character: s.name.length } } },
+      }));
+      send({ jsonrpc: '2.0', id, result: syms });
+    } else if (method === 'shutdown') {
+      send({ jsonrpc: '2.0', id, result: null });
+    } else if (method === 'exit') {
+      process.exit(0);
+    }
+  };
+  let buf = Buffer.alloc(0);
+  process.stdin.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (true) {
+      const idx = buf.indexOf('\r\n\r\n');
+      if (idx === -1) break;
+      const hdr = buf.slice(0, idx).toString('ascii');
+      const m = hdr.match(/Content-Length:\s*(\d+)/i);
+      if (!m) break;
+      const len = Number(m[1]);
+      if (buf.length < idx + 4 + len) break;
+      const body = buf.slice(idx + 4, idx + 4 + len).toString('utf8');
+      buf = buf.slice(idx + 4 + len);
+      try { handle(JSON.parse(body)); } catch {}
+    }
+  });
+}
+
+// --- Built-in Package Manager (kestrel.json) ---
+const SAFE_PKG_SPEC = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+(@[a-z0-9._^~-]+)?$/;
+const manifestPath = path.resolve(process.cwd(), 'kestrel.json');
+function readManifest() {
+  if (!fs.existsSync(manifestPath)) throw new Error('No kestrel.json found. Run "kestrel init" first.');
+  return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+}
+
 const args = process.argv.slice(2);
 if (args[0] === '--version' || args[0] === '-v') {
   console.log(`${CONFIG.name} ${CONFIG.version}`);
+} else if (args[0] === 'lsp') {
+  startLspServer();
+} else if (args[0] === 'init') {
+  const pkg = {
+    name: path.basename(process.cwd()).toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'my-app',
+    version: '0.1.0',
+    main: 'main.kst',
+    dependencies: {},
+  };
+  if (!fs.existsSync(manifestPath)) fs.writeFileSync(manifestPath, JSON.stringify(pkg, null, 2), 'utf8');
+  const mainPath = path.resolve(process.cwd(), 'main.kst');
+  if (!fs.existsSync(mainPath)) fs.writeFileSync(mainPath, `print("Hello from ${pkg.name}!")\n`, 'utf8');
+  console.log(`Initialized ${pkg.name} (kestrel.json + main.kst).`);
+} else if (args[0] === 'add') {
+  const spec = args[1];
+  if (!spec || !SAFE_PKG_SPEC.test(spec)) {
+    console.error('Usage: kestrel add <package-name[@version]>');
+    process.exit(1);
+  }
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { name: path.basename(process.cwd()), version: '0.1.0', main: 'main.kst', dependencies: {} };
+  execFileSync('npm', ['install', '--no-audit', '--no-fund', spec], { stdio: 'inherit', cwd: process.cwd() });
+  manifest.dependencies = manifest.dependencies || {};
+  manifest.dependencies[spec.replace(/(?!^)@.+$/, '')] = spec.includes('@') && !spec.startsWith('@') ? spec.split('@')[1] : 'latest';
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+  console.log(`Added ${spec} to kestrel.json. Import it with: import "npm:${spec.replace(/(?!^)@.+$/, '')}"`);
+} else if (args[0] === 'install') {
+  const manifest = readManifest();
+  const deps = Object.entries(manifest.dependencies || {});
+  if (deps.length === 0) { console.log('No dependencies to install.'); }
+  else {
+    const specs = deps.map(([name, ver]) => {
+      const s = ver && ver !== 'latest' ? name + '@' + ver : name;
+      if (!SAFE_PKG_SPEC.test(s)) throw new Error('Invalid dependency spec: ' + s);
+      return s;
+    });
+    execFileSync('npm', ['install', '--no-audit', '--no-fund', ...specs], { stdio: 'inherit', cwd: process.cwd() });
+    console.log(`Installed ${specs.length} dependency(ies).`);
+  }
+} else if (args[0] === 'list') {
+  const manifest = readManifest();
+  const deps = Object.entries(manifest.dependencies || {});
+  if (deps.length === 0) console.log('No dependencies installed.');
+  else deps.forEach(([k, v]) => console.log(`${k}@${v}`));
 } else if (args[0] === '--check') {
   if (!args[1]) { console.error('Usage: kestrel --check <file.kst>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), args[1]);

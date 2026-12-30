@@ -834,12 +834,44 @@ export function buildWebServerExample(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildDataAndAiExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  return [
+    cmt(cfg, `Built-in CSV, regex, persistent KV database, and AI/stats math in ${cfg.name}`),
+    `${k.let} raw_csv = "city,temp,sales\\nAustin,24,120\\nSeattle,14,85\\nMiami,30,155"${s}`,
+    `${k.let} rows = csv_parse(raw_csv)${s}`,
+    `${k.print}("Parsed rows:", len(rows), "Header:", join(rows[0], " | "))${s}`,
+    `${k.print}("Versions found:", join(regex_match("Release v1.1 and v2.0", "v\\\\d+\\\\.\\\\d+"), ", "))${s}`,
+    `${k.print}("Digest:", hash("kestrel"), "Base64:", base64_encode("hi"))${s}`,
+    '',
+    cmt(cfg, 'Persistent key-value store (localStorage in browser, .kestrel-db/ in CLI)'),
+    `${k.let} db = db_open("demo_app")${s}`,
+    `db_set(db, "latest_release", "1.1.0")${s}`,
+    `db_set(db, "stars", 42)${s}`,
+    `${k.print}("DB keys:", join(db_keys(db), ", "), "->", db_get(db, "latest_release"))${s}`,
+    '',
+    cmt(cfg, 'Vector similarity & linear regression (no external ML packages required)'),
+    `${k.let} scores = [10, 20, 30, 40, 50]${s}`,
+    `${k.print}("Mean:", mean(scores), "Median:", median(scores), "StdDev:", round(std_dev(scores), 2))${s}`,
+    `${k.print}("Cosine similarity:", round(cosine_sim([1, 2, 3], [2, 4, 6]), 4))${s}`,
+    `${k.let} reg = linear_regression([1, 2, 3, 4], [3, 5, 7, 9])${s}`,
+    `${k.print}("Slope:", reg["slope"], "Predict(10):", reg["predict"](10))${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
     id: 'tic_tac_toe',
     title: 'Tic-Tac-Toe',
     description: 'Interactive game using input(), try/catch, and smart AI.',
     build: buildTicTacToeExample,
+  },
+  {
+    id: 'data_ai',
+    title: 'Data, DB & AI Stats',
+    description: 'CSV, regex, persistent KV store, cosine similarity, and regression.',
+    build: buildDataAndAiExample,
   },
   {
     id: 'errors_and_types',

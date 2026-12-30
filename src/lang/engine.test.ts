@@ -359,3 +359,163 @@ print(val, file_exists(${JSON.stringify(outTxt)}), read_file(${JSON.stringify(ou
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Data, persistent KV DB, and AI/stats stdlib work identically in browser engine and CLI', () => {
+  const src = `
+let rows = csv_parse("city,note\\nAustin,\\"warm, sunny\\"\\nSeattle,rain")
+print(len(rows), rows[1][1])
+print(join(regex_match("v1.1 and v2.0", "v\\\\d+\\\\.\\\\d+"), ","))
+print(base64_decode(base64_encode("Kestrel!")), len(hash("kestrel")))
+let db = db_open("unit_store")
+db_set(db, "k", {"n": 7})
+print(db_get(db, "k")["n"], join(db_keys(db), ","))
+print(db_del(db, "k"), len(db_keys(db)))
+print(mean([10, 20, 30]), median([9, 1, 5]), round(std_dev([2, 4, 4, 4, 5, 5, 7, 9]), 2))
+print(dot([1, 2, 3], [4, 5, 6]), round(cosine_sim([1, 2, 3], [2, 4, 6]), 4))
+let m = linear_regression([1, 2, 3, 4], [3, 5, 7, 9])
+print(m["slope"], m["intercept"], m["predict"](10))
+`;
+  const expected = [
+    '3 warm, sunny',
+    'v1.1,v2.0',
+    'Kestrel! 8',
+    '7 k',
+    'true 0',
+    '20 5 2',
+    '32 1',
+    '2 1 21',
+  ];
+
+  const { result } = execute(src, DEFAULT_LANGUAGE);
+  assert.equal(result.ok, true, result.error?.message);
+  assert.deepEqual(result.output, expected);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-data-ai-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'data_ai.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    const out = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(out, expected);
+    // Verify disk-backed JSON DB file was created cleanly
+    assert.ok(fs.existsSync(path.join(tmpDir, '.kestrel-db', 'unit_store.json')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('autocomplete and hover helpers return stdlib docs and user symbols', async () => {
+  const { getCompletions, getHoverInfo } = await import('./completions');
+  const src = 'fn greet_user(name) {\n  return name\n}\nlet score = 10\n';
+  const fnItems = getCompletions(src, 'gr', DEFAULT_LANGUAGE);
+  assert.ok(fnItems.some((i) => i.label === 'greet_user'));
+  const cosItems = getCompletions(src, 'cos', DEFAULT_LANGUAGE);
+  assert.ok(cosItems.some((i) => i.label === 'cosine_sim'));
+  const hover = getHoverInfo('linear_regression', DEFAULT_LANGUAGE);
+  assert.ok(hover && hover.detail.includes('linear_regression'));
+});
+
+test('CLI package manager init/list/validation, live HTTP/parallel_get, and stdio LSP work', async () => {
+  const http = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-v11-'));
+  const server = http.createServer((req, res) => {
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ echoed: JSON.parse(body) }));
+      });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ path: req.url }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as { port: number }).port;
+
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+
+    // 1) Package manager init + list + safe rejection of shell-unsafe names
+    const initOut = execFileSync(process.execPath, [cliPath, 'init'], { cwd: tmpDir, encoding: 'utf8' });
+    assert.match(initOut, /Initialized/);
+    assert.ok(fs.existsSync(path.join(tmpDir, 'kestrel.json')));
+    const listOut = execFileSync(process.execPath, [cliPath, 'list'], { cwd: tmpDir, encoding: 'utf8' });
+    assert.match(listOut, /No dependencies installed/);
+    assert.throws(() => {
+      execFileSync(process.execPath, [cliPath, 'add', 'bad;rm -rf /'], { cwd: tmpDir, encoding: 'utf8', stdio: 'pipe' });
+    });
+
+    // 2) Live HTTP GET, POST, and parallel_get against local server (async spawn so test server loop stays free)
+    const { execFile } = await import('node:child_process');
+    const httpProg = path.join(tmpDir, 'http_test.kst');
+    fs.writeFileSync(httpProg, `
+let r1 = http_get("http://127.0.0.1:${port}/hello")
+let r2 = http_post("http://127.0.0.1:${port}/echo", {"ok": true})
+let batch = parallel_get(["http://127.0.0.1:${port}/a", "http://127.0.0.1:${port}/b"])
+print(r1["status"], r1["json"]["path"])
+print(r2["json"]["echoed"]["ok"])
+print(len(batch), batch[0]["json"]["path"], batch[1]["json"]["path"])
+`, 'utf8');
+    const httpOut = await new Promise<string[]>((resolve, reject) => {
+      execFile(process.execPath, [cliPath, httpProg], { cwd: tmpDir, encoding: 'utf8' }, (err, stdout) => {
+        if (err) reject(err);
+        else resolve(stdout.trim().split('\n'));
+      });
+    });
+    assert.deepEqual(httpOut, ['200 /hello', 'true', '2 /a /b']);
+
+    // 3) Stdio LSP server handshake: initialize -> didOpen -> completion -> hover -> shutdown
+    const sendLsp = (proc: ReturnType<typeof spawn>, obj: unknown) => {
+      const body = Buffer.from(JSON.stringify(obj), 'utf8');
+      proc.stdin!.write(`Content-Length: ${body.length}\r\n\r\n`);
+      proc.stdin!.write(body);
+    };
+    const messages = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+      const proc = spawn(process.execPath, [cliPath, 'lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let buf = Buffer.alloc(0);
+      const out: Array<Record<string, unknown>> = [];
+      const timer = setTimeout(() => { proc.kill(); reject(new Error('LSP timed out')); }, 5000);
+      proc.stdout.on('data', (chunk: Buffer) => {
+        buf = Buffer.concat([buf, chunk]);
+        while (true) {
+          const idx = buf.indexOf('\r\n\r\n');
+          if (idx === -1) break;
+          const m = buf.slice(0, idx).toString('ascii').match(/Content-Length:\s*(\d+)/i);
+          if (!m) break;
+          const len = Number(m[1]);
+          if (buf.length < idx + 4 + len) break;
+          const msg = JSON.parse(buf.slice(idx + 4, idx + 4 + len).toString('utf8'));
+          buf = buf.slice(idx + 4 + len);
+          out.push(msg);
+          if (msg.id === 4) {
+            clearTimeout(timer);
+            sendLsp(proc, { jsonrpc: '2.0', method: 'exit' });
+            resolve(out);
+          }
+        }
+      });
+      sendLsp(proc, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { capabilities: {} } });
+      sendLsp(proc, { jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: 'file:///test.kst', languageId: 'kestrel', version: 1, text: 'fn helper() {}\nprint(cosine_sim([1], [1]))\n' } } });
+      sendLsp(proc, { jsonrpc: '2.0', id: 2, method: 'textDocument/completion', params: { textDocument: { uri: 'file:///test.kst' }, position: { line: 1, character: 6 } } });
+      sendLsp(proc, { jsonrpc: '2.0', id: 3, method: 'textDocument/hover', params: { textDocument: { uri: 'file:///test.kst' }, position: { line: 1, character: 8 } } });
+      sendLsp(proc, { jsonrpc: '2.0', id: 4, method: 'shutdown' });
+    });
+
+    assert.ok(messages.some((m) => m.id === 1 && (m.result as { capabilities?: unknown })?.capabilities));
+    assert.ok(messages.some((m) => m.method === 'textDocument/publishDiagnostics'));
+    const compMsg = messages.find((m) => m.id === 2);
+    assert.ok(Array.isArray(compMsg?.result) && (compMsg!.result as Array<{ label: string }>).some((i) => i.label === 'helper'));
+    const hoverMsg = messages.find((m) => m.id === 3);
+    assert.match(((hoverMsg?.result as { contents?: { value?: string } })?.contents?.value) || '', /cosine_sim/);
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
