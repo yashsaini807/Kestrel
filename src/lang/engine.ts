@@ -7,6 +7,7 @@ import type {
   Param,
   Program,
   RunResult,
+  ExecuteOptions,
   Stmt,
   Token,
 } from './types';
@@ -43,6 +44,27 @@ class ThrownSignal {
     this.line = line;
     this.col = col;
   }
+}
+class NeedInputSignal {
+  prompt: string;
+  line: number;
+  col: number;
+  constructor(prompt: string, line: number, col: number) {
+    this.prompt = prompt;
+    this.line = line;
+    this.col = col;
+  }
+}
+
+function makeRng(seed?: number): () => number {
+  if (seed === undefined) return () => Math.random();
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 function describeType(v: unknown): string {
@@ -1343,12 +1365,23 @@ function requireNum(v: unknown, fnName: string, line: number, col: number): numb
   return v;
 }
 
-export function createStdlibEnv(output: string[], config: LanguageConfig): Env {
+export function createStdlibEnv(
+  output: string[],
+  config: LanguageConfig,
+  rng: () => number = () => Math.random(),
+  inputProvider?: (prompt: string, line: number, col: number) => string
+): Env {
   const env = new Env();
 
   const def = (name: string, call: (args: unknown[], line: number, col: number) => unknown) => {
     env.define(name, { __callable: true, name, call } satisfies Callable);
   };
+
+  def('input', (args, line, col) => {
+    const prompt = args[0] !== undefined && args[0] !== null ? formatValue(args[0], config) : '';
+    if (inputProvider) return inputProvider(prompt, line, col);
+    throw new NeedInputSignal(prompt, line, col);
+  });
 
   const printFn = (args: unknown[]) => {
     output.push(args.map((a) => formatValue(a, config)).join(' '));
@@ -1546,13 +1579,13 @@ export function createStdlibEnv(output: string[], config: LanguageConfig): Env {
 
   def('sign', (args, line, col) => Math.sign(requireNum(args[0], 'sign', line, col)));
 
-  def('random', () => Math.random());
+  def('random', () => rng());
 
   def('rand_int', (args, line, col) => {
     const lo = Math.ceil(requireNum(args[0], 'rand_int', line, col));
     const hi = Math.floor(requireNum(args[1], 'rand_int', line, col));
     if (lo > hi) throw new LangError('runtime', 'rand_int() min cannot be greater than max.', line, col);
-    return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+    return Math.floor(rng() * (hi - lo + 1)) + lo;
   });
 
   def('starts_with', (args) => String(args[0] ?? '').startsWith(String(args[1] ?? '')));
@@ -1705,13 +1738,35 @@ export function execute(
   source: string,
   config: LanguageConfig,
   existingEnv?: Env,
-  modules?: Record<string, string>
+  modules?: Record<string, string>,
+  options?: ExecuteOptions
 ): { result: RunResult; env: Env } {
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const output: string[] = [];
-  const env = existingEnv ?? createStdlibEnv(output, config);
+  const rng = makeRng(options?.seed);
+  const inputQueue = options?.inputs ?? [];
+  let inputCursor = 0;
+  const inputProvider = (prompt: string, line: number, col: number): string => {
+    if (inputCursor < inputQueue.length) {
+      const answer = String(inputQueue[inputCursor++]);
+      output.push(`${prompt}${answer}`);
+      return answer;
+    }
+    throw new NeedInputSignal(prompt, line, col);
+  };
+  const env = existingEnv ?? createStdlibEnv(output, config, rng, inputProvider);
   const loadedModules = new Set<string>();
   const loadingModules = new Set<string>();
+
+  // Ensure input & print always point to this run's output/input queue
+  env.define('input', {
+    __callable: true,
+    name: 'input',
+    call: (args, line, col) => {
+      const prompt = args[0] !== undefined && args[0] !== null ? formatValue(args[0], config) : '';
+      return inputProvider(prompt, line, col);
+    },
+  } satisfies Callable);
 
   // Ensure print points to this run's output array
   const runPrint = (args: unknown[]) => {
@@ -1924,7 +1979,12 @@ export function execute(
         try {
           for (const s of stmt.tryBody) evalStmt(s, curEnv);
         } catch (err) {
-          if (err instanceof ReturnSignal || err instanceof BreakSignal || err instanceof ContinueSignal) {
+          if (
+            err instanceof ReturnSignal ||
+            err instanceof BreakSignal ||
+            err instanceof ContinueSignal ||
+            err instanceof NeedInputSignal
+          ) {
             throw err;
           }
           if (!stmt.catchBody) {
@@ -2164,12 +2224,30 @@ export function execute(
         ast,
         jsCode,
         error: null,
+        waitingForInput: null,
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
       },
     };
   } catch (err) {
     const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (err instanceof NeedInputSignal) {
+      return {
+        env,
+        result: {
+          ok: true,
+          output,
+          lastValue: null,
+          tokens,
+          ast,
+          jsCode,
+          error: null,
+          waitingForInput: err.prompt,
+          durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
+          steps,
+        },
+      };
+    }
     const langErr =
       err instanceof LangError
         ? err
@@ -2186,6 +2264,7 @@ export function execute(
         ast,
         jsCode,
         error: buildDiagnostic(source, langErr),
+        waitingForInput: null,
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
       },

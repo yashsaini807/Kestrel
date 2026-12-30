@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   Play,
+  Square,
   Plus,
   Trash2,
   Copy,
@@ -42,6 +43,8 @@ interface PlaygroundViewProps {
   onLoadExample: (title: string, code: string) => void;
   runResult: RunResult;
   onRun: () => void;
+  onSubmitInput: (value: string) => void;
+  onStopInput: () => void;
   onShare: () => Promise<void>;
   replEnvRef: { current: Env | undefined };
 }
@@ -60,6 +63,8 @@ export function PlaygroundView({
   onLoadExample,
   runResult,
   onRun,
+  onSubmitInput,
+  onStopInput,
   onShare,
   replEnvRef,
 }: PlaygroundViewProps) {
@@ -72,7 +77,44 @@ export function PlaygroundView({
   const [titleDraft, setTitleDraft] = useState('');
   const [replInput, setReplInput] = useState('');
   const [replHistory, setReplHistory] = useState<ReplEntry[]>([]);
+  const [promptValue, setPromptValue] = useState('');
   const replCounterRef = useRef(1);
+  const promptInputRef = useRef<HTMLInputElement>(null);
+  const outputScrollRef = useRef<HTMLDivElement>(null);
+
+  const isWaitingForInput =
+    runResult.waitingForInput !== null && runResult.waitingForInput !== undefined;
+
+  useEffect(() => {
+    if (isWaitingForInput && activeTab === 'output') {
+      promptInputRef.current?.focus();
+    }
+  }, [isWaitingForInput, activeTab, runResult.output.length]);
+
+  useEffect(() => {
+    if (activeTab === 'output' && outputScrollRef.current && (isWaitingForInput || runResult.output.length > 0)) {
+      outputScrollRef.current.scrollTop = outputScrollRef.current.scrollHeight;
+    }
+  }, [activeTab, isWaitingForInput, runResult.output.length]);
+
+  const handleRunClick = () => {
+    setPromptValue('');
+    setActiveTab('output');
+    onRun();
+  };
+
+  const handleLoadExampleClick = (title: string, code: string) => {
+    setPromptValue('');
+    setActiveTab('output');
+    onLoadExample(title, code);
+  };
+
+  const handlePromptSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const val = promptValue;
+    setPromptValue('');
+    onSubmitInput(val);
+  };
 
   const ext = sanitizeExtension(config.extension);
   const activeProgram = programs.find((p) => p.id === activeProgramId) ?? programs[0];
@@ -243,7 +285,7 @@ export function PlaygroundView({
             <button
               key={ex.id}
               type="button"
-              onClick={() => onLoadExample(ex.title, ex.build(config))}
+              onClick={() => handleLoadExampleClick(ex.title, ex.build(config))}
               className="w-full text-left px-2.5 py-2 rounded-md hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
               <div className="text-xs font-medium text-slate-800">{ex.title}</div>
@@ -294,7 +336,7 @@ export function PlaygroundView({
               </button>
               <button
                 type="button"
-                onClick={onRun}
+                onClick={handleRunClick}
                 className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 hover:bg-blue-600 active:bg-blue-800 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
@@ -308,7 +350,7 @@ export function PlaygroundView({
             onChange={(next) => activeProgram && onChangeCode(activeProgram.id, next)}
             config={config}
             errorLine={runResult.error?.line ?? null}
-            onRun={onRun}
+            onRun={handleRunClick}
             ariaLabel={`${activeProgram?.title ?? 'main'}.${ext} editor`}
           />
         </section>
@@ -345,14 +387,16 @@ export function PlaygroundView({
             </div>
 
             <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 tabular-nums whitespace-nowrap shrink-0">
-              <span>{runResult.ok ? 'Succeeded' : 'Error'}</span>
+              <span className={isWaitingForInput ? 'font-medium text-blue-700' : ''}>
+                {isWaitingForInput ? 'Waiting for input' : runResult.ok ? 'Succeeded' : 'Error'}
+              </span>
               <span aria-hidden="true">·</span>
               <span>{runResult.durationMs} ms</span>
             </div>
           </div>
 
           {/* Tab content */}
-          <div className="flex-1 min-h-0 overflow-y-auto foundry-scroll">
+          <div ref={outputScrollRef} className="flex-1 min-h-0 overflow-y-auto foundry-scroll">
             {activeTab === 'output' && (
               <div className="p-4 space-y-4">
                 {runResult.error && (
@@ -392,14 +436,61 @@ export function PlaygroundView({
                   </div>
                 )}
 
-                {runResult.output.length > 0 ? (
-                  <pre className="rounded-md bg-slate-50 border border-slate-200 px-3.5 py-3 font-mono text-[13px] leading-[1.55] text-slate-900 whitespace-pre-wrap break-words overflow-x-auto">
-                    {runResult.output.map((line, idx) => (
-                      <div key={idx} className="min-h-[1.2em]">
-                        {line}
-                      </div>
-                    ))}
-                  </pre>
+                {runResult.output.length > 0 || isWaitingForInput ? (
+                  <div className="rounded-md bg-slate-50 border border-slate-200 px-3.5 py-3 font-mono text-[13px] leading-[1.55] text-slate-900 overflow-x-auto">
+                    {runResult.output.length > 0 && (
+                      <pre className="whitespace-pre-wrap break-words">
+                        {runResult.output.map((line, idx) => (
+                          <div key={idx} className="min-h-[1.2em]">
+                            {line}
+                          </div>
+                        ))}
+                      </pre>
+                    )}
+                    {isWaitingForInput && (
+                      <form
+                        onSubmit={handlePromptSubmit}
+                        className={`flex flex-col gap-2 ${
+                          runResult.output.length > 0 ? 'mt-2.5 pt-2.5 border-t border-slate-200' : ''
+                        }`}
+                      >
+                        <label
+                          htmlFor="program-stdin-input"
+                          className="text-blue-800 font-semibold whitespace-pre-wrap"
+                        >
+                          {runResult.waitingForInput || '> '}
+                        </label>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <input
+                            ref={promptInputRef}
+                            id="program-stdin-input"
+                            type="text"
+                            value={promptValue}
+                            onChange={(e) => setPromptValue(e.target.value)}
+                            placeholder="Type answer and press Enter..."
+                            autoComplete="off"
+                            className="flex-1 min-w-0 bg-white border border-blue-400 rounded-md px-2.5 py-1.5 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 rounded-md bg-blue-700 hover:bg-blue-600 px-3 py-1.5 font-sans text-xs font-semibold text-white transition-colors shrink-0 whitespace-nowrap"
+                          >
+                            <CornerDownLeft className="h-3.5 w-3.5" />
+                            Send
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onStopInput}
+                            aria-label="Stop waiting for input"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1.5 font-sans text-xs font-medium text-slate-700 transition-colors shrink-0 whitespace-nowrap"
+                          >
+                            <Square className="h-2.5 w-2.5 fill-current" />
+                            Stop
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
                 ) : (
                   !runResult.error && (
                     <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -412,7 +503,7 @@ export function PlaygroundView({
                   )
                 )}
 
-                {runResult.ok && (
+                {runResult.ok && !isWaitingForInput && (
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
                     <span>{runResult.steps} steps executed</span>
                     <span aria-hidden="true">·</span>

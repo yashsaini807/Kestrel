@@ -66,6 +66,7 @@ pipe        = or_expr { "|>" or_expr } ;
 | Signature | Category | Description |
 | --- | --- | --- |
 | `print(value, ...)` | Core | Writes one or more formatted values to standard output on a new line. |
+| `input(prompt?)` | Core | Pauses the program, displays prompt, and returns the line of text typed by the user. |
 | `len(value)` | Collections | Returns the length of a string, list, or number of keys in a map. |
 | `range(end) | range(start, end, step?)` | Collections | Generates a list of integers from start (default 0) up to end (exclusive). |
 | `type(value)` | Core | Returns the runtime type name: "number", "string", "bool", "list", "map", "fn", or "null". |

@@ -9,6 +9,13 @@ export const STDLIB_ENTRIES: StdlibEntry[] = [
     exampleArgs: '"Hello", 42',
   },
   {
+    name: 'input',
+    category: 'Core',
+    signature: 'input(prompt?)',
+    description: 'Pauses the program, displays prompt, and returns the line of text typed by the user.',
+    exampleArgs: '"What is your name? "',
+  },
+  {
     name: 'len',
     category: 'Collections',
     signature: 'len(value)',

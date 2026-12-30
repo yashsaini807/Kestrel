@@ -49,8 +49,9 @@ export default function App() {
       activeId = progs[0].id;
     }
 
+    const initialSeed = Math.floor(Math.random() * 1e9);
     const activeProg = progs.find((p) => p.id === activeId) ?? progs[0];
-    const exec = execute(activeProg.code, cfg);
+    const exec = execute(activeProg.code, cfg, undefined, undefined, { inputs: [], seed: initialSeed });
 
     return {
       cfg,
@@ -59,6 +60,7 @@ export default function App() {
       initialView: (shared ? 'playground' : 'overview') as ViewId,
       runResult: exec.result,
       env: exec.env,
+      initialSeed,
       publishChecks: loadChecklist('publish'),
       roadmapChecks: loadChecklist('roadmap'),
       positioning: loadPositioning(),
@@ -74,6 +76,8 @@ export default function App() {
   const [roadmapChecks, setRoadmapChecks] = useState<Record<string, boolean>>(initialState.roadmapChecks);
   const [positioning, setPositioning] = useState<PositioningState>(initialState.positioning);
   const replEnvRef = useRef<Env | undefined>(initialState.env);
+  const runInputsRef = useRef<string[]>([]);
+  const runSeedRef = useRef<number>(initialState.initialSeed);
 
   useEffect(() => {
     savePrograms(programs);
@@ -98,19 +102,42 @@ export default function App() {
   const activeProgram = programs.find((p) => p.id === activeProgramId) ?? programs[0];
 
   const runCode = useCallback(
-    (codeOverride?: string) => {
+    (codeOverride?: string, resetInputs = true) => {
+      if (resetInputs) {
+        runInputsRef.current = [];
+        runSeedRef.current = Math.floor(Math.random() * 1e9);
+      }
       const targetCode = codeOverride ?? activeProgram?.code ?? '';
       const modMap: Record<string, string> = {};
       for (const p of programs) {
         modMap[p.title] = p.code;
         modMap[`${p.title}.${config.extension}`] = p.code;
       }
-      const { result, env } = execute(targetCode, config, undefined, modMap);
+      const { result, env } = execute(targetCode, config, undefined, modMap, {
+        inputs: runInputsRef.current,
+        seed: runSeedRef.current,
+      });
       replEnvRef.current = env;
       setRunResult(result);
     },
     [activeProgram, config, programs]
   );
+
+  const handleSubmitInput = useCallback(
+    (value: string) => {
+      runInputsRef.current = [...runInputsRef.current, value];
+      runCode(undefined, false);
+    },
+    [runCode]
+  );
+
+  const handleStopInput = useCallback(() => {
+    setRunResult((prev) => ({
+      ...prev,
+      waitingForInput: null,
+      output: [...prev.output, '[Program stopped]'],
+    }));
+  }, []);
 
   const handleSelectProgram = (id: string) => {
     setActiveProgramId(id);
@@ -296,6 +323,8 @@ export default function App() {
             onLoadExample={handleLoadExample}
             runResult={runResult}
             onRun={() => runCode()}
+            onSubmitInput={handleSubmitInput}
+            onStopInput={handleStopInput}
             onShare={async () => {
               await handleShare();
             }}

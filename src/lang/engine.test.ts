@@ -234,28 +234,52 @@ assert(f >= 0 and f < 1, "random out of bounds")
   }
 });
 
-test('tic-tac-toe example plays a complete match with winner detection in engine and CLI', () => {
+test('interactive input() pauses cleanly and Tic-Tac-Toe plays turn-by-turn in engine and CLI', () => {
   const tttEx = EXAMPLE_PROGRAMS.find((e) => e.id === 'tic_tac_toe')!;
   const code = tttEx.build(DEFAULT_LANGUAGE);
-  const { result } = execute(code, DEFAULT_LANGUAGE);
-  assert.equal(result.ok, true, result.error?.message);
-  assert.ok(result.output.some((l) => l.includes('Winner: X in 7 moves!')));
-  assert.ok(result.output.some((l) => l.includes('Result: X')));
 
-  const autoDrawCode = code.replace('let moves = [0, 4, 8, 2, 6]', 'let moves = []');
-  const drawRes = execute(autoDrawCode, DEFAULT_LANGUAGE).result;
-  assert.equal(drawRes.ok, true, drawRes.error?.message);
-  assert.ok(drawRes.output.some((l) => l.includes('It is a draw!')));
+  // 1) Initial run prints numbered board and waits for user move instead of ending immediately
+  const initial = execute(code, DEFAULT_LANGUAGE, undefined, undefined, { inputs: [] }).result;
+  assert.equal(initial.ok, true, initial.error?.message);
+  assert.equal(initial.waitingForInput, 'Your move (1-9, or q to quit): ');
+  assert.ok(initial.output.some((l) => l.includes('=== Tic-Tac-Toe ===')));
+  assert.ok(initial.output.some((l) => l.includes('1 | 2 | 3')));
 
+  // 2) Full interactive game with invalid input, occupied square, win, and exit on "n"
+  const full = execute(code, DEFAULT_LANGUAGE, undefined, undefined, {
+    inputs: ['1', 'abc', '99', '1', '9', '7', '8', 'n'],
+  }).result;
+  assert.equal(full.ok, true, full.error?.message);
+  assert.equal(full.waitingForInput, null);
+  assert.ok(full.output.some((l) => l.includes('Invalid input')));
+  assert.ok(full.output.some((l) => l.includes('whole number from 1 to 9')));
+  assert.ok(full.output.some((l) => l.includes('already taken')));
+  assert.ok(full.output.some((l) => l.includes('You win!')));
+  assert.ok(full.output.some((l) => l.includes('Thanks for playing!')));
+
+  // 3) Quitting mid-game with "q" exits cleanly
+  const quitRes = execute(code, DEFAULT_LANGUAGE, undefined, undefined, { inputs: ['q'] }).result;
+  assert.equal(quitRes.ok, true, quitRes.error?.message);
+  assert.equal(quitRes.waitingForInput, null);
+  assert.ok(quitRes.output.some((l) => l.includes('Game ended.')));
+  assert.ok(quitRes.output.some((l) => l.includes('Thanks for playing!')));
+
+  // 4) Standalone Node CLI handles piped interactive stdin identically
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-ttt-test-'));
   try {
     const cliPath = path.join(tmpDir, 'kestrel.mjs');
     const progPath = path.join(tmpDir, 'tic_tac_toe.kst');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, code, 'utf8');
-    const out = execFileSync(process.execPath, [cliPath, progPath], { encoding: 'utf8' });
-    assert.match(out, /Winner: X in 7 moves!/);
-    assert.match(out, /Result: X/);
+    const out = execFileSync(process.execPath, [cliPath, progPath], {
+      encoding: 'utf8',
+      input: '1\nabc\n99\n1\n9\n7\n8\nn\n',
+    });
+    assert.match(out, /Invalid input/);
+    assert.match(out, /whole number from 1 to 9/);
+    assert.match(out, /already taken/);
+    assert.match(out, /You win!/);
+    assert.match(out, /Thanks for playing!/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

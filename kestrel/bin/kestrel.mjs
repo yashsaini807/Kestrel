@@ -187,8 +187,29 @@ function checkType(v, ann, label) {
   if (!ok) throw new Error(`Type error: ${label} expected "${ann}", got "${descType(v)}"`);
 }
 
+function readLineSync(prompt = '') {
+  if (prompt) process.stdout.write(String(prompt));
+  const buf = Buffer.alloc(1);
+  const chunks = [];
+  while (true) {
+    let bytes = 0;
+    try {
+      bytes = fs.readSync(0, buf, 0, 1, null);
+    } catch (err) {
+      if (err && err.code === 'EAGAIN') continue;
+      break;
+    }
+    if (bytes === 0) break;
+    if (buf[0] === 0x0a) break;
+    if (buf[0] === 0x0d) continue;
+    chunks.push(buf[0]);
+  }
+  return Buffer.from(chunks).toString('utf8');
+}
+
 function createRuntime() {
   const env = new Map();
+  env.set('input', (p = '') => readLineSync(p === null || p === undefined ? '' : String(p)));
   env.set('len', (v) => v?.length ?? (v && typeof v === 'object' ? Object.keys(v).length : 0));
   env.set('range', (a, b, s = 1) => {
     const start = b === undefined ? 0 : a;
@@ -199,9 +220,9 @@ function createRuntime() {
   });
   env.set('type', (v) => v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v === 'function' ? 'fn' : typeof v === 'object' ? 'map' : typeof v);
   env.set('str', (v) => Array.isArray(v) ? '[' + v.join(', ') + ']' : v && typeof v === 'object' ? JSON.stringify(v) : String(v));
-  env.set('num', (v) => Number(v));
-  env.set('int', (v) => Math.trunc(Number(v)));
-  env.set('float', (v) => Number(v));
+  env.set('num', (v) => { const n = Number(v); if (Number.isNaN(n)) throw new Error(`Cannot convert "${v}" to a number.`); return n; });
+  env.set('int', (v) => { const n = Number(v); if (Number.isNaN(n)) throw new Error(`Cannot convert "${v}" to an integer.`); return Math.trunc(n); });
+  env.set('float', (v) => { const n = Number(v); if (Number.isNaN(n)) throw new Error(`Cannot convert "${v}" to a float.`); return n; });
   env.set('assert', (cond, msg = 'Assertion failed.') => { if (!cond) throw new Error(String(msg)); return true; });
   env.set('time', () => Date.now());
   env.set('sum', (l) => l.reduce((a, b) => a + b, 0));

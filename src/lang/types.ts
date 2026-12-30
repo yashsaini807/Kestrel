@@ -137,6 +137,12 @@ export interface RunResult {
   error: DiagnosticError | null;
   durationMs: number;
   steps: number;
+  waitingForInput?: string | null;
+}
+
+export interface ExecuteOptions {
+  inputs?: string[];
+  seed?: number;
 }
 
 export interface SavedProgram {

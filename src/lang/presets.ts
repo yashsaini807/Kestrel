@@ -535,12 +535,12 @@ export function buildTicTacToeExample(cfg: LanguageConfig): string {
     `${k.return} ${k.null}${s}`,
   ]);
 
-  const pickMoveFn = fmtBlock(cfg, `${k.fn} pick_move(b, player, opponent)`, [
-    `${k.let} win = find_winning_move(b, player)${s}`,
+  const pickComputerMoveFn = fmtBlock(cfg, `${k.fn} pick_computer_move(b)`, [
+    `${k.let} win = find_winning_move(b, "O")${s}`,
     ...fmtBlock(cfg, `${k.if} win != ${k.null}`, [
       `${k.return} win${s}`,
     ]),
-    `${k.let} block = find_winning_move(b, opponent)${s}`,
+    `${k.let} block = find_winning_move(b, "X")${s}`,
     ...fmtBlock(cfg, `${k.if} block != ${k.null}`, [
       `${k.return} block${s}`,
     ]),
@@ -554,44 +554,127 @@ export function buildTicTacToeExample(cfg: LanguageConfig): string {
     `${k.return} open_squares(b)[0]${s}`,
   ]);
 
-  const playGameFn = fmtBlock(cfg, `${k.fn} play_game(custom_moves)`, [
+  const parseMoveBody = [
+    `${k.let} choice = int(raw)${s}`,
+    ...fmtBlock(cfg, `${k.if} choice < 1 ${k.or} choice > 9 ${k.or} str(choice) != raw`, [
+      `${k.print}("Please enter a whole number from 1 to 9.")${s}`,
+      `${k.continue}${s}`,
+    ]),
+    ...fmtBlock(cfg, `${k.if} b[choice - 1] != " "`, [
+      `${k.print}(${interp('"Square {choice} is already taken. Try another."', '"Square " + str(choice) + " is already taken. Try another."')})${s}`,
+      `${k.continue}${s}`,
+    ]),
+    `${k.return} choice - 1${s}`,
+  ];
+
+  const tryParseMove =
+    cfg.blockStyle === 'braces'
+      ? [
+          `${k.try} {`,
+          ...parseMoveBody.map((l) => `  ${l}`),
+          `} ${k.catch} err {`,
+          `  ${k.print}("Invalid input. Enter a number 1-9, or q to quit.")${s}`,
+          `}`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `${k.try}:`,
+          ...parseMoveBody.map((l) => `  ${l}`),
+          `${k.catch} err:`,
+          `  ${k.print}("Invalid input. Enter a number 1-9, or q to quit.")${s}`,
+        ]
+      : [
+          `${k.try}`,
+          ...parseMoveBody.map((l) => `  ${l}`),
+          `${k.catch} err`,
+          `  ${k.print}("Invalid input. Enter a number 1-9, or q to quit.")${s}`,
+          `${k.end}`,
+        ];
+
+  const askMoveFn = fmtBlock(cfg, `${k.fn} ask_move(b)`, [
+    ...fmtBlock(cfg, `${k.while} ${k.true}`, [
+      `${k.let} raw = lower(trim(input("Your move (1-9, or q to quit): ")))${s}`,
+      ...fmtBlock(cfg, `${k.if} raw == "q" ${k.or} raw == "quit"`, [
+        `${k.return} ${k.null}${s}`,
+      ]),
+      ...tryParseMove,
+    ]),
+  ]);
+
+  const fmtIfElse = (cond: string, thenBody: string[], elseBody: string[]): string[] =>
+    cfg.blockStyle === 'braces'
+      ? [
+          `${k.if} ${cond} {`,
+          ...thenBody.map((l) => `  ${l}`),
+          `} ${k.else} {`,
+          ...elseBody.map((l) => `  ${l}`),
+          `}`,
+        ]
+      : cfg.blockStyle === 'indent'
+      ? [
+          `${k.if} ${cond}:`,
+          ...thenBody.map((l) => `  ${l}`),
+          `${k.else}:`,
+          ...elseBody.map((l) => `  ${l}`),
+        ]
+      : [
+          `${k.if} ${cond}`,
+          ...thenBody.map((l) => `  ${l}`),
+          `${k.else}`,
+          ...elseBody.map((l) => `  ${l}`),
+          `${k.end}`,
+        ];
+
+  const playRoundFn = fmtBlock(cfg, `${k.fn} play_round()`, [
     `${k.let} b = map(range(9), ${k.fn}(i) => " ")${s}`,
     `${k.let} player = "X"${s}`,
-    `${k.let} opponent = "O"${s}`,
     `${k.let} turn = 0${s}`,
     `${k.print}("=== Tic-Tac-Toe ===")${s}`,
+    `${k.print}("You are X. Computer is O. Pick a square 1-9.")${s}`,
     `draw_board(b)${s}`,
     `${k.print}("")${s}`,
     ...fmtBlock(cfg, `${k.while} len(open_squares(b)) > 0`, [
       `${k.let} move = ${k.null}${s}`,
-      ...fmtBlock(cfg, `${k.if} turn < len(custom_moves)`, [
-        `${k.let} candidate = custom_moves[turn]${s}`,
-        ...fmtBlock(cfg, `${k.if} candidate >= 0 ${k.and} candidate < 9 ${k.and} b[candidate] == " "`, [
-          `move = candidate${s}`,
-        ]),
-      ]),
-      ...fmtBlock(cfg, `${k.if} move == ${k.null}`, [
-        `move = pick_move(b, player, opponent)${s}`,
-      ]),
+      ...fmtIfElse(
+        'player == "X"',
+        [
+          `move = ask_move(b)${s}`,
+          ...fmtBlock(cfg, `${k.if} move == ${k.null}`, [
+            `${k.print}("Game ended.")${s}`,
+            `${k.return} "quit"${s}`,
+          ]),
+        ],
+        [`move = pick_computer_move(b)${s}`]
+      ),
       `b[move] = player${s}`,
       `turn += 1${s}`,
-      `${k.print}(${interp('"Turn {turn}: {player} plays square {move + 1}"', '"Turn " + str(turn) + ": " + player + " plays square " + str(move + 1)')})${s}`,
+      ...fmtIfElse(
+        'player == "X"',
+        [
+          `${k.print}(${interp('"Turn {turn}: You play square {move + 1}"', '"Turn " + str(turn) + ": You play square " + str(move + 1)')})${s}`,
+        ],
+        [
+          `${k.print}(${interp('"Turn {turn}: Computer plays square {move + 1}"', '"Turn " + str(turn) + ": Computer plays square " + str(move + 1)')})${s}`,
+        ]
+      ),
       `draw_board(b)${s}`,
       `${k.print}("")${s}`,
       ...fmtBlock(cfg, `${k.if} check_winner(b, player)`, [
-        `${k.print}(${interp('"Winner: {player} in {turn} moves!"', '"Winner: " + player + " in " + str(turn) + " moves!"')})${s}`,
+        ...fmtIfElse(
+          'player == "X"',
+          [`${k.print}("You win!")${s}`],
+          [`${k.print}("Computer wins!")${s}`]
+        ),
         `${k.return} player${s}`,
       ]),
-      `${k.let} prev = player${s}`,
-      `player = opponent${s}`,
-      `opponent = prev${s}`,
+      ...fmtIfElse('player == "X"', [`player = "O"${s}`], [`player = "X"${s}`]),
     ]),
     `${k.print}("It is a draw!")${s}`,
     `${k.return} "draw"${s}`,
   ]);
 
   return [
-    cmt(cfg, `Tic-Tac-Toe game in ${cfg.name} using the built-in function library`),
+    cmt(cfg, `Interactive Tic-Tac-Toe game in ${cfg.name} — You (X) vs Computer (O)`),
     `${k.let} win_lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]${s}`,
     '',
     ...cellLabelFn,
@@ -604,14 +687,24 @@ export function buildTicTacToeExample(cfg: LanguageConfig): string {
     '',
     ...findWinMoveFn,
     '',
-    ...pickMoveFn,
+    ...pickComputerMoveFn,
     '',
-    ...playGameFn,
+    ...askMoveFn,
     '',
-    cmt(cfg, 'Edit moves (0-8) to play your own game, or use [] for auto vs auto'),
-    `${k.let} moves = [0, 4, 8, 2, 6]${s}`,
-    `${k.let} result = play_game(moves)${s}`,
-    `${k.print}("Result:", result)${s}`,
+    ...playRoundFn,
+    '',
+    `${k.let} playing = ${k.true}${s}`,
+    ...fmtBlock(cfg, `${k.while} playing`, [
+      `${k.let} outcome = play_round()${s}`,
+      ...fmtBlock(cfg, `${k.if} outcome == "quit"`, [
+        `${k.break}${s}`,
+      ]),
+      `${k.let} again = lower(trim(input("Play again? (y/n): ")))${s}`,
+      ...fmtBlock(cfg, `${k.if} again != "y" ${k.and} again != "yes"`, [
+        `playing = ${k.false}${s}`,
+      ]),
+    ]),
+    `${k.print}("Thanks for playing!")${s}`,
   ].join('\n');
 }
 
@@ -745,7 +838,7 @@ export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
     id: 'tic_tac_toe',
     title: 'Tic-Tac-Toe',
-    description: 'Complete game using chunk, any, all, find, slice, and smart AI.',
+    description: 'Interactive game using input(), try/catch, and smart AI.',
     build: buildTicTacToeExample,
   },
   {

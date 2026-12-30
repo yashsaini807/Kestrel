@@ -1,4 +1,4 @@
-// Tic-Tac-Toe game in Kestrel using the built-in function library
+// Interactive Tic-Tac-Toe game in Kestrel — You (X) vs Computer (O)
 let win_lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
 
 fn cell_label(val, idx) {
@@ -38,12 +38,12 @@ fn find_winning_move(b, player) {
   return null
 }
 
-fn pick_move(b, player, opponent) {
-  let win = find_winning_move(b, player)
+fn pick_computer_move(b) {
+  let win = find_winning_move(b, "O")
   if win != null {
     return win
   }
-  let block = find_winning_move(b, opponent)
+  let block = find_winning_move(b, "X")
   if block != null {
     return block
   }
@@ -57,43 +57,84 @@ fn pick_move(b, player, opponent) {
   return open_squares(b)[0]
 }
 
-fn play_game(custom_moves) {
+fn ask_move(b) {
+  while true {
+    let raw = lower(trim(input("Your move (1-9, or q to quit): ")))
+    if raw == "q" or raw == "quit" {
+      return null
+    }
+    try {
+      let choice = int(raw)
+      if choice < 1 or choice > 9 or str(choice) != raw {
+        print("Please enter a whole number from 1 to 9.")
+        continue
+      }
+      if b[choice - 1] != " " {
+        print("Square {choice} is already taken. Try another.")
+        continue
+      }
+      return choice - 1
+    } catch err {
+      print("Invalid input. Enter a number 1-9, or q to quit.")
+    }
+  }
+}
+
+fn play_round() {
   let b = map(range(9), fn(i) => " ")
   let player = "X"
-  let opponent = "O"
   let turn = 0
   print("=== Tic-Tac-Toe ===")
+  print("You are X. Computer is O. Pick a square 1-9.")
   draw_board(b)
   print("")
   while len(open_squares(b)) > 0 {
     let move = null
-    if turn < len(custom_moves) {
-      let candidate = custom_moves[turn]
-      if candidate >= 0 and candidate < 9 and b[candidate] == " " {
-        move = candidate
+    if player == "X" {
+      move = ask_move(b)
+      if move == null {
+        print("Game ended.")
+        return "quit"
       }
-    }
-    if move == null {
-      move = pick_move(b, player, opponent)
+    } else {
+      move = pick_computer_move(b)
     }
     b[move] = player
     turn += 1
-    print("Turn {turn}: {player} plays square {move + 1}")
+    if player == "X" {
+      print("Turn {turn}: You play square {move + 1}")
+    } else {
+      print("Turn {turn}: Computer plays square {move + 1}")
+    }
     draw_board(b)
     print("")
     if check_winner(b, player) {
-      print("Winner: {player} in {turn} moves!")
+      if player == "X" {
+        print("You win!")
+      } else {
+        print("Computer wins!")
+      }
       return player
     }
-    let prev = player
-    player = opponent
-    opponent = prev
+    if player == "X" {
+      player = "O"
+    } else {
+      player = "X"
+    }
   }
   print("It is a draw!")
   return "draw"
 }
 
-// Edit moves (0-8) to play your own game, or use [] for auto vs auto
-let moves = [0, 4, 8, 2, 6]
-let result = play_game(moves)
-print("Result:", result)
+let playing = true
+while playing {
+  let outcome = play_round()
+  if outcome == "quit" {
+    break
+  }
+  let again = lower(trim(input("Play again? (y/n): ")))
+  if again != "y" and again != "yes" {
+    playing = false
+  }
+}
+print("Thanks for playing!")
