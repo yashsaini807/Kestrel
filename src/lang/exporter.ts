@@ -456,26 +456,6 @@ function createRuntime() {
     }
   });
   env.__getTestStats = () => ({ ...__testStats });
-  env.set('expect', (actual, expected, msg = '') => {
-    const eq = actual === expected || (() => { try { return JSON.stringify(actual) === JSON.stringify(expected); } catch { return false; } })();
-    if (!eq) throw new Error(\`\${msg ? msg + ': ' : ''}Expected \${JSON.stringify(expected)}, got \${JSON.stringify(actual)}.\`);
-    return true;
-  });
-  let __testStats = { passed: 0, failed: 0 };
-  env.set('test_case', (name, fn) => {
-    const t0 = performance.now();
-    try {
-      fn();
-      __testStats.passed++;
-      console.log(\`PASS: \${name} (\${(performance.now() - t0).toFixed(2)} ms)\`);
-      return true;
-    } catch (err) {
-      __testStats.failed++;
-      console.log(\`FAIL: \${name} — \${err instanceof ThrowSig ? err.value : (err?.message || String(err))}\`);
-      return false;
-    }
-  });
-  env.__getTestStats = () => ({ ...__testStats });
   env.set('print', (...a) => { console.log(...a); return null; });
   env.set(CONFIG.keywords.print, (...a) => { console.log(...a); return null; });
   return env;
@@ -1108,53 +1088,6 @@ if (args[0] === '--version' || args[0] === '-v') {
   const deps = Object.entries(manifest.dependencies || {});
   if (deps.length === 0) console.log('No dependencies installed.');
   else deps.forEach(([k, v]) => console.log(\`\${k}@\${v}\`));
-} else if (args[0] === 'test') {
-  const targets = args[1]
-    ? [path.resolve(process.cwd(), args[1])]
-    : fs.readdirSync(process.cwd())
-        .filter((f) => (f.endsWith('_test.${ext}') || f.startsWith('test_')) && f.endsWith('.${ext}'))
-        .map((f) => path.resolve(process.cwd(), f));
-  if (targets.length === 0) { console.log('No test files (*_test.${ext} or test_*.${ext}) found.'); process.exit(0); }
-  let totalPass = 0, totalFail = 0;
-  for (const fp of targets) {
-    console.log('\\nRunning ' + path.basename(fp) + '...');
-    const runtime = createRuntime();
-    try {
-      parseAndRun(fs.readFileSync(fp, 'utf8'), runtime, path.dirname(fp));
-      const s = runtime.__getTestStats();
-      totalPass += s.passed; totalFail += s.failed;
-    } catch (err) {
-      totalFail++;
-      console.error('FAIL: ' + (err?.message || String(err)));
-    }
-  }
-  console.log(\`\\nSummary: \${totalPass} passed, \${totalFail} failed\`);
-  if (totalFail > 0) process.exit(1);
-} else if (args[0] === '--bench') {
-  if (!args[1]) { console.error('Usage: ${cli} --bench <file.${ext}>'); process.exit(1); }
-  const fullPath = path.resolve(process.cwd(), args[1]);
-  const src = fs.readFileSync(fullPath, 'utf8');
-  const origLog = console.log;
-  let interpMs = 0;
-  let jsMs = 0;
-  console.log = () => {};
-  try {
-    const t0 = performance.now();
-    parseAndRun(src, createRuntime(), path.dirname(fullPath));
-    interpMs = performance.now() - t0;
-    const compiledJs = transpile(parseProgram(src));
-    const rt = createRuntime();
-    const jsReserved = new Set(['break','case','catch','class','const','continue','debugger','default','delete','do','else','enum','export','extends','false','finally','for','function','if','import','in','instanceof','let','new','null','return','super','switch','this','throw','true','try','typeof','var','void','while','with','yield']);
-    const keys = Array.from(rt.keys()).filter((k) => /^[a-zA-Z_]\\w*$/.test(k) && !jsReserved.has(k));
-    const vals = keys.map((k) => rt.get(k));
-    const jsRunner = new Function('env', ...keys, compiledJs);
-    const t1 = performance.now();
-    jsRunner(rt, ...vals);
-    jsMs = performance.now() - t1;
-  } finally {
-    console.log = origLog;
-  }
-  console.log(\`Interpreted: \${interpMs.toFixed(2)} ms | Compiled JS (V8): \${jsMs.toFixed(2)} ms | Speedup: \${(interpMs / Math.max(0.001, jsMs)).toFixed(1)}x\`);
 } else if (args[0] === 'test') {
   const targets = args[1]
     ? [path.resolve(process.cwd(), args[1])]

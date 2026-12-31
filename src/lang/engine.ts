@@ -2090,29 +2090,6 @@ export function execute(
     trace.push({ step: trace.length + 1, line, kind, vars: captureVars(curEnv) });
   };
 
-  const MAX_TRACE_FRAMES = 250;
-  const shouldTrace = options?.recordTrace !== false;
-  const builtinNames = new Set<string>(env.values.keys());
-  const trace: TraceFrame[] = [];
-  const captureVars = (curEnv: Env): Record<string, string> => {
-    const vars: Record<string, string> = {};
-    const chain: Env[] = [];
-    for (let c: Env | null = curEnv; c; c = c.parent) chain.unshift(c);
-    for (const scope of chain) {
-      for (const [k, v] of scope.values.entries()) {
-        if (builtinNames.has(k) || k === '__this__') continue;
-        const formatted = formatValue(v, config);
-        vars[k] = formatted.length > 72 ? formatted.slice(0, 69) + '...' : formatted;
-      }
-    }
-    return vars;
-  };
-  const recordTrace = (line: number, kind: string, curEnv: Env) => {
-    if (!shouldTrace || trace.length >= MAX_TRACE_FRAMES) return;
-    if (kind === 'If' || kind === 'While' || kind === 'For' || kind === 'Try' || kind === 'FnDecl' || kind === 'ClassDecl') return;
-    trace.push({ step: trace.length + 1, line, kind, vars: captureVars(curEnv) });
-  };
-
   let tokens: Token[] = [];
   let ast: Program | null = null;
   let jsCode = '';
