@@ -860,12 +860,106 @@ export function buildDataAndAiExample(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildTestingExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const addFn = fmtBlock(cfg, `${k.fn} add(a, b)`, [`${k.return} a + b${s}`]);
+  const factFn = fmtBlock(cfg, `${k.fn} factorial(n)`, [
+    ...fmtBlock(cfg, `${k.if} n <= 1`, [`${k.return} 1${s}`]),
+    `${k.return} n * factorial(n - 1)${s}`,
+  ]);
+  const t1 = fmtBlock(cfg, `${k.fn} test_addition()`, [
+    `expect(add(2, 3), 5, "2 + 3 should equal 5")${s}`,
+    `expect(add(-4, 4), 0, "opposites cancel out")${s}`,
+  ]);
+  const t2 = fmtBlock(cfg, `${k.fn} test_factorial()`, [
+    `expect(factorial(5), 120, "5! should be 120")${s}`,
+  ]);
+  const t3 = fmtBlock(cfg, `${k.fn} test_cosine()`, [
+    `expect(round(cosine_sim([1, 2], [2, 4]), 4), 1)${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Built-in unit tests in ${cfg.name} — try clicking the Debug tab to time-travel!`),
+    ...addFn,
+    '',
+    ...factFn,
+    '',
+    `${k.let} total = add(10, 15)${s}`,
+    `${k.let} f5 = factorial(5)${s}`,
+    `${k.print}("total =", total, "factorial(5) =", f5)${s}`,
+    '',
+    ...t1,
+    '',
+    ...t2,
+    '',
+    ...t3,
+    '',
+    `test_case("addition works", test_addition)${s}`,
+    `test_case("factorial works", test_factorial)${s}`,
+    `test_case("cosine similarity works", test_cosine)${s}`,
+  ].join('\n');
+}
+
+export function buildTestingExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const addFn = fmtBlock(cfg, `${k.fn} add(a, b)`, [`${k.return} a + b${s}`]);
+  const factFn = fmtBlock(cfg, `${k.fn} factorial(n)`, [
+    ...fmtBlock(cfg, `${k.if} n <= 1`, [`${k.return} 1${s}`]),
+    `${k.return} n * factorial(n - 1)${s}`,
+  ]);
+  const t1 = fmtBlock(cfg, `${k.fn} test_addition()`, [
+    `expect(add(2, 3), 5, "2 + 3 should equal 5")${s}`,
+    `expect(add(-4, 4), 0, "opposites cancel out")${s}`,
+  ]);
+  const t2 = fmtBlock(cfg, `${k.fn} test_factorial()`, [
+    `expect(factorial(5), 120, "5! should be 120")${s}`,
+  ]);
+  const t3 = fmtBlock(cfg, `${k.fn} test_cosine()`, [
+    `expect(round(cosine_sim([1, 2], [2, 4]), 4), 1)${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Built-in unit tests in ${cfg.name} — try clicking the Debug tab to time-travel!`),
+    ...addFn,
+    '',
+    ...factFn,
+    '',
+    `${k.let} total = add(10, 15)${s}`,
+    `${k.let} f5 = factorial(5)${s}`,
+    `${k.print}("total =", total, "factorial(5) =", f5)${s}`,
+    '',
+    ...t1,
+    '',
+    ...t2,
+    '',
+    ...t3,
+    '',
+    `test_case("addition works", test_addition)${s}`,
+    `test_case("factorial works", test_factorial)${s}`,
+    `test_case("cosine similarity works", test_cosine)${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
     id: 'tic_tac_toe',
     title: 'Tic-Tac-Toe',
     description: 'Interactive game using input(), try/catch, and smart AI.',
     build: buildTicTacToeExample,
+  },
+  {
+    id: 'unit_tests',
+    title: 'Testing & Debug',
+    description: 'Built-in test_case() + expect() assertions and time-travel Debug.',
+    build: buildTestingExample,
+  },
+  {
+    id: 'unit_tests',
+    title: 'Testing & Debug',
+    description: 'Built-in test_case() + expect() assertions and time-travel Debug.',
+    build: buildTestingExample,
   },
   {
     id: 'data_ai',

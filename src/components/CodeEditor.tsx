@@ -11,6 +11,7 @@ interface CodeEditorProps {
   onChange: (next: string) => void;
   config: LanguageConfig;
   errorLine?: number | null;
+  debugLine?: number | null;
   onRun?: () => void;
   ariaLabel?: string;
 }
@@ -42,12 +43,14 @@ export function CodeEditor({
   onChange,
   config,
   errorLine = null,
+  debugLine = null,
   onRun,
   ariaLabel = 'Source code editor',
 }: CodeEditorProps) {
   const preRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const debugBandRef = useRef<HTMLDivElement>(null);
 
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestItems, setSuggestItems] = useState<CompletionItem[]>([]);
@@ -118,6 +121,9 @@ export function CodeEditor({
     if (gutterRef.current) {
       gutterRef.current.scrollTop = scrollTop;
     }
+    if (debugBandRef.current && debugLine !== null) {
+      debugBandRef.current.style.transform = `translateY(${(debugLine - 1) * 22 - scrollTop}px)`;
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -182,10 +188,17 @@ export function CodeEditor({
         {Array.from({ length: lineCount }, (_, idx) => {
           const lineNum = idx + 1;
           const isError = errorLine === lineNum;
+          const isDebug = debugLine === lineNum;
           return (
             <div
               key={lineNum}
-              className={isError ? 'text-rose-400 font-semibold' : ''}
+              className={
+                isError
+                  ? 'text-rose-400 font-semibold'
+                  : isDebug
+                  ? 'text-sky-300 font-semibold bg-sky-500/20 pr-1 -mr-1 rounded-l'
+                  : ''
+              }
             >
               {lineNum}
             </div>
@@ -195,6 +208,14 @@ export function CodeEditor({
 
       {/* Synchronized highlight overlay + editable textarea */}
       <div className="relative flex-1 min-w-0 min-h-0">
+        {debugLine !== null && (
+          <div
+            ref={debugBandRef}
+            aria-hidden="true"
+            style={{ top: '16px', height: '22px', transform: `translateY(${(debugLine - 1) * 22}px)` }}
+            className="pointer-events-none absolute left-0 right-0 bg-sky-500/15 border-l-2 border-sky-400 transition-transform duration-100"
+          />
+        )}
         <pre
           ref={preRef}
           aria-hidden="true"

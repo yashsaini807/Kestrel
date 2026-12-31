@@ -151,3 +151,5 @@ pipe        = or_expr { "|>" or_expr } ;
 | `http_post(url, body, headers?)` | System | Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI). |
 | `parallel_get(urls)` | System | Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI). |
 | `sleep(ms)` | System | Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI). |
+| `expect(actual, expected, message?)` | Core | Asserts deep equality between actual and expected with a clear diff message on failure. |
+| `test_case(name, fn)` | Core | Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed. |

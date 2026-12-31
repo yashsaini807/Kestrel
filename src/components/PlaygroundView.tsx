@@ -14,6 +14,9 @@ import {
   RotateCcw,
   CornerDownLeft,
   FileCode2,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
 } from 'lucide-react';
 import type { Env } from '../lang/engine';
 import { execute, formatCode } from '../lang/engine';
@@ -49,7 +52,7 @@ interface PlaygroundViewProps {
   replEnvRef: { current: Env | undefined };
 }
 
-type InspectorTab = 'output' | 'tokens' | 'ast' | 'js';
+type InspectorTab = 'output' | 'debug' | 'tokens' | 'ast' | 'js';
 
 export function PlaygroundView({
   config,
@@ -78,12 +81,41 @@ export function PlaygroundView({
   const [replInput, setReplInput] = useState('');
   const [replHistory, setReplHistory] = useState<ReplEntry[]>([]);
   const [promptValue, setPromptValue] = useState('');
+  const [debugStep, setDebugStep] = useState(0);
+  const [isDebugPlaying, setIsDebugPlaying] = useState(false);
   const replCounterRef = useRef(1);
   const promptInputRef = useRef<HTMLInputElement>(null);
   const outputScrollRef = useRef<HTMLDivElement>(null);
 
+  const trace = runResult.trace ?? [];
+  const clampedStep = trace.length > 0 ? Math.min(debugStep, trace.length - 1) : 0;
+  const currentFrame = activeTab === 'debug' && trace.length > 0 ? trace[clampedStep] : null;
+
   const isWaitingForInput =
     runResult.waitingForInput !== null && runResult.waitingForInput !== undefined;
+
+  useEffect(() => {
+    setDebugStep(0);
+    setIsDebugPlaying(false);
+  }, [runResult.trace]);
+
+  useEffect(() => {
+    if (!isDebugPlaying || activeTab !== 'debug' || trace.length === 0) return;
+    if (clampedStep >= trace.length - 1) {
+      setIsDebugPlaying(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDebugStep((prev) => {
+        if (prev >= trace.length - 1) {
+          setIsDebugPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 450);
+    return () => window.clearInterval(timer);
+  }, [isDebugPlaying, activeTab, trace.length, clampedStep]);
 
   useEffect(() => {
     if (isWaitingForInput && activeTab === 'output') {
@@ -99,12 +131,16 @@ export function PlaygroundView({
 
   const handleRunClick = () => {
     setPromptValue('');
+    setDebugStep(0);
+    setIsDebugPlaying(false);
     setActiveTab('output');
     onRun();
   };
 
   const handleLoadExampleClick = (title: string, code: string) => {
     setPromptValue('');
+    setDebugStep(0);
+    setIsDebugPlaying(false);
     setActiveTab('output');
     onLoadExample(title, code);
   };
@@ -350,6 +386,7 @@ export function PlaygroundView({
             onChange={(next) => activeProgram && onChangeCode(activeProgram.id, next)}
             config={config}
             errorLine={runResult.error?.line ?? null}
+            debugLine={currentFrame?.line ?? null}
             onRun={handleRunClick}
             ariaLabel={`${activeProgram?.title ?? 'main'}.${ext} editor`}
           />
@@ -365,6 +402,7 @@ export function PlaygroundView({
             <div role="tablist" aria-label="Inspector view" className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/70">
               {([
                 ['output', 'Output'],
+                ['debug', 'Debug'],
                 ['tokens', 'Tokens'],
                 ['ast', 'AST'],
                 ['js', 'JavaScript'],
@@ -549,6 +587,272 @@ export function PlaygroundView({
                       </div>
                     ))}
                   </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'debug' && (
+              <div className="p-4 space-y-4">
+                {trace.length === 0 || !currentFrame ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                    No execution steps recorded yet. Click <span className="font-semibold text-slate-800">Run</span> to capture a time-travel trace.
+                  </div>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-medium text-slate-900 tabular-nums">
+                          Step {clampedStep + 1} / {trace.length}
+                          <span className="text-slate-400 mx-1.5" aria-hidden="true">·</span>
+                          <span className="text-sky-700 font-semibold">Line {currentFrame.line}</span>
+                          <span className="text-slate-400 mx-1.5" aria-hidden="true">·</span>
+                          <span className="text-slate-600">{currentFrame.kind}</span>
+                        </div>
+                        {trace.length >= 250 && (
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            Showing first 250 steps
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep(0);
+                          }}
+                          disabled={clampedStep === 0}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep((prev) => Math.max(0, prev - 1));
+                          }}
+                          disabled={clampedStep === 0}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (clampedStep >= trace.length - 1) {
+                              setDebugStep(0);
+                              setIsDebugPlaying(true);
+                            } else {
+                              setIsDebugPlaying((p) => !p);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-700 hover:bg-blue-600 px-3 py-1 text-xs font-semibold text-white transition-colors"
+                        >
+                          {isDebugPlaying ? (
+                            <>
+                              <Pause className="h-3.5 w-3.5" />
+                              Pause
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5 fill-current" />
+                              Play
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep((prev) => Math.min(trace.length - 1, prev + 1));
+                          }}
+                          disabled={clampedStep >= trace.length - 1}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Next
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <input
+                        type="range"
+                        aria-label="Time-travel debug step"
+                        min={0}
+                        max={Math.max(0, trace.length - 1)}
+                        value={clampedStep}
+                        onChange={(e) => {
+                          setIsDebugPlaying(false);
+                          setDebugStep(Number(e.target.value));
+                        }}
+                        className="w-full accent-blue-700 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-slate-900">Variables</h3>
+                      {Object.keys(currentFrame.vars).length === 0 ? (
+                        <p className="text-xs text-slate-500 rounded-md border border-slate-200 bg-white px-3 py-2.5">
+                          No user variables declared yet at this step.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                                <th className="py-2 px-3 font-medium">Name</th>
+                                <th className="py-2 px-3 font-medium">Value</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {Object.entries(currentFrame.vars).map(([name, val]) => (
+                                <tr key={name} className="hover:bg-slate-50">
+                                  <td className="py-1.5 px-3 text-blue-700 font-medium whitespace-nowrap">{name}</td>
+                                  <td className="py-1.5 px-3 text-slate-800 break-all">{val}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'debug' && (
+              <div className="p-4 space-y-4">
+                {trace.length === 0 || !currentFrame ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                    No execution steps recorded yet. Click <span className="font-semibold text-slate-800">Run</span> to capture a time-travel trace.
+                  </div>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-medium text-slate-900 tabular-nums">
+                          Step {clampedStep + 1} / {trace.length}
+                          <span className="text-slate-400 mx-1.5" aria-hidden="true">·</span>
+                          <span className="text-sky-700 font-semibold">Line {currentFrame.line}</span>
+                          <span className="text-slate-400 mx-1.5" aria-hidden="true">·</span>
+                          <span className="text-slate-600">{currentFrame.kind}</span>
+                        </div>
+                        {trace.length >= 250 && (
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            Showing first 250 steps
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep(0);
+                          }}
+                          disabled={clampedStep === 0}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep((prev) => Math.max(0, prev - 1));
+                          }}
+                          disabled={clampedStep === 0}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (clampedStep >= trace.length - 1) {
+                              setDebugStep(0);
+                              setIsDebugPlaying(true);
+                            } else {
+                              setIsDebugPlaying((p) => !p);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-700 hover:bg-blue-600 px-3 py-1 text-xs font-semibold text-white transition-colors"
+                        >
+                          {isDebugPlaying ? (
+                            <>
+                              <Pause className="h-3.5 w-3.5" />
+                              Pause
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5 fill-current" />
+                              Play
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDebugPlaying(false);
+                            setDebugStep((prev) => Math.min(trace.length - 1, prev + 1));
+                          }}
+                          disabled={clampedStep >= trace.length - 1}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Next
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <input
+                        type="range"
+                        aria-label="Time-travel debug step"
+                        min={0}
+                        max={Math.max(0, trace.length - 1)}
+                        value={clampedStep}
+                        onChange={(e) => {
+                          setIsDebugPlaying(false);
+                          setDebugStep(Number(e.target.value));
+                        }}
+                        className="w-full accent-blue-700 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-slate-900">Variables</h3>
+                      {Object.keys(currentFrame.vars).length === 0 ? (
+                        <p className="text-xs text-slate-500 rounded-md border border-slate-200 bg-white px-3 py-2.5">
+                          No user variables declared yet at this step.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                                <th className="py-2 px-3 font-medium">Name</th>
+                                <th className="py-2 px-3 font-medium">Value</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {Object.entries(currentFrame.vars).map(([name, val]) => (
+                                <tr key={name} className="hover:bg-slate-50">
+                                  <td className="py-1.5 px-3 text-blue-700 font-medium whitespace-nowrap">{name}</td>
+                                  <td className="py-1.5 px-3 text-slate-800 break-all">{val}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             )}

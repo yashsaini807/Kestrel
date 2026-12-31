@@ -603,4 +603,18 @@ export const STDLIB_ENTRIES: StdlibEntry[] = [
     description: 'Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI).',
     exampleArgs: '250',
   },
+  {
+    name: 'expect',
+    category: 'Core',
+    signature: 'expect(actual, expected, message?)',
+    description: 'Asserts deep equality between actual and expected with a clear diff message on failure.',
+    exampleArgs: '2 + 2, 4, "addition works"',
+  },
+  {
+    name: 'test_case',
+    category: 'Core',
+    signature: 'test_case(name, fn)',
+    description: 'Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed.',
+    exampleArgs: '"adds numbers", fn() { expect(1 + 2, 3) }',
+  },
 ];

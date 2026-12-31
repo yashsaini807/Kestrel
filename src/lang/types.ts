@@ -126,6 +126,13 @@ export type Expr =
   | { kind: 'Map'; entries: { key: string; value: Expr }[]; line: number; col: number }
   | { kind: 'FnExpr'; params: Param[]; body: Stmt[]; line: number; col: number };
 
+export interface TraceFrame {
+  step: number;
+  line: number;
+  kind: string;
+  vars: Record<string, string>;
+}
+
 export interface RunResult {
   ok: boolean;
   output: string[];
@@ -138,11 +145,13 @@ export interface RunResult {
   durationMs: number;
   steps: number;
   waitingForInput?: string | null;
+  trace?: TraceFrame[];
 }
 
 export interface ExecuteOptions {
   inputs?: string[];
   seed?: number;
+  recordTrace?: boolean;
 }
 
 export interface SavedProgram {

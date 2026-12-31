@@ -10,6 +10,7 @@ import type {
   ExecuteOptions,
   Stmt,
   Token,
+  TraceFrame,
 } from './types';
 
 class LangError extends Error {
@@ -1977,6 +1978,46 @@ export function createStdlibEnv(
   def('parallel_get', cliOnly('parallel_get'));
   def('sleep', cliOnly('sleep'));
 
+  // Built-in testing helpers (expect + test_case)
+  const deepEqual = (a: unknown, b: unknown): boolean => {
+    if (a === b) return true;
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+  };
+  def('expect', (args, line, col) => {
+    const actual = args[0];
+    const expected = args[1];
+    if (!deepEqual(actual, expected)) {
+      const msg = args[2] ? `${formatValue(args[2], config)}: ` : '';
+      throw new LangError(
+        'runtime',
+        `${msg}Expected ${formatValue(expected, config)}, got ${formatValue(actual, config)}.`,
+        line,
+        col,
+        'Check the value returned by the expression under test.'
+      );
+    }
+    return true;
+  });
+  def('test_case', (args, line, col) => {
+    const name = formatValue(args[0] ?? 'unnamed test', config);
+    const fn = args[1];
+    if (!isCallable(fn)) {
+      throw new LangError('runtime', 'test_case() expects (name, function).', line, col);
+    }
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    try {
+      fn.call([], line, col);
+      const ms = Math.max(0.01, Number(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0).toFixed(2)));
+      output.push(`PASS: ${name} (${ms} ms)`);
+      return true;
+    } catch (err) {
+      if (err instanceof NeedInputSignal) throw err;
+      const reason = err instanceof ThrownSignal ? formatValue(err.value, config) : err instanceof Error ? err.message : String(err);
+      output.push(`FAIL: ${name} — ${reason}`);
+      return false;
+    }
+  });
+
   return env;
 }
 
@@ -2025,6 +2066,52 @@ export function execute(
   if (config.keywords.print !== 'print') {
     env.define(config.keywords.print, { __callable: true, name: config.keywords.print, call: runPrint } satisfies Callable);
   }
+
+  const MAX_TRACE_FRAMES = 250;
+  const shouldTrace = options?.recordTrace !== false;
+  const builtinNames = new Set<string>(env.values.keys());
+  const trace: TraceFrame[] = [];
+  const captureVars = (curEnv: Env): Record<string, string> => {
+    const vars: Record<string, string> = {};
+    const chain: Env[] = [];
+    for (let c: Env | null = curEnv; c; c = c.parent) chain.unshift(c);
+    for (const scope of chain) {
+      for (const [k, v] of scope.values.entries()) {
+        if (builtinNames.has(k) || k === '__this__') continue;
+        const formatted = formatValue(v, config);
+        vars[k] = formatted.length > 72 ? formatted.slice(0, 69) + '...' : formatted;
+      }
+    }
+    return vars;
+  };
+  const recordTrace = (line: number, kind: string, curEnv: Env) => {
+    if (!shouldTrace || trace.length >= MAX_TRACE_FRAMES) return;
+    if (kind === 'If' || kind === 'While' || kind === 'For' || kind === 'Try' || kind === 'FnDecl' || kind === 'ClassDecl') return;
+    trace.push({ step: trace.length + 1, line, kind, vars: captureVars(curEnv) });
+  };
+
+  const MAX_TRACE_FRAMES = 250;
+  const shouldTrace = options?.recordTrace !== false;
+  const builtinNames = new Set<string>(env.values.keys());
+  const trace: TraceFrame[] = [];
+  const captureVars = (curEnv: Env): Record<string, string> => {
+    const vars: Record<string, string> = {};
+    const chain: Env[] = [];
+    for (let c: Env | null = curEnv; c; c = c.parent) chain.unshift(c);
+    for (const scope of chain) {
+      for (const [k, v] of scope.values.entries()) {
+        if (builtinNames.has(k) || k === '__this__') continue;
+        const formatted = formatValue(v, config);
+        vars[k] = formatted.length > 72 ? formatted.slice(0, 69) + '...' : formatted;
+      }
+    }
+    return vars;
+  };
+  const recordTrace = (line: number, kind: string, curEnv: Env) => {
+    if (!shouldTrace || trace.length >= MAX_TRACE_FRAMES) return;
+    if (kind === 'If' || kind === 'While' || kind === 'For' || kind === 'Try' || kind === 'FnDecl' || kind === 'ClassDecl') return;
+    trace.push({ step: trace.length + 1, line, kind, vars: captureVars(curEnv) });
+  };
 
   let tokens: Token[] = [];
   let ast: Program | null = null;
@@ -2082,6 +2169,12 @@ export function execute(
   });
 
   const evalStmt = (stmt: Stmt, curEnv: Env): unknown => {
+    const val = evalStmtInner(stmt, curEnv);
+    recordTrace(stmt.line, stmt.kind, curEnv);
+    return val;
+  };
+
+  const evalStmtInner = (stmt: Stmt, curEnv: Env): unknown => {
     tick(stmt.line, stmt.col);
     switch (stmt.kind) {
       case 'VarDecl': {
@@ -2475,6 +2568,7 @@ export function execute(
         waitingForInput: null,
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
+        trace,
       },
     };
   } catch (err) {
@@ -2493,6 +2587,7 @@ export function execute(
           waitingForInput: err.prompt,
           durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
           steps,
+          trace,
         },
       };
     }
@@ -2515,6 +2610,7 @@ export function execute(
         waitingForInput: null,
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
+        trace,
       },
     };
   }
