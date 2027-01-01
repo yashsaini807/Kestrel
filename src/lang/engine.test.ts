@@ -12,7 +12,8 @@ import {
   buildHelloExample,
   validateKeywords,
 } from './presets';
-import { buildPackageFiles, buildStandaloneCLI, createZipBytes } from './exporter';
+import { buildPackageFiles, buildStandaloneCLI, buildWasmCompilerModule, createZipBytes } from './exporter';
+import { compileToWasm } from './wasm';
 import type { PositioningState } from './types';
 
 const TEST_POS: PositioningState = {
@@ -590,4 +591,425 @@ test('CLI kestrel test and --bench commands work cleanly', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Blood-inspired static effect analysis and prop_test() shrinking work in engine and CLI', () => {
+  const effEx = EXAMPLE_PROGRAMS.find((e) => e.id === 'effects_props')!;
+  const src = effEx.build(DEFAULT_LANGUAGE);
+  const { result } = execute(src, DEFAULT_LANGUAGE, undefined, undefined, { seed: 42 });
+  assert.equal(result.ok, true, result.error?.message);
+  assert.ok(result.effects);
+
+  const addEff = result.effects!.functions.find((f) => f.name === 'add');
+  assert.ok(addEff && addEff.pure === true && addEff.effects.length === 0);
+  const saveEff = result.effects!.functions.find((f) => f.name === 'save_score');
+  assert.ok(saveEff && !saveEff.pure && saveEff.effects.includes('db') && saveEff.effects.includes('io'));
+  assert.ok(result.effects!.program.includes('db') && result.effects!.program.includes('io') && result.effects!.program.includes('rand'));
+
+  assert.ok(result.output.some((l) => l.startsWith('PASS (prop): squares are never negative')));
+  assert.ok(result.output.some((l) => l.includes('FAIL (prop): shrinking demo') && l.includes('counterexample: 15')));
+
+  // Transitive effect propagation across helper calls
+  const transSrc = `
+fn leaf_fs() {
+  return file_exists("demo.txt")
+}
+fn mid_helper() {
+  return leaf_fs()
+}
+mid_helper()
+`;
+  const transRes = execute(transSrc, DEFAULT_LANGUAGE).result;
+  const midEff = transRes.effects?.functions.find((f) => f.name === 'mid_helper');
+  assert.ok(midEff && midEff.effects.includes('fs'));
+
+  // CLI --effects, --check --json (pass & fail), and AGENTS.md export
+  const files = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+  assert.ok(files.some((f) => f.path === 'AGENTS.md'));
+  assert.ok(files.some((f) => f.path === 'examples/effects_and_props.kst'));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-blood-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'effects.kst');
+    const badPath = path.join(tmpDir, 'bad.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(badPath, 'let x =\n', 'utf8');
+
+    const effOut = execFileSync(process.execPath, [cliPath, '--effects', progPath], { cwd: tmpDir, encoding: 'utf8' });
+    assert.match(effOut, /add\(\) #[0-9a-f]{8} -> pure \[needs pure\]/);
+    assert.match(effOut, /save_score\(\) #[0-9a-f]{8} -> io, db \[needs db, io\]/);
+
+    const jsonOk = JSON.parse(execFileSync(process.execPath, [cliPath, '--check', '--json', progPath], { cwd: tmpDir, encoding: 'utf8' }));
+    assert.equal(jsonOk.ok, true);
+    assert.ok(jsonOk.effects.program.includes('db'));
+
+    let failedJson = '';
+    try {
+      execFileSync(process.execPath, [cliPath, '--check', '--json', badPath], { cwd: tmpDir, encoding: 'utf8', stdio: 'pipe' });
+    } catch (err: unknown) {
+      failedJson = (err as { stdout?: string }).stdout ?? '';
+    }
+    const parsedFail = JSON.parse(failedJson);
+    assert.equal(parsedFail.ok, false);
+    assert.equal(parsedFail.error.phase, 'parse');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('enforced needs effect contracts and transitive definition content hashes work in engine and CLI', () => {
+  // 1) Undeclared side effect fails in browser engine before executing
+  const violSrc = `
+fn sneaky() needs pure {
+  print("should be rejected")
+}
+sneaky()
+`;
+  const violRes = execute(violSrc, DEFAULT_LANGUAGE).result;
+  assert.equal(violRes.ok, false);
+  assert.match(violRes.error?.message ?? '', /Effect contract violation in sneaky\(\)/);
+  assert.match(violRes.error?.message ?? '', /io/);
+
+  // 2) Definition hashes ignore line movement, update transitive callers, and keep unrelated functions cached
+  const v1 = `
+fn leaf(x) needs pure { return x + 1 }
+fn caller(x) needs pure { return leaf(x) * 2 }
+fn unrelated(x) needs pure { return x - 3 }
+`;
+  const v1Moved = `\n\n${v1}`;
+  const v2 = `
+fn leaf(x) needs pure { return x + 2 }
+fn caller(x) needs pure { return leaf(x) * 2 }
+fn unrelated(x) needs pure { return x - 3 }
+`;
+  const h = (src: string) =>
+    Object.fromEntries(execute(src, DEFAULT_LANGUAGE).result.effects!.functions.map((f) => [f.name, f.hash]));
+  const h1 = h(v1);
+  const hMoved = h(v1Moved);
+  const h2 = h(v2);
+
+  assert.equal(h1.leaf, hMoved.leaf, 'Moving lines should not change definition hash');
+  assert.equal(h1.caller, hMoved.caller, 'Moving lines should not change caller hash');
+  assert.notEqual(h1.leaf, h2.leaf, 'Editing leaf() must change leaf hash');
+  assert.notEqual(h1.caller, h2.caller, 'Editing leaf() must change transitive caller() hash');
+  assert.equal(h1.unrelated, h2.unrelated, 'Unrelated function hash must stay cached');
+
+  // 3) CLI --check --json enforces needs contracts and exits non-zero on violation
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-needs-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const violPath = path.join(tmpDir, 'viol.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(violPath, violSrc, 'utf8');
+    let stdout = '';
+    let exitedBad = false;
+    try {
+      execFileSync(process.execPath, [cliPath, '--check', '--json', violPath], { cwd: tmpDir, encoding: 'utf8', stdio: 'pipe' });
+    } catch (err: unknown) {
+      exitedBad = true;
+      stdout = (err as { stdout?: string }).stdout ?? '';
+    }
+    assert.equal(exitedBad, true);
+    const parsed = JSON.parse(stdout);
+    assert.equal(parsed.ok, false);
+    assert.equal(parsed.error.phase, 'effect');
+    assert.match(parsed.error.message, /sneaky\(\)/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('with_mock sandboxes db, net, time, rand, and io without mutating real state', () => {
+  const src = `
+let out = with_mock({
+  "db": { "shop": { "total": 10 } },
+  "net": { "https://api.example.test/rate": { "mult": 3 } },
+  "time": 1700000000000,
+  "rand": [0.5],
+  "io": ["Ada"]
+}, fn() {
+  let db = db_open("shop")
+  let base = db_get(db, "total")
+  db_set(db, "total", base * 2)
+  let r = http_get("https://api.example.test/rate")
+  let name = input("Name? ")
+  return [name, time(), date_iso(), rand_int(1, 6), db_get(db, "total"), r.json.mult]
+})
+print(json_stringify(out))
+`;
+  const { result } = execute(src, DEFAULT_LANGUAGE);
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(result.output[0], 'Name? Ada');
+  const parsed = JSON.parse(result.output[1]);
+  assert.deepEqual(parsed, ['Ada', 1700000000000, '2023-11-14T22:13:20.000Z', 4, 20, 3]);
+});
+
+test('requires and ensures contracts enforce preconditions, postconditions, and update hashes', () => {
+  const okSrc = `
+fn safe_discount(price, pct) needs pure requires price >= 0 and pct >= 0 and pct <= 1 ensures result >= 0 and result <= price {
+  return price * (1 - pct)
+}
+print(safe_discount(100, 0.2))
+`;
+  const okRes = execute(okSrc, DEFAULT_LANGUAGE).result;
+  assert.equal(okRes.ok, true, okRes.error?.message);
+  assert.deepEqual(okRes.output, ['80']);
+
+  const badPre = `
+fn safe_discount(price, pct) requires price >= 0 {
+  return price * (1 - pct)
+}
+print(safe_discount(-5, 0.1))
+`;
+  const preRes = execute(badPre, DEFAULT_LANGUAGE).result;
+  assert.equal(preRes.ok, false);
+  assert.match(preRes.error?.message ?? '', /requires/i);
+
+  const badPost = `
+fn broken_abs(x) ensures result >= 0 {
+  return x
+}
+print(broken_abs(-3))
+`;
+  const postRes = execute(badPost, DEFAULT_LANGUAGE).result;
+  assert.equal(postRes.ok, false);
+  assert.match(postRes.error?.message ?? '', /ensures/i);
+
+  // Contract change must invalidate function definition hash
+  const h1 = execute('fn f(x) requires x > 0 { return x }', DEFAULT_LANGUAGE).result.effects!.functions[0].hash;
+  const h2 = execute('fn f(x) requires x >= 0 { return x }', DEFAULT_LANGUAGE).result.effects!.functions[0].hash;
+  assert.notEqual(h1, h2);
+});
+
+test('deterministic ReplayCapsule records and replays effects in engine and CLI', () => {
+  const src = `
+let t = time()
+let r = rand_int(1, 1000000)
+let id = uuid()
+print(t, r, id)
+`;
+  const first = execute(src, DEFAULT_LANGUAGE, undefined, undefined, { seed: 12345 }).result;
+  assert.equal(first.ok, true, first.error?.message);
+  assert.ok(first.replay && first.replay.effects.length >= 3);
+
+  const replayed = execute(src, DEFAULT_LANGUAGE, undefined, undefined, { seed: 99999, replay: first.replay }).result;
+  assert.equal(replayed.ok, true, replayed.error?.message);
+  assert.deepEqual(replayed.output, first.output);
+
+  // CLI --record and --replay round-trip
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-replay-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'prog.kst');
+    const capPath = path.join(tmpDir, 'run.replay.json');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+
+    const recOut = execFileSync(process.execPath, [cliPath, '--record', capPath, progPath], { cwd: tmpDir, encoding: 'utf8' });
+    const recLine = recOut.trim().split('\n')[0];
+    assert.ok(fs.existsSync(capPath));
+    const repOut = execFileSync(process.execPath, [cliPath, '--replay', capPath, progPath], { cwd: tmpDir, encoding: 'utf8' });
+    assert.equal(repOut.trim(), recLine);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('pure-TS and CLI WebAssembly compilers emit valid executable .wasm binaries', async () => {
+  const src = `
+fn fib(n) needs pure {
+  if n <= 1 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+fn add(a, b) needs pure {
+  return a + b
+}
+fn sum_even_mod(limit) needs pure {
+  let i = 0
+  let total = 0
+  while i <= limit {
+    if i % 2 == 0 { total += i }
+    i += 1
+  }
+  return total
+}
+`;
+  const compiled = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(compiled.ok, true, compiled.error?.message);
+  const wasm = compileToWasm(compiled.ast!);
+  assert.deepEqual(wasm.exports, ['fib', 'add', 'sum_even_mod']);
+  assert.equal(wasm.bytes[0], 0x00);
+  assert.equal(wasm.bytes[1], 0x61);
+  assert.equal(wasm.bytes[2], 0x73);
+  assert.equal(wasm.bytes[3], 0x6d);
+
+  const { instance } = await WebAssembly.instantiate(wasm.bytes, {});
+  const exports = instance.exports as Record<string, (...args: number[]) => number>;
+  assert.equal(exports.fib(10), 55);
+  assert.equal(exports.add(20, 22), 42);
+  assert.equal(exports.sum_even_mod(10), 30);
+
+  // CLI --wasm and --run-wasm round-trip
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-wasm-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const wasmModPath = path.join(tmpDir, 'wasm-compiler.mjs');
+    const progPath = path.join(tmpDir, 'math.kst');
+    const outWasm = path.join(tmpDir, 'math.wasm');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(wasmModPath, buildWasmCompilerModule(), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+
+    execFileSync(process.execPath, [cliPath, '--wasm', progPath, '-o', outWasm], { cwd: tmpDir, encoding: 'utf8' });
+    const fibOut = execFileSync(process.execPath, [cliPath, '--run-wasm', outWasm, 'fib', '10'], { cwd: tmpDir, encoding: 'utf8' }).trim();
+    const evenOut = execFileSync(process.execPath, [cliPath, '--run-wasm', outWasm, 'sum_even_mod', '10'], { cwd: tmpDir, encoding: 'utf8' }).trim();
+    assert.equal(fibOut, '55');
+    assert.equal(evenOut, '30');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('everyday stdlib helpers (date_iso, uuid, zip, flatten, group_by, sort_by) match in engine and CLI', () => {
+  const src = `
+print(date_iso(1700000000000))
+print(len(uuid()))
+print(json_stringify(zip(["a", "b"], [1, 2, 3])))
+print(json_stringify(flatten([[1, 2], [3, 4], 5])))
+print(json_stringify(group_by([1, 2, 3, 4], fn(n) => n % 2)))
+print(json_stringify(sort_by([{"n": 3}, {"n": 1}, {"n": 2}], fn(x) => x.n)))
+`;
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.equal(eng.output[0], '2023-11-14T22:13:20.000Z');
+  assert.equal(eng.output[1], '36');
+  assert.equal(eng.output[2], '[["a",1],["b",2]]');
+  assert.equal(eng.output[3], '[1,2,3,4,5]');
+  assert.equal(eng.output[4], '{"0":[2,4],"1":[1,3]}');
+  assert.equal(eng.output[5], '[{"n":1},{"n":2},{"n":3}]');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-std-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'std.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('sha256 and hmac_sha256 match official NIST/RFC vectors in browser engine and CLI', () => {
+  const src = `
+print(sha256("abc"))
+print(hmac_sha256("key", "The quick brown fox jumps over the lazy dog"))
+`;
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.equal(eng.output[0], 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  assert.equal(eng.output[1], 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-crypto-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'hash.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('parallel_map executes across real Node worker_threads and use_npm enforces effect contracts', () => {
+  // 1) Pure functions cannot silently call use_npm()
+  const badPure = `
+fn sneaky() needs pure {
+  return use_npm("node:path")
+}
+sneaky()
+`;
+  const badRes = execute(badPure, DEFAULT_LANGUAGE).result;
+  assert.equal(badRes.ok, false);
+  assert.match(badRes.error?.message ?? '', /Effect contract violation in sneaky\(\)/);
+
+  // 2) CLI executes real worker_threads parallel_map + loads node:path via use_npm()
+  const src = `
+fn sum_sq(n) needs pure {
+  let total = 0
+  let i = 0
+  while i <= n {
+    total += i * i
+    i += 1
+  }
+  return total
+}
+let res = parallel_map([10, 20, 30, 40], sum_sq)
+let p = use_npm("node:path")
+print(json_stringify(res))
+print(p.basename("/tmp/hello/world.kst"))
+print(cpu_count() >= 1)
+`;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-threads-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'par.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    const lines = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.equal(lines[0], '[385,2870,9455,22140]');
+    assert.equal(lines[1], 'world.kst');
+    assert.equal(lines[2], 'true');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('kestrel build bundles multi-file modules into one standalone executable .mjs', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-bundle-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const helperPath = path.join(tmpDir, 'helper.kst');
+    const appPath = path.join(tmpDir, 'app.kst');
+    const outPath = path.join(tmpDir, 'app.mjs');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(helperPath, 'fn cube(x) needs pure {\n  return x * x * x\n}\n', 'utf8');
+    fs.writeFileSync(
+      appPath,
+      [
+        'import "./helper.kst"',
+        'let vals = parallel_map([1, 2, 3, 4], cube)',
+        'print("cubes:", json_stringify(vals))',
+        'print("digest:", slice(sha256("abc"), 0, 12))',
+        'let p = use_npm("node:path")',
+        'print("ext:", p.extname("demo.kst"))',
+      ].join('\n'),
+      'utf8'
+    );
+    const buildMsg = execFileSync(process.execPath, [cliPath, 'build', appPath, '-o', outPath], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+    });
+    assert.match(buildMsg, /Built standalone executable/);
+    // Run the bundled executable directly with plain Node — zero Kestrel runtime needed!
+    const runOut = execFileSync(process.execPath, [outPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(runOut, ['cubes: [1,8,27,64]', 'digest: ba7816bf8f01', 'ext: .kst']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
 

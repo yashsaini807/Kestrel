@@ -153,3 +153,16 @@ pipe        = or_expr { "|>" or_expr } ;
 | `sleep(ms)` | System | Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI). |
 | `expect(actual, expected, message?)` | Core | Asserts deep equality between actual and expected with a clear diff message on failure. |
 | `test_case(name, fn)` | Core | Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed. |
+| `prop_test(name, generator, fn, runs?)` | Core | Property-based test over generated "int", "nat", "str", or "list_int" inputs with automatic counterexample shrinking. |
+| `with_mock(mocks, fn)` | Core | Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state. |
+| `date_iso(ms?)` | System | Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string. |
+| `uuid()` | System | Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay). |
+| `zip(listA, listB)` | Collections | Pairs elements from two lists into [a, b] tuples up to the shorter list length. |
+| `flatten(list)` | Collections | Flattens one level of nested lists into a single flat list. |
+| `group_by(list, keyFn)` | Collections | Groups items from list into a map keyed by str(keyFn(item)). |
+| `sort_by(list, keyFn)` | Collections | Returns a new list sorted stably in ascending order by keyFn(item). |
+| `sha256(text)` | Data | Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI). |
+| `hmac_sha256(key, text)` | Data | Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth). |
+| `cpu_count()` | System | Returns the number of logical CPU cores available for parallel_map() worker threads. |
+| `parallel_map(list, fn)` | System | Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser). |
+| `use_npm(packageOrNodeBuiltin)` | System | Loads any Node.js built-in (e.g. "node:path") or installed npm package inside the standalone CLI. |

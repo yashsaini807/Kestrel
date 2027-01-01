@@ -1,17 +1,23 @@
 import type {
   DiagnosticError,
+  EffectKind,
+  EffectReport,
   Expr,
   FnStmt,
+  FunctionEffects,
   KeywordKey,
   LanguageConfig,
   Param,
   Program,
+  ReplayCapsule,
+  ReplayEntry,
   RunResult,
   ExecuteOptions,
   Stmt,
   Token,
   TraceFrame,
 } from './types';
+import { sha256Hex, hmacSha256Hex } from './crypto';
 
 class LangError extends Error {
   phase: 'lex' | 'parse' | 'runtime';
@@ -1034,10 +1040,46 @@ class Parser {
     return { kind: 'ExprStmt', expr, line: t.line, col: t.col };
   }
 
+  private parseNeedsClause(): EffectKind[] | null {
+    if (this.peek().kind !== 'IDENT' || this.peek().lexeme !== 'needs') return null;
+    this.advance();
+    const valid = new Set<string>(['io', 'fs', 'net', 'db', 'time', 'rand']);
+    const first = this.peek();
+    if (first.kind === 'IDENT' && first.lexeme === 'pure') {
+      this.advance();
+      return [];
+    }
+    const list: EffectKind[] = [];
+    while (true) {
+      const tok = this.expectIdent('effect capability (pure, io, fs, net, db, time, rand)');
+      if (tok.lexeme === 'pure') {
+        if (list.length > 0) {
+          throw new LangError('parse', 'Cannot combine "pure" with other effects in a needs clause.', tok.line, tok.col, 'Use either "needs pure" or list effects like "needs io, db".');
+        }
+        return [];
+      }
+      if (!valid.has(tok.lexeme)) {
+        throw new LangError('parse', `Unknown effect capability "${tok.lexeme}".`, tok.line, tok.col, 'Use pure, io, fs, net, db, time, or rand.');
+      }
+      if (!list.includes(tok.lexeme as EffectKind)) list.push(tok.lexeme as EffectKind);
+      if (!this.matchPunct(',')) break;
+    }
+    return list;
+  }
+
   private parseFnDecl(line: number, col: number): FnStmt {
     const nameTok = this.expectIdent('function name');
     const params = this.parseParams();
     const returnType = this.parseReturnType();
+    const declaredEffects = this.parseNeedsClause();
+    let requires: Expr | null = null;
+    let ensures: Expr | null = null;
+    while (this.peek().kind === 'IDENT' && (this.peek().lexeme === 'requires' || this.peek().lexeme === 'ensures')) {
+      const kw = this.advance().lexeme;
+      const expr = this.parseExpr();
+      if (kw === 'requires') requires = expr;
+      else ensures = expr;
+    }
     if (this.matchOp('=>')) {
       const expr = this.parseExpr();
       this.consumeStatementEnd();
@@ -1046,6 +1088,9 @@ class Parser {
         name: nameTok.lexeme,
         params,
         returnType,
+        declaredEffects,
+        requires,
+        ensures,
         body: [{ kind: 'Return', value: expr, line: expr.line, col: expr.col }],
         line,
         col,
@@ -1063,7 +1108,7 @@ class Parser {
       );
     }
     this.skipNewlines();
-    return { kind: 'FnDecl', name: nameTok.lexeme, params, returnType, body, line, col };
+    return { kind: 'FnDecl', name: nameTok.lexeme, params, returnType, declaredEffects, requires, ensures, body, line, col };
   }
 
   private parseExpr(): Expr {
@@ -2018,6 +2063,109 @@ export function createStdlibEnv(
     }
   });
 
+  def('prop_test', (args, line, col) => {
+    const name = formatValue(args[0] ?? 'unnamed property', config);
+    const gen = String(args[1] ?? 'int');
+    const fn = args[2];
+    const runs = Math.max(1, Math.min(500, Math.floor(Number(args[3] ?? 50) || 50)));
+    if (!isCallable(fn)) {
+      throw new LangError('runtime', 'prop_test() expects (name, generator, function, runs?).', line, col);
+    }
+    const validGens = new Set(['int', 'nat', 'str', 'list_int']);
+    if (!validGens.has(gen)) {
+      throw new LangError('runtime', `Unknown prop_test() generator "${gen}".`, line, col, 'Use "int", "nat", "str", or "list_int".');
+    }
+    const randIntGen = (min: number, max: number) => min + Math.floor(rng() * (max - min + 1));
+    const genVal = (): unknown => {
+      if (gen === 'nat') return randIntGen(0, 100);
+      if (gen === 'int') return randIntGen(-100, 100);
+      if (gen === 'str') {
+        const chars = 'abcdefghijklmnopqrstuvwxyz';
+        const n = randIntGen(0, 10);
+        let s = '';
+        for (let i = 0; i < n; i++) s += chars[randIntGen(0, chars.length - 1)];
+        return s;
+      }
+      const len = randIntGen(0, 8);
+      const arr: number[] = [];
+      for (let i = 0; i < len; i++) arr.push(randIntGen(-50, 50));
+      return arr;
+    };
+    const fails = (val: unknown): { failed: boolean; reason: string } => {
+      try {
+        const res = fn.call([val], line, col);
+        if (!isTruthy(res)) return { failed: true, reason: 'returned false' };
+        return { failed: false, reason: '' };
+      } catch (err) {
+        if (err instanceof NeedInputSignal) throw err;
+        const reason = err instanceof ThrownSignal ? formatValue(err.value, config) : err instanceof Error ? err.message : String(err);
+        return { failed: true, reason };
+      }
+    };
+    const shrinkCandidates = (val: unknown): unknown[] => {
+      if (typeof val === 'number') {
+        if (val === 0) return [];
+        const cands: number[] = [0];
+        const half = val > 0 ? Math.floor(val / 2) : Math.ceil(val / 2);
+        if (half !== val && half !== 0) cands.push(half);
+        const step = val > 0 ? val - 1 : val + 1;
+        if (step !== val && step !== 0 && step !== half) cands.push(step);
+        if (val < 0) cands.push(-val);
+        return cands;
+      }
+      if (typeof val === 'string') {
+        if (val.length === 0) return [];
+        const cands: string[] = [''];
+        const half = Math.floor(val.length / 2);
+        if (half > 0) cands.push(val.slice(0, half), val.slice(half));
+        cands.push(val.slice(0, -1), val.slice(1));
+        return cands.filter((c, i, a) => c !== val && a.indexOf(c) === i);
+      }
+      if (Array.isArray(val)) {
+        if (val.length === 0) return [];
+        const cands: unknown[][] = [[]];
+        const half = Math.floor(val.length / 2);
+        if (half > 0) cands.push(val.slice(0, half), val.slice(half));
+        cands.push(val.slice(0, -1), val.slice(1));
+        return cands;
+      }
+      return [];
+    };
+
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    for (let i = 0; i < runs; i++) {
+      const sample = genVal();
+      const first = fails(sample);
+      if (first.failed) {
+        let best = sample;
+        let reason = first.reason;
+        let shrinkSteps = 0;
+        for (let s = 0; s < 60; s++) {
+          let improved = false;
+          for (const cand of shrinkCandidates(best)) {
+            const check = fails(cand);
+            if (check.failed) {
+              best = cand;
+              reason = check.reason;
+              shrinkSteps++;
+              improved = true;
+              break;
+            }
+          }
+          if (!improved) break;
+        }
+        const origStr = formatValue(sample, config);
+        const bestStr = formatValue(best, config);
+        const shrinkNote = shrinkSteps > 0 ? ` (shrunk from ${origStr} in ${shrinkSteps} step${shrinkSteps === 1 ? '' : 's'})` : '';
+        output.push(`FAIL (prop): ${name} — counterexample: ${bestStr}${shrinkNote} [${reason}]`);
+        return false;
+      }
+    }
+    const ms = Math.max(0.01, Number(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0).toFixed(2)));
+    output.push(`PASS (prop): ${name} (${runs} cases, ${ms} ms)`);
+    return true;
+  });
+
   return env;
 }
 
@@ -2047,13 +2195,460 @@ export function execute(
   const loadedModules = new Set<string>();
   const loadingModules = new Set<string>();
 
-  // Ensure input & print always point to this run's output/input queue
+  // --- Capability Mock Stack & Deterministic Replay Capsule ---
+  interface MockFrame {
+    db?: Record<string, Record<string, unknown>>;
+    net?: Record<string, unknown>;
+    time?: number;
+    rand?: number[];
+    randIdx: number;
+    io?: string[];
+    ioIdx: number;
+  }
+  const mockStack: MockFrame[] = [];
+  const replayLog: ReplayEntry[] = [];
+  const replaySource = options?.replay?.effects ?? null;
+  let replayCursor = 0;
+  const MAX_REPLAY_ENTRIES = 500;
+
+  const findMock = <K extends keyof MockFrame>(key: K): MockFrame | undefined => {
+    for (let i = mockStack.length - 1; i >= 0; i--) {
+      if (mockStack[i][key] !== undefined) return mockStack[i];
+    }
+    return undefined;
+  };
+  const takeReplay = (kind: EffectKind, op: string): { hit: boolean; value: unknown } => {
+    if (!replaySource || replayCursor >= replaySource.length) return { hit: false, value: null };
+    const entry = replaySource[replayCursor];
+    if (entry.kind === kind && entry.op === op) {
+      replayCursor++;
+      return { hit: true, value: entry.result };
+    }
+    return { hit: false, value: null };
+  };
+  const recordEffect = (kind: EffectKind, op: string, args: unknown[], result: unknown) => {
+    if (replaySource || replayLog.length >= MAX_REPLAY_ENTRIES) return;
+    try {
+      const safeResult = result === undefined ? null : JSON.parse(JSON.stringify(result));
+      const safeArgs = JSON.parse(JSON.stringify(args.map((a) => (a && typeof a === 'object' && '__db' in a ? { __db: (a as { __db: string }).__db } : a))));
+      replayLog.push({ kind, op, args: safeArgs, result: safeResult });
+    } catch {
+      // skip non-serializable values
+    }
+  };
+  const buildCapsule = (ok: boolean, errMsg: string | null): ReplayCapsule => ({
+    version: 1,
+    seed: options?.seed,
+    recordedAt: new Date().toISOString(),
+    effects: replaySource ? replaySource : replayLog,
+    ok,
+    error: errMsg,
+  });
+
+  // Override effectful builtins to honor with_mock() sandboxes and replay capsules
+  const baseTime = env.values.get('time') as Callable | undefined;
+  const baseRandom = env.values.get('random') as Callable | undefined;
+  const baseRandInt = env.values.get('rand_int') as Callable | undefined;
+  const baseDbOpen = env.values.get('db_open') as Callable | undefined;
+  const baseDbSet = env.values.get('db_set') as Callable | undefined;
+  const baseDbGet = env.values.get('db_get') as Callable | undefined;
+  const baseDbDel = env.values.get('db_del') as Callable | undefined;
+  const baseDbKeys = env.values.get('db_keys') as Callable | undefined;
+  const baseDbAll = env.values.get('db_all') as Callable | undefined;
+
   env.define('input', {
     __callable: true,
     name: 'input',
     call: (args, line, col) => {
       const prompt = args[0] !== undefined && args[0] !== null ? formatValue(args[0], config) : '';
-      return inputProvider(prompt, line, col);
+      const mf = findMock('io');
+      if (mf && mf.io) {
+        const val = String(mf.io[mf.ioIdx < mf.io.length ? mf.ioIdx++ : mf.io.length - 1] ?? '');
+        output.push(`${prompt}${val}`);
+        return val;
+      }
+      const rep = takeReplay('io', 'input');
+      if (rep.hit) {
+        const val = String(rep.value ?? '');
+        output.push(`${prompt}${val}`);
+        return val;
+      }
+      const val = inputProvider(prompt, line, col);
+      recordEffect('io', 'input', [prompt], val);
+      return val;
+    },
+  } satisfies Callable);
+
+  env.define('time', {
+    __callable: true,
+    name: 'time',
+    call: (args, line, col) => {
+      const mf = findMock('time');
+      if (mf && typeof mf.time === 'number') return mf.time;
+      const rep = takeReplay('time', 'time');
+      if (rep.hit) return Number(rep.value);
+      const val = baseTime ? baseTime.call(args, line, col) : Math.round(Date.now());
+      recordEffect('time', 'time', [], val);
+      return val;
+    },
+  } satisfies Callable);
+
+  const nextRand = (args: unknown[], line: number, col: number): number => {
+    const mf = findMock('rand');
+    if (mf && mf.rand && mf.rand.length > 0) {
+      const v = mf.rand[mf.randIdx % mf.rand.length];
+      mf.randIdx++;
+      return v;
+    }
+    const rep = takeReplay('rand', 'random');
+    if (rep.hit) return Number(rep.value);
+    const val = Number(baseRandom ? baseRandom.call(args, line, col) : rng());
+    recordEffect('rand', 'random', [], val);
+    return val;
+  };
+  env.define('random', { __callable: true, name: 'random', call: (args, line, col) => nextRand(args, line, col) } satisfies Callable);
+  env.define('rand_int', {
+    __callable: true,
+    name: 'rand_int',
+    call: (args, line, col) => {
+      const mf = findMock('rand');
+      if (mf && mf.rand && mf.rand.length > 0) {
+        const lo = Math.ceil(requireNum(args[0], 'rand_int', line, col));
+        const hi = Math.floor(requireNum(args[1], 'rand_int', line, col));
+        const raw = mf.rand[mf.randIdx % mf.rand.length];
+        mf.randIdx++;
+        if (raw >= 0 && raw < 1) return Math.floor(raw * (hi - lo + 1)) + lo;
+        return Math.max(lo, Math.min(hi, Math.round(raw)));
+      }
+      const rep = takeReplay('rand', 'rand_int');
+      if (rep.hit) return Number(rep.value);
+      const val = baseRandInt ? baseRandInt.call(args, line, col) : Math.floor(rng() * 10);
+      recordEffect('rand', 'rand_int', args, val);
+      return val;
+    },
+  } satisfies Callable);
+
+  const dbKey = (store: unknown) =>
+    store && typeof store === 'object' && '__db' in store ? String((store as { __db: string }).__db) : 'default';
+
+  env.define('db_open', {
+    __callable: true,
+    name: 'db_open',
+    call: (args, line, col) => {
+      const name = String(args[0] ?? 'default');
+      const mf = findMock('db');
+      if (mf && mf.db) {
+        if (!mf.db[name]) mf.db[name] = {};
+        return { __db: name, name, __mock: true };
+      }
+      const rep = takeReplay('db', 'db_open');
+      if (rep.hit) return { __db: name, name };
+      const val = baseDbOpen ? baseDbOpen.call(args, line, col) : { __db: name, name };
+      recordEffect('db', 'db_open', [name], { __db: name, name });
+      return val;
+    },
+  } satisfies Callable);
+  env.define('db_set', {
+    __callable: true,
+    name: 'db_set',
+    call: (args, line, col) => {
+      const mf = findMock('db');
+      if (mf && mf.db) {
+        const name = dbKey(args[0]);
+        if (!mf.db[name]) mf.db[name] = {};
+        const v = args[2] === undefined ? null : args[2];
+        mf.db[name][String(args[1] ?? '')] = v;
+        return v;
+      }
+      const rep = takeReplay('db', 'db_set');
+      if (rep.hit) return rep.value;
+      const val = baseDbSet ? baseDbSet.call(args, line, col) : args[2] ?? null;
+      recordEffect('db', 'db_set', [dbKey(args[0]), String(args[1] ?? ''), args[2] ?? null], val);
+      return val;
+    },
+  } satisfies Callable);
+  env.define('db_get', {
+    __callable: true,
+    name: 'db_get',
+    call: (args, line, col) => {
+      const mf = findMock('db');
+      if (mf && mf.db) {
+        const data = mf.db[dbKey(args[0])] ?? {};
+        const k = String(args[1] ?? '');
+        return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : args[2] !== undefined ? args[2] : null;
+      }
+      const rep = takeReplay('db', 'db_get');
+      if (rep.hit) return rep.value;
+      const val = baseDbGet ? baseDbGet.call(args, line, col) : null;
+      recordEffect('db', 'db_get', [dbKey(args[0]), String(args[1] ?? '')], val);
+      return val;
+    },
+  } satisfies Callable);
+  env.define('db_del', {
+    __callable: true,
+    name: 'db_del',
+    call: (args, line, col) => {
+      const mf = findMock('db');
+      if (mf && mf.db) {
+        const data = mf.db[dbKey(args[0])] ?? {};
+        const k = String(args[1] ?? '');
+        if (!Object.prototype.hasOwnProperty.call(data, k)) return false;
+        delete data[k];
+        return true;
+      }
+      const rep = takeReplay('db', 'db_del');
+      if (rep.hit) return Boolean(rep.value);
+      const val = baseDbDel ? baseDbDel.call(args, line, col) : false;
+      recordEffect('db', 'db_del', [dbKey(args[0]), String(args[1] ?? '')], val);
+      return val;
+    },
+  } satisfies Callable);
+  env.define('db_keys', {
+    __callable: true,
+    name: 'db_keys',
+    call: (args, line, col) => {
+      const mf = findMock('db');
+      if (mf && mf.db) return Object.keys(mf.db[dbKey(args[0])] ?? {});
+      const rep = takeReplay('db', 'db_keys');
+      if (rep.hit && Array.isArray(rep.value)) return rep.value;
+      const val = baseDbKeys ? baseDbKeys.call(args, line, col) : [];
+      recordEffect('db', 'db_keys', [dbKey(args[0])], val);
+      return val;
+    },
+  } satisfies Callable);
+  env.define('db_all', {
+    __callable: true,
+    name: 'db_all',
+    call: (args, line, col) => {
+      const mf = findMock('db');
+      if (mf && mf.db) return { ...(mf.db[dbKey(args[0])] ?? {}) };
+      const rep = takeReplay('db', 'db_all');
+      if (rep.hit && rep.value && typeof rep.value === 'object') return rep.value;
+      const val = baseDbAll ? baseDbAll.call(args, line, col) : {};
+      recordEffect('db', 'db_all', [dbKey(args[0])], val);
+      return val;
+    },
+  } satisfies Callable);
+
+  const mockNetCall = (op: string, args: unknown[], line: number, col: number): unknown => {
+    const mf = findMock('net');
+    const url = String(args[0] ?? '');
+    if (mf && mf.net) {
+      if (op === 'parallel_get' && Array.isArray(args[0])) {
+        return args[0].map((u) => {
+          const mockVal = mf.net![String(u)];
+          return { status: mockVal !== undefined ? 200 : 404, ok: mockVal !== undefined, body: typeof mockVal === 'string' ? mockVal : JSON.stringify(mockVal ?? {}), json: mockVal ?? null };
+        });
+      }
+      if (Object.prototype.hasOwnProperty.call(mf.net, url)) {
+        const mockVal = mf.net[url];
+        return { status: 200, ok: true, body: typeof mockVal === 'string' ? mockVal : JSON.stringify(mockVal), json: mockVal };
+      }
+      return { status: 404, ok: false, body: 'Mock route not found: ' + url, json: null };
+    }
+    const rep = takeReplay('net', op);
+    if (rep.hit) return rep.value;
+    throw new LangError('runtime', `${op}() is available in the standalone Node.js CLI or inside with_mock({ "net": ... }, fn).`, line, col, `Wrap the call in with_mock({ "net": { "${url}": { "ok": true } } }, fn() { ... }) or run via the CLI.`);
+  };
+  env.define('http_get', { __callable: true, name: 'http_get', call: (args, line, col) => mockNetCall('http_get', args, line, col) } satisfies Callable);
+  env.define('http_post', { __callable: true, name: 'http_post', call: (args, line, col) => mockNetCall('http_post', args, line, col) } satisfies Callable);
+  env.define('parallel_get', { __callable: true, name: 'parallel_get', call: (args, line, col) => mockNetCall('parallel_get', args, line, col) } satisfies Callable);
+
+  env.define('with_mock', {
+    __callable: true,
+    name: 'with_mock',
+    call: (args, line, col) => {
+      const cfgMap = args[0];
+      const fn = args[1];
+      if (!isPlainMap(cfgMap) || !isCallable(fn)) {
+        throw new LangError('runtime', 'with_mock() expects (mockMap, function).', line, col, 'Example: with_mock({ "time": 1700000000000 }, fn() => time())');
+      }
+      const frame: MockFrame = { randIdx: 0, ioIdx: 0 };
+      if (isPlainMap(cfgMap.db)) {
+        frame.db = {};
+        for (const [k, v] of Object.entries(cfgMap.db)) {
+          frame.db[k] = isPlainMap(v) ? { ...v } : { value: v };
+        }
+      }
+      if (isPlainMap(cfgMap.net)) frame.net = { ...cfgMap.net };
+      if (typeof cfgMap.time === 'number') frame.time = cfgMap.time;
+      if (typeof cfgMap.rand === 'number') frame.rand = [cfgMap.rand];
+      else if (Array.isArray(cfgMap.rand)) frame.rand = cfgMap.rand.map((n) => Number(n));
+      if (Array.isArray(cfgMap.io)) frame.io = cfgMap.io.map((s) => String(s));
+      mockStack.push(frame);
+      try {
+        return fn.call([], line, col);
+      } finally {
+        mockStack.pop();
+      }
+    },
+  } satisfies Callable);
+
+  // Everyday standard-library helpers (date, uuid, zip, flatten, group_by, sort_by)
+  env.define('date_iso', {
+    __callable: true,
+    name: 'date_iso',
+    call: (args, line, col) => {
+      let ms: number;
+      if (args.length === 0 || args[0] === null || args[0] === undefined) {
+        const mf = findMock('time');
+        if (mf && mf.time !== undefined) ms = mf.time;
+        else {
+          const rep = takeReplay('time', 'time');
+          ms = rep.hit ? Number(rep.value) : Date.now();
+          if (!rep.hit) recordEffect('time', 'time', [], ms);
+        }
+      } else {
+        ms = Number(args[0]);
+      }
+      if (!Number.isFinite(ms)) {
+        throw new LangError('runtime', 'date_iso() expects a valid timestamp in milliseconds.', line, col, 'Pass a number like time() or omit the argument.');
+      }
+      return new Date(ms).toISOString();
+    },
+  } satisfies Callable);
+
+  env.define('uuid', {
+    __callable: true,
+    name: 'uuid',
+    call: () => {
+      const nextRand = () => {
+        const mf = findMock('rand');
+        if (mf && mf.rand && mf.rand.length > 0) {
+          const v = mf.rand[mf.randIdx % mf.rand.length];
+          mf.randIdx++;
+          return Math.abs(v) % 1;
+        }
+        const rep = takeReplay('rand', 'random');
+        if (rep.hit) return Number(rep.value);
+        const v = rng();
+        recordEffect('rand', 'random', [], v);
+        return v;
+      };
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+        const r = Math.floor(nextRand() * 16) & 0xf;
+        const v = ch === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    },
+  } satisfies Callable);
+
+  env.define('zip', {
+    __callable: true,
+    name: 'zip',
+    call: (args, line, col) => {
+      const a = args[0];
+      const b = args[1];
+      if (!Array.isArray(a) || !Array.isArray(b)) {
+        throw new LangError('runtime', 'zip() expects two lists.', line, col, 'Example: zip(["a", "b"], [1, 2])');
+      }
+      const len = Math.min(a.length, b.length);
+      const out: unknown[] = [];
+      for (let i = 0; i < len; i++) out.push([a[i], b[i]]);
+      return out;
+    },
+  } satisfies Callable);
+
+  env.define('flatten', {
+    __callable: true,
+    name: 'flatten',
+    call: (args, line, col) => {
+      const list = args[0];
+      if (!Array.isArray(list)) {
+        throw new LangError('runtime', 'flatten() expects a list.', line, col, 'Example: flatten([[1, 2], [3, 4]])');
+      }
+      const out: unknown[] = [];
+      for (const item of list) {
+        if (Array.isArray(item)) out.push(...item);
+        else out.push(item);
+      }
+      return out;
+    },
+  } satisfies Callable);
+
+  env.define('group_by', {
+    __callable: true,
+    name: 'group_by',
+    call: (args, line, col) => {
+      const list = args[0];
+      const fn = args[1];
+      if (!Array.isArray(list) || !isCallable(fn)) {
+        throw new LangError('runtime', 'group_by() expects (list, keyFn).', line, col, 'Example: group_by([1, 2, 3, 4], fn(n) => n % 2)');
+      }
+      const out: Record<string, unknown[]> = {};
+      for (const item of list) {
+        const key = String(fn.call([item], line, col));
+        if (!out[key]) out[key] = [];
+        out[key].push(item);
+      }
+      return out;
+    },
+  } satisfies Callable);
+
+  env.define('sort_by', {
+    __callable: true,
+    name: 'sort_by',
+    call: (args, line, col) => {
+      const list = args[0];
+      const fn = args[1];
+      if (!Array.isArray(list) || !isCallable(fn)) {
+        throw new LangError('runtime', 'sort_by() expects (list, keyFn).', line, col, 'Example: sort_by(users, fn(u) => u.age)');
+      }
+      const decorated = list.map((item, idx) => ({ item, key: fn.call([item], line, col), idx }));
+      decorated.sort((a, b) => {
+        if (typeof a.key === 'number' && typeof b.key === 'number') return a.key - b.key || a.idx - b.idx;
+        const sa = String(a.key);
+        const sb = String(b.key);
+        return sa < sb ? -1 : sa > sb ? 1 : a.idx - b.idx;
+      });
+      return decorated.map((d) => d.item);
+    },
+  } satisfies Callable);
+
+  // Crypto, multi-core interop & ecosystem helpers
+  env.define('sha256', {
+    __callable: true,
+    name: 'sha256',
+    call: (args) => sha256Hex(String(args[0] ?? '')),
+  } satisfies Callable);
+
+  env.define('hmac_sha256', {
+    __callable: true,
+    name: 'hmac_sha256',
+    call: (args) => hmacSha256Hex(String(args[0] ?? ''), String(args[1] ?? '')),
+  } satisfies Callable);
+
+  env.define('cpu_count', {
+    __callable: true,
+    name: 'cpu_count',
+    call: () => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4),
+  } satisfies Callable);
+
+  env.define('parallel_map', {
+    __callable: true,
+    name: 'parallel_map',
+    call: (args, line, col) => {
+      const list = args[0];
+      const fn = args[1];
+      if (!Array.isArray(list) || !isCallable(fn)) {
+        throw new LangError('runtime', 'parallel_map() expects (list, fn).', line, col, 'Example: parallel_map([1, 2, 3, 4], fn(n) => n * n)');
+      }
+      return list.map((item, idx) => fn.call([item, idx], line, col));
+    },
+  } satisfies Callable);
+
+  env.define('use_npm', {
+    __callable: true,
+    name: 'use_npm',
+    call: (args, line, col) => {
+      const spec = String(args[0] ?? '');
+      throw new LangError(
+        'runtime',
+        `use_npm("${spec}") runs in the standalone Node.js CLI.`,
+        line,
+        col,
+        `Run via "kestrel file.kst" to load Node built-ins (like "node:path") or any installed npm package.`
+      );
     },
   } satisfies Callable);
 
@@ -2115,7 +2710,9 @@ export function execute(
     body: Stmt[],
     closure: Env,
     boundThis?: LangInstance,
-    returnType?: string
+    returnType?: string,
+    requires?: Expr | null,
+    ensures?: Expr | null
   ): Callable => ({
     __callable: true,
     name,
@@ -2129,11 +2726,39 @@ export function execute(
         assertType(val, p.typeAnn, `parameter "${p.name}" of ${name}()`, line, col, config);
         local.define(p.name, val);
       });
+      if (requires) {
+        const okPre = evalExpr(requires, local);
+        if (!isTruthy(okPre)) {
+          throw new LangError(
+            'runtime',
+            `Precondition (requires) failed for ${name}().`,
+            requires.line,
+            requires.col,
+            `Pass arguments to ${name}() that satisfy its "requires" contract.`
+          );
+        }
+      }
+      const checkPost = (retVal: unknown) => {
+        if (!ensures) return;
+        const postEnv = new Env(local);
+        postEnv.define('result', retVal);
+        const okPost = evalExpr(ensures, postEnv);
+        if (!isTruthy(okPost)) {
+          throw new LangError(
+            'runtime',
+            `Postcondition (ensures) failed for ${name}() with result ${formatValue(retVal, config)}.`,
+            ensures.line,
+            ensures.col,
+            `Check the return value of ${name}() against its "ensures" contract.`
+          );
+        }
+      };
       try {
         for (const s of body) evalStmt(s, local);
       } catch (sig) {
         if (sig instanceof ReturnSignal) {
           assertType(sig.value, returnType, `return value of ${name}()`, line, col, config);
+          checkPost(sig.value);
           return sig.value;
         }
         throw sig;
@@ -2141,6 +2766,7 @@ export function execute(
       if (returnType && returnType !== 'void' && returnType !== 'any' && returnType !== 'null') {
         assertType(null, returnType, `return value of ${name}()`, line, col, config);
       }
+      checkPost(null);
       return null;
     },
   });
@@ -2207,7 +2833,7 @@ export function execute(
         return null;
       }
       case 'FnDecl': {
-        const fn = makeFn(stmt.name, stmt.params, stmt.body, curEnv, undefined, stmt.returnType);
+        const fn = makeFn(stmt.name, stmt.params, stmt.body, curEnv, undefined, stmt.returnType, stmt.requires, stmt.ensures);
         curEnv.define(stmt.name, fn);
         return fn;
       }
@@ -2459,7 +3085,7 @@ export function execute(
           const instance: LangInstance = { __instance: true, klass: callee, fields: new Map() };
           const init = callee.methods.get('init');
           if (init) {
-            makeFn('init', init.params, init.body, callee.env, instance, init.returnType).call(args, expr.line, expr.col);
+            makeFn('init', init.params, init.body, callee.env, instance, init.returnType, init.requires, init.ensures).call(args, expr.line, expr.col);
           }
           return instance;
         }
@@ -2489,7 +3115,7 @@ export function execute(
         if (isLangInstance(tgt)) {
           if (tgt.fields.has(expr.prop)) return tgt.fields.get(expr.prop);
           const method = tgt.klass.methods.get(expr.prop);
-          if (method) return makeFn(method.name, method.params, method.body, tgt.klass.env, tgt, method.returnType);
+          if (method) return makeFn(method.name, method.params, method.body, tgt.klass.env, tgt, method.returnType, method.requires, method.ensures);
           return null;
         }
         if (isPlainMap(tgt)) {
@@ -2522,10 +3148,27 @@ export function execute(
     }
   };
 
+  let effects: EffectReport | undefined;
+
   try {
     tokens = tokenize(source, config);
     const parser = new Parser(tokens, config);
     ast = parser.parseProgram();
+    effects = analyzeEffects(ast, config);
+    const badFn = effects.functions.find((f) => f.violations && f.violations.length > 0);
+    if (badFn) {
+      const declLabel = badFn.declared && badFn.declared.length > 0 ? `needs ${badFn.declared.join(', ')}` : 'needs pure';
+      const missing = badFn.violations!.join(', ');
+      throw new LangError(
+        'runtime',
+        `Effect contract violation in ${badFn.name}(): declared "${declLabel}", but uses undeclared effect(s): ${missing}.`,
+        badFn.line,
+        1,
+        badFn.declared && badFn.declared.length > 0
+          ? `Update "${badFn.name}" to "needs ${[...badFn.declared, ...badFn.violations!].join(', ')}" or remove the side effect.`
+          : `Remove the side effect from "${badFn.name}" or change "needs pure" to "needs ${missing}".`
+      );
+    }
     jsCode = transpileToJS(ast, config);
     for (const stmt of ast.body) {
       lastValue = evalStmt(stmt, env);
@@ -2546,6 +3189,8 @@ export function execute(
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
         trace,
+        effects,
+        replay: buildCapsule(true, null),
       },
     };
   } catch (err) {
@@ -2565,6 +3210,8 @@ export function execute(
           durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
           steps,
           trace,
+          effects,
+          replay: buildCapsule(true, null),
         },
       };
     }
@@ -2588,9 +3235,255 @@ export function execute(
         durationMs: Math.max(0.01, Number((end - start).toFixed(2))),
         steps,
         trace,
+        effects,
+        replay: buildCapsule(false, langErr.message),
       },
     };
   }
+}
+
+const BUILTIN_EFFECT_MAP: Record<string, EffectKind> = {
+  print: 'io',
+  input: 'io',
+  read_line: 'io',
+  read_file: 'fs',
+  write_file: 'fs',
+  append_file: 'fs',
+  file_exists: 'fs',
+  list_dir: 'fs',
+  http_get: 'net',
+  http_post: 'net',
+  parallel_get: 'net',
+  serve_http: 'net',
+  db_open: 'db',
+  db_set: 'db',
+  db_get: 'db',
+  db_del: 'db',
+  db_keys: 'db',
+  db_all: 'db',
+  time: 'time',
+  date_iso: 'time',
+  now: 'time',
+  sleep: 'time',
+  clock: 'time',
+  random: 'rand',
+  rand_int: 'rand',
+  uuid: 'rand',
+  prop_test: 'rand',
+  use_npm: 'io',
+};
+
+const EFFECT_ORDER: EffectKind[] = ['io', 'fs', 'net', 'db', 'time', 'rand'];
+
+export function analyzeEffects(program: Program, config: LanguageConfig): EffectReport {
+  const effectLookup: Record<string, EffectKind> = { ...BUILTIN_EFFECT_MAP };
+  if (config.keywords.print) effectLookup[config.keywords.print] = 'io';
+
+  const fnDefs: FnStmt[] = [];
+  const fnEffects = new Map<string, Set<EffectKind>>();
+  const fnCalls = new Map<string, Set<string>>();
+
+  const scanExpr = (e: Expr, effs: Set<EffectKind>, calls: Set<string>) => {
+    switch (e.kind) {
+      case 'Call':
+        if (e.callee.kind === 'Ident') {
+          const name = e.callee.name;
+          if (effectLookup[name]) effs.add(effectLookup[name]);
+          else calls.add(name);
+        } else {
+          scanExpr(e.callee, effs, calls);
+        }
+        e.args.forEach((a) => scanExpr(a, effs, calls));
+        break;
+      case 'Binary':
+        scanExpr(e.left, effs, calls);
+        scanExpr(e.right, effs, calls);
+        break;
+      case 'Unary':
+        scanExpr(e.operand, effs, calls);
+        break;
+      case 'Index':
+        scanExpr(e.target, effs, calls);
+        scanExpr(e.index, effs, calls);
+        break;
+      case 'Member':
+        scanExpr(e.target, effs, calls);
+        break;
+      case 'List':
+        e.elements.forEach((el) => scanExpr(el, effs, calls));
+        break;
+      case 'Map':
+        e.entries.forEach((en) => scanExpr(en.value, effs, calls));
+        break;
+      case 'TemplateString':
+        e.parts.forEach((p) => { if (typeof p !== 'string') scanExpr(p, effs, calls); });
+        break;
+      case 'FnExpr':
+        e.body.forEach((s) => scanStmt(s, effs, calls));
+        break;
+      default:
+        break;
+    }
+  };
+
+  const scanStmt = (s: Stmt, effs: Set<EffectKind>, calls: Set<string>) => {
+    switch (s.kind) {
+      case 'Print':
+        effs.add('io');
+        s.args.forEach((a) => scanExpr(a, effs, calls));
+        break;
+      case 'VarDecl':
+        scanExpr(s.init, effs, calls);
+        break;
+      case 'Assign':
+        scanExpr(s.target, effs, calls);
+        scanExpr(s.value, effs, calls);
+        break;
+      case 'Return':
+        if (s.value) scanExpr(s.value, effs, calls);
+        break;
+      case 'Throw':
+        scanExpr(s.value, effs, calls);
+        break;
+      case 'ExprStmt':
+        scanExpr(s.expr, effs, calls);
+        break;
+      case 'If':
+        s.branches.forEach((b) => {
+          scanExpr(b.test, effs, calls);
+          b.body.forEach((st) => scanStmt(st, effs, calls));
+        });
+        s.elseBody?.forEach((st) => scanStmt(st, effs, calls));
+        break;
+      case 'For':
+        scanExpr(s.iterable, effs, calls);
+        s.body.forEach((st) => scanStmt(st, effs, calls));
+        break;
+      case 'While':
+        scanExpr(s.test, effs, calls);
+        s.body.forEach((st) => scanStmt(st, effs, calls));
+        break;
+      case 'Try':
+        s.tryBody.forEach((st) => scanStmt(st, effs, calls));
+        s.catchBody?.forEach((st) => scanStmt(st, effs, calls));
+        s.finallyBody?.forEach((st) => scanStmt(st, effs, calls));
+        break;
+      case 'FnDecl':
+        fnDefs.push(s);
+        break;
+      case 'ClassDecl':
+        s.methods.forEach((m) => {
+          const me = new Set<EffectKind>();
+          const mc = new Set<string>();
+          m.body.forEach((st) => scanStmt(st, me, mc));
+          fnEffects.set(`${s.name}.${m.name}`, me);
+          fnCalls.set(`${s.name}.${m.name}`, mc);
+          fnDefs.push({ ...m, name: `${s.name}.${m.name}` });
+        });
+        break;
+      default:
+        break;
+    }
+  };
+
+  const progEffs = new Set<EffectKind>();
+  const progCalls = new Set<string>();
+  for (const stmt of program.body) scanStmt(stmt, progEffs, progCalls);
+
+  for (const fn of fnDefs) {
+    if (!fnEffects.has(fn.name)) {
+      const fe = new Set<EffectKind>();
+      const fc = new Set<string>();
+      fn.body.forEach((st) => scanStmt(st, fe, fc));
+      fnEffects.set(fn.name, fe);
+      fnCalls.set(fn.name, fc);
+    }
+  }
+
+  // Fixed-point transitive propagation across function calls
+  let changed = true;
+  let guard = 0;
+  while (changed && guard++ < 20) {
+    changed = false;
+    for (const [name, calls] of fnCalls.entries()) {
+      const effs = fnEffects.get(name)!;
+      for (const callee of calls) {
+        const ce = fnEffects.get(callee);
+        if (!ce) continue;
+        for (const kind of ce) {
+          if (!effs.has(kind)) {
+            effs.add(kind);
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  for (const callee of progCalls) {
+    const ce = fnEffects.get(callee);
+    if (!ce) continue;
+    for (const kind of ce) progEffs.add(kind);
+  }
+
+  const fnv1aHex = (input: string): string => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+
+  const normalizeAst = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(normalizeAst);
+    if (node && typeof node === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (k === 'line' || k === 'col') continue;
+        out[k] = normalizeAst(v);
+      }
+      return out;
+    }
+    return node;
+  };
+
+  const knownFnNames = new Set(fnDefs.map((f) => f.name));
+  const ownHashes = new Map<string, string>();
+  for (const fn of fnDefs) {
+    ownHashes.set(fn.name, fnv1aHex(JSON.stringify(normalizeAst({ params: fn.params, returnType: fn.returnType ?? null, declaredEffects: fn.declaredEffects ?? null, requires: fn.requires ?? null, ensures: fn.ensures ?? null, body: fn.body }))));
+  }
+
+  // Transitive definition hash: changing a callee automatically changes callers' hashes
+  const computeDefHash = (name: string, visiting = new Set<string>()): string => {
+    const base = ownHashes.get(name) ?? '00000000';
+    if (visiting.has(name)) return base;
+    visiting.add(name);
+    const directDeps = Array.from(fnCalls.get(name) ?? []).filter((d) => knownFnNames.has(d) && d !== name).sort();
+    if (directDeps.length === 0) return base;
+    const depHashes = directDeps.map((d) => `${d}:${computeDefHash(d, visiting)}`);
+    return fnv1aHex(`${base}|${depHashes.join(',')}`);
+  };
+
+  const ordered = (s: Set<EffectKind>): EffectKind[] => EFFECT_ORDER.filter((k) => s.has(k));
+  const functions: FunctionEffects[] = fnDefs.map((fn) => {
+    const effs = ordered(fnEffects.get(fn.name) ?? new Set());
+    const declared = fn.declaredEffects === undefined ? null : fn.declaredEffects;
+    const violations = declared === null ? [] : effs.filter((e) => !declared.includes(e));
+    const deps = Array.from(fnCalls.get(fn.name) ?? []).filter((d) => knownFnNames.has(d) && d !== fn.name).sort();
+    return {
+      name: fn.name,
+      line: fn.line,
+      effects: effs,
+      pure: effs.length === 0,
+      declared,
+      violations,
+      hash: computeDefHash(fn.name),
+      deps,
+    };
+  });
+
+  return { program: ordered(progEffs), functions };
 }
 
 export function transpileToJS(program: Program, config: LanguageConfig): string {

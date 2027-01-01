@@ -901,7 +901,122 @@ export function buildTestingExample(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildEffectsAndPropsExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const addFn = fmtBlock(cfg, `${k.fn} add(a, b) needs pure`, [`${k.return} a + b${s}`]);
+  const saveFn = fmtBlock(cfg, `${k.fn} save_score(store, player, score) needs db, io`, [
+    `db_set(store, player, score)${s}`,
+    `${k.print}("Saved", player, "=", score)${s}`,
+  ]);
+  const nonNegFn = fmtBlock(cfg, `${k.fn} square_non_negative(n) needs pure`, [
+    `${k.return} (n * n) >= 0${s}`,
+  ]);
+  const underLimitFn = fmtBlock(cfg, `${k.fn} check_under_15(n) needs pure`, [
+    `${k.return} n < 15${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Blood-inspired Effect Contracts, Definition Hashes & Property Testing`),
+    cmt(cfg, `Open Verify tab, then edit add() and press Run to see Cached vs Changed!`),
+    ...addFn,
+    '',
+    ...saveFn,
+    '',
+    ...nonNegFn,
+    '',
+    ...underLimitFn,
+    '',
+    `${k.let} scores = db_open("verify_demo")${s}`,
+    `save_score(scores, "ada", add(40, 2))${s}`,
+    '',
+    `prop_test("squares are never negative", "int", square_non_negative, 40)${s}`,
+    `prop_test("shrinking demo: finds smallest failure >= 15", "nat", check_under_15, 60)${s}`,
+  ].join('\n');
+}
+
+export function buildReplayMocksExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const priceFn = fmtBlock(cfg, `${k.fn} discounted_price(price, pct) needs pure requires price >= 0 ensures result >= 0`, [
+    `${k.return} round(price * (1 - pct / 100), 2)${s}`,
+  ]);
+  const fibFn = fmtBlock(cfg, `${k.fn} fib(n) needs pure`, [
+    ...fmtBlock(cfg, `${k.if} n <= 1`, [`${k.return} n${s}`]),
+    `${k.return} fib(n - 1) + fib(n - 2)${s}`,
+  ]);
+  const runDemoFn = fmtBlock(cfg, `${k.fn} run_checkout()`, [
+    `${k.let} store = db_open("orders")${s}`,
+    `${k.let} api = http_get("https://api.example.com/discount")${s}`,
+    `${k.let} pct = api["json"]["pct"]${s}`,
+    `${k.let} final_amt = discounted_price(120, pct)${s}`,
+    `db_set(store, "last_total", final_amt)${s}`,
+    `${k.print}("Mocked time:", time(), "| Roll:", rand_int(1, 6))${s}`,
+    `${k.print}("Discounted total:", final_amt, "| DB saved:", db_get(store, "last_total"))${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Replay-first execution, capability mocks, contracts & WASM in ${cfg.name}`),
+    cmt(cfg, `Try: JS tab -> Compile .wasm | Verify tab -> Export Replay`),
+    ...priceFn,
+    '',
+    ...fibFn,
+    '',
+    ...runDemoFn,
+    '',
+    `${k.let} mocks = { "db": { "orders": {} }, "net": { "https://api.example.com/discount": { "pct": 25 } }, "time": 1700000000000, "rand": [4] }${s}`,
+    `with_mock(mocks, run_checkout)${s}`,
+    `${k.print}("fib(10) =", fib(10))${s}`,
+  ].join('\n');
+}
+
+export function buildEcosystemThreadsExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const squareFn = fmtBlock(cfg, `${k.fn} work_item(n) needs pure`, [
+    `${k.let} total = 0${s}`,
+    `${k.let} i = 0${s}`,
+    ...fmtBlock(cfg, `${k.while} i <= n`, [
+      `total += i * i${s}`,
+      `i += 1${s}`,
+    ]),
+    `${k.return} total${s}`,
+  ]);
+
+  const isLargeFn = fmtBlock(cfg, `${k.fn} is_large(pair) needs pure`, [
+    `${k.return} pair[1] > 5000${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Crypto, Multi-Core Worker Threads & Single-File Bundling in ${cfg.name}`),
+    cmt(cfg, `CLI: kestrel build app.${sanitizeExtension(cfg.extension)} -o app.mjs  |  use_npm("node:path")`),
+    ...squareFn,
+    '',
+    ...isLargeFn,
+    '',
+    `${k.print}("CPU cores:", cpu_count())${s}`,
+    `${k.let} results = parallel_map([10, 20, 30, 40], work_item)${s}`,
+    `${k.print}("parallel_map:", json_stringify(results))${s}`,
+    `${k.print}("sha256(abc):", sha256("abc"))${s}`,
+    `${k.print}("hmac:", slice(hmac_sha256("secret", "hello"), 0, 16))${s}`,
+    `${k.let} grouped = group_by(zip(["a", "b", "c", "d"], results), is_large)${s}`,
+    `${k.print}("grouped keys:", json_stringify(keys(grouped)))${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'replay_mocks',
+    title: 'Replay, Mocks & WASM',
+    description: 'with_mock() sandboxes, requires/ensures contracts, and WASM export.',
+    build: buildReplayMocksExample,
+  },
+  {
+    id: 'ecosystem_threads',
+    title: 'Threads, Crypto & Build',
+    description: 'parallel_map() worker threads, SHA-256/HMAC, and standalone bundling.',
+    build: buildEcosystemThreadsExample,
+  },
   {
     id: 'tic_tac_toe',
     title: 'Tic-Tac-Toe',
@@ -913,6 +1028,12 @@ export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
     title: 'Testing & Debug',
     description: 'Built-in test_case() + expect() assertions and time-travel Debug.',
     build: buildTestingExample,
+  },
+  {
+    id: 'effects_props',
+    title: 'Effects & Property Tests',
+    description: 'Pure/effect tracking, prop_test() shrinking, and AI JSON specs.',
+    build: buildEffectsAndPropsExample,
   },
   {
     id: 'data_ai',

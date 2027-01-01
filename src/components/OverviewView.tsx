@@ -8,7 +8,7 @@ interface OverviewViewProps {
   config: LanguageConfig;
   onOpenPlayground: (title?: string, code?: string) => void;
   onDownloadCli: () => void;
-  onNavigate: (view: 'docs' | 'install' | 'launch') => void;
+  onNavigate: (view: 'docs' | 'install') => void;
 }
 
 const HERO_SNIPPET = `// Kestrel: clear syntax, real pipelines, compiles to JS
@@ -443,10 +443,7 @@ export function OverviewView({
             Docs
           </button>
           <button type="button" onClick={() => onNavigate('install')} className="hover:text-slate-900">
-            Install &amp; Publish
-          </button>
-          <button type="button" onClick={() => onNavigate('launch')} className="hover:text-slate-900">
-            Launch Plan
+            Install &amp; CLI
           </button>
         </div>
       </footer>

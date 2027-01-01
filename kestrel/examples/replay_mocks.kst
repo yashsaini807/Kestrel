@@ -1,0 +1,26 @@
+// Replay-first execution, capability mocks, contracts & WASM in Kestrel
+// Try: JS tab -> Compile .wasm | Verify tab -> Export Replay
+fn discounted_price(price, pct) needs pure requires price >= 0 ensures result >= 0 {
+  return round(price * (1 - pct / 100), 2)
+}
+
+fn fib(n) needs pure {
+  if n <= 1 {
+    return n
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+
+fn run_checkout() {
+  let store = db_open("orders")
+  let api = http_get("https://api.example.com/discount")
+  let pct = api["json"]["pct"]
+  let final_amt = discounted_price(120, pct)
+  db_set(store, "last_total", final_amt)
+  print("Mocked time:", time(), "| Roll:", rand_int(1, 6))
+  print("Discounted total:", final_amt, "| DB saved:", db_get(store, "last_total"))
+}
+
+let mocks = { "db": { "orders": {} }, "net": { "https://api.example.com/discount": { "pct": 25 } }, "time": 1700000000000, "rand": [4] }
+with_mock(mocks, run_checkout)
+print("fib(10) =", fib(10))

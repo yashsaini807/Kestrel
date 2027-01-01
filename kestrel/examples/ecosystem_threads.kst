@@ -1,0 +1,23 @@
+// Crypto, Multi-Core Worker Threads & Single-File Bundling in Kestrel
+// CLI: kestrel build app.kst -o app.mjs  |  use_npm("node:path")
+fn work_item(n) needs pure {
+  let total = 0
+  let i = 0
+  while i <= n {
+    total += i * i
+    i += 1
+  }
+  return total
+}
+
+fn is_large(pair) needs pure {
+  return pair[1] > 5000
+}
+
+print("CPU cores:", cpu_count())
+let results = parallel_map([10, 20, 30, 40], work_item)
+print("parallel_map:", json_stringify(results))
+print("sha256(abc):", sha256("abc"))
+print("hmac:", slice(hmac_sha256("secret", "hello"), 0, 16))
+let grouped = group_by(zip(["a", "b", "c", "d"], results), is_large)
+print("grouped keys:", json_stringify(keys(grouped)))

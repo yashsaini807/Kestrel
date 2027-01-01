@@ -1,0 +1,24 @@
+// Blood-inspired Effect Contracts, Definition Hashes & Property Testing
+// Open Verify tab, then edit add() and press Run to see Cached vs Changed!
+fn add(a, b) needs pure {
+  return a + b
+}
+
+fn save_score(store, player, score) needs db, io {
+  db_set(store, player, score)
+  print("Saved", player, "=", score)
+}
+
+fn square_non_negative(n) needs pure {
+  return (n * n) >= 0
+}
+
+fn check_under_15(n) needs pure {
+  return n < 15
+}
+
+let scores = db_open("verify_demo")
+save_score(scores, "ada", add(40, 2))
+
+prop_test("squares are never negative", "int", square_non_negative, 40)
+prop_test("shrinking demo: finds smallest failure >= 15", "nat", check_under_15, 60)

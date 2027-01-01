@@ -10,10 +10,14 @@ import {
   buildWebServerExample,
   buildDataAndAiExample,
   buildTestingExample,
+  buildEffectsAndPropsExample,
+  buildReplayMocksExample,
+  buildEcosystemThreadsExample,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
 import { STDLIB_ENTRIES } from './stdlib';
+import { CRYPTO_JS_SOURCE } from './crypto';
 
 export interface PackageFile {
   path: string;
@@ -68,8 +72,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 
 const CONFIG = ${cfgJson};
 const STDLIB_DOCS = ${JSON.stringify(STDLIB_ENTRIES.map((e) => ({ name: e.name, sig: e.signature, desc: e.description })))};
@@ -455,6 +461,342 @@ function createRuntime() {
       return false;
     }
   });
+  env.set('prop_test', (name, gen, fn, runs = 50) => {
+    const count = Math.max(1, Math.min(500, Math.floor(Number(runs) || 50)));
+    const valid = new Set(['int', 'nat', 'str', 'list_int']);
+    if (!valid.has(gen)) throw new Error(\`Unknown prop_test() generator "\${gen}"\`);
+    const ri = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    const genVal = () => {
+      if (gen === 'nat') return ri(0, 100);
+      if (gen === 'int') return ri(-100, 100);
+      if (gen === 'str') { const ch = 'abcdefghijklmnopqrstuvwxyz'; let s = ''; for (let i = 0, n = ri(0, 10); i < n; i++) s += ch[ri(0, ch.length - 1)]; return s; }
+      return Array.from({ length: ri(0, 8) }, () => ri(-50, 50));
+    };
+    const fails = (v) => {
+      try { return fn(v) ? { failed: false, reason: '' } : { failed: true, reason: 'returned false' }; }
+      catch (err) { return { failed: true, reason: err instanceof ThrowSig ? String(err.value) : (err?.message || String(err)) }; }
+    };
+    const shrink = (v) => {
+      if (typeof v === 'number') {
+        if (v === 0) return [];
+        const half = v > 0 ? Math.floor(v / 2) : Math.ceil(v / 2);
+        const step = v > 0 ? v - 1 : v + 1;
+        return [0, half, step, v < 0 ? -v : v].filter((x, i, a) => x !== v && a.indexOf(x) === i);
+      }
+      if (typeof v === 'string') {
+        if (!v.length) return [];
+        const half = Math.floor(v.length / 2);
+        return ['', v.slice(0, half), v.slice(half), v.slice(0, -1), v.slice(1)].filter((x, i, a) => x !== v && a.indexOf(x) === i);
+      }
+      if (Array.isArray(v)) {
+        if (!v.length) return [];
+        const half = Math.floor(v.length / 2);
+        return [[], v.slice(0, half), v.slice(half), v.slice(0, -1), v.slice(1)];
+      }
+      return [];
+    };
+    const t0 = performance.now();
+    for (let i = 0; i < count; i++) {
+      const sample = genVal();
+      const first = fails(sample);
+      if (first.failed) {
+        let best = sample, reason = first.reason, steps = 0;
+        for (let s = 0; s < 60; s++) {
+          let moved = false;
+          for (const c of shrink(best)) {
+            const chk = fails(c);
+            if (chk.failed) { best = c; reason = chk.reason; steps++; moved = true; break; }
+          }
+          if (!moved) break;
+        }
+        __testStats.failed++;
+        const note = steps > 0 ? \` (shrunk from \${JSON.stringify(sample)} in \${steps} step\${steps === 1 ? '' : 's'})\` : '';
+        console.log(\`FAIL (prop): \${name} — counterexample: \${JSON.stringify(best)}\${note} [\${reason}]\`);
+        return false;
+      }
+    }
+    __testStats.passed++;
+    console.log(\`PASS (prop): \${name} (\${count} cases, \${(performance.now() - t0).toFixed(2)} ms)\`);
+    return true;
+  });
+  // --- Capability Mock Stack & Deterministic Replay Capsule ---
+  const __mockStack = [];
+  const __replayLog = [];
+  let __replaySrc = null;
+  let __replayCursor = 0;
+  const __findMock = (k) => { for (let i = __mockStack.length - 1; i >= 0; i--) if (__mockStack[i][k] !== undefined) return __mockStack[i]; return null; };
+  const __takeRep = (kind, op) => {
+    if (!__replaySrc || __replayCursor >= __replaySrc.length) return { hit: false, value: null };
+    const e = __replaySrc[__replayCursor];
+    if (e.kind === kind && e.op === op) { __replayCursor++; return { hit: true, value: e.result }; }
+    return { hit: false, value: null };
+  };
+  const __recEff = (kind, op, args, result) => {
+    if (__replaySrc || __replayLog.length >= 500) return;
+    try { __replayLog.push({ kind, op, args: JSON.parse(JSON.stringify(args)), result: result === undefined ? null : JSON.parse(JSON.stringify(result)) }); } catch {}
+  };
+  const __dbKey = (s) => (s && typeof s === 'object' && '__db' in s) ? String(s.__db) : 'default';
+
+  const origTime = env.get('time'), origRandom = env.get('random'), origRandInt = env.get('rand_int');
+  const origDbOpen = env.get('db_open'), origDbSet = env.get('db_set'), origDbGet = env.get('db_get'), origDbDel = env.get('db_del'), origDbKeys = env.get('db_keys'), origDbAll = env.get('db_all');
+  const origHttpGet = env.get('http_get'), origHttpPost = env.get('http_post'), origParallelGet = env.get('parallel_get');
+  const origInput = env.get('input');
+
+  env.set('input', (prompt = '') => {
+    const mf = __findMock('io');
+    if (mf && mf.io) return String(mf.io[mf.ioIdx < mf.io.length ? mf.ioIdx++ : mf.io.length - 1] ?? '');
+    const rep = __takeRep('io', 'input');
+    if (rep.hit) return String(rep.value ?? '');
+    const v = origInput(prompt);
+    __recEff('io', 'input', [prompt], v);
+    return v;
+  });
+  env.set('time', () => {
+    const mf = __findMock('time');
+    if (mf && typeof mf.time === 'number') return mf.time;
+    const rep = __takeRep('time', 'time');
+    if (rep.hit) return Number(rep.value);
+    const v = origTime();
+    __recEff('time', 'time', [], v);
+    return v;
+  });
+  env.set('random', () => {
+    const mf = __findMock('rand');
+    if (mf && mf.rand && mf.rand.length) { const v = mf.rand[mf.randIdx % mf.rand.length]; mf.randIdx++; return v; }
+    const rep = __takeRep('rand', 'random');
+    if (rep.hit) return Number(rep.value);
+    const v = origRandom();
+    __recEff('rand', 'random', [], v);
+    return v;
+  });
+  env.set('rand_int', (lo, hi) => {
+    const mf = __findMock('rand');
+    if (mf && mf.rand && mf.rand.length) {
+      const raw = mf.rand[mf.randIdx % mf.rand.length]; mf.randIdx++;
+      if (raw >= 0 && raw < 1) return Math.floor(raw * (hi - lo + 1)) + lo;
+      return Math.max(lo, Math.min(hi, Math.round(raw)));
+    }
+    const rep = __takeRep('rand', 'rand_int');
+    if (rep.hit) return Number(rep.value);
+    const v = origRandInt(lo, hi);
+    __recEff('rand', 'rand_int', [lo, hi], v);
+    return v;
+  });
+  env.set('db_open', (name = 'default') => {
+    const mf = __findMock('db');
+    if (mf && mf.db) { if (!mf.db[name]) mf.db[name] = {}; return { __db: name, name, __mock: true }; }
+    const rep = __takeRep('db', 'db_open');
+    if (rep.hit) return { __db: name, name };
+    const v = origDbOpen(name);
+    __recEff('db', 'db_open', [name], { __db: name, name });
+    return v;
+  });
+  env.set('db_set', (store, k, val) => {
+    const mf = __findMock('db');
+    if (mf && mf.db) { const n = __dbKey(store); if (!mf.db[n]) mf.db[n] = {}; mf.db[n][String(k)] = val ?? null; return val ?? null; }
+    const rep = __takeRep('db', 'db_set');
+    if (rep.hit) return rep.value;
+    const v = origDbSet(store, k, val);
+    __recEff('db', 'db_set', [__dbKey(store), String(k), val ?? null], v);
+    return v;
+  });
+  env.set('db_get', (store, k, defVal = null) => {
+    const mf = __findMock('db');
+    if (mf && mf.db) { const d = mf.db[__dbKey(store)] || {}; return Object.prototype.hasOwnProperty.call(d, String(k)) ? d[String(k)] : defVal; }
+    const rep = __takeRep('db', 'db_get');
+    if (rep.hit) return rep.value;
+    const v = origDbGet(store, k, defVal);
+    __recEff('db', 'db_get', [__dbKey(store), String(k)], v);
+    return v;
+  });
+  env.set('db_del', (store, k) => {
+    const mf = __findMock('db');
+    if (mf && mf.db) { const d = mf.db[__dbKey(store)] || {}; if (!Object.prototype.hasOwnProperty.call(d, String(k))) return false; delete d[String(k)]; return true; }
+    const rep = __takeRep('db', 'db_del');
+    if (rep.hit) return Boolean(rep.value);
+    const v = origDbDel(store, k);
+    __recEff('db', 'db_del', [__dbKey(store), String(k)], v);
+    return v;
+  });
+  env.set('db_keys', (store) => {
+    const mf = __findMock('db');
+    if (mf && mf.db) return Object.keys(mf.db[__dbKey(store)] || {});
+    const rep = __takeRep('db', 'db_keys');
+    if (rep.hit && Array.isArray(rep.value)) return rep.value;
+    const v = origDbKeys(store);
+    __recEff('db', 'db_keys', [__dbKey(store)], v);
+    return v;
+  });
+  env.set('db_all', (store) => {
+    const mf = __findMock('db');
+    if (mf && mf.db) return { ...(mf.db[__dbKey(store)] || {}) };
+    const rep = __takeRep('db', 'db_all');
+    if (rep.hit && rep.value) return rep.value;
+    const v = origDbAll(store);
+    __recEff('db', 'db_all', [__dbKey(store)], v);
+    return v;
+  });
+  const wrapNet = (op, orig) => (urlOrList, ...rest) => {
+    const mf = __findMock('net');
+    if (mf && mf.net) {
+      if (op === 'parallel_get' && Array.isArray(urlOrList)) {
+        return urlOrList.map((u) => {
+          const mv = mf.net[String(u)];
+          return { status: mv !== undefined ? 200 : 404, ok: mv !== undefined, body: typeof mv === 'string' ? mv : JSON.stringify(mv ?? {}), json: mv ?? null };
+        });
+      }
+      const u = String(urlOrList ?? '');
+      if (Object.prototype.hasOwnProperty.call(mf.net, u)) {
+        const mv = mf.net[u];
+        return { status: 200, ok: true, body: typeof mv === 'string' ? mv : JSON.stringify(mv), json: mv };
+      }
+      return { status: 404, ok: false, body: 'Mock route not found: ' + u, json: null };
+    }
+    const rep = __takeRep('net', op);
+    if (rep.hit) return rep.value;
+    const v = orig(urlOrList, ...rest);
+    __recEff('net', op, [urlOrList, ...rest], v);
+    return v;
+  };
+  env.set('http_get', wrapNet('http_get', origHttpGet));
+  env.set('http_post', wrapNet('http_post', origHttpPost));
+  env.set('parallel_get', wrapNet('parallel_get', origParallelGet));
+  env.set('with_mock', (cfgMap, fn) => {
+    const frame = { randIdx: 0, ioIdx: 0 };
+    if (cfgMap && typeof cfgMap.db === 'object' && cfgMap.db) {
+      frame.db = {};
+      for (const [k, v] of Object.entries(cfgMap.db)) frame.db[k] = (v && typeof v === 'object' && !Array.isArray(v)) ? { ...v } : { value: v };
+    }
+    if (cfgMap && typeof cfgMap.net === 'object' && cfgMap.net) frame.net = { ...cfgMap.net };
+    if (cfgMap && typeof cfgMap.time === 'number') frame.time = cfgMap.time;
+    if (cfgMap && typeof cfgMap.rand === 'number') frame.rand = [cfgMap.rand];
+    else if (cfgMap && Array.isArray(cfgMap.rand)) frame.rand = cfgMap.rand.map(Number);
+    if (cfgMap && Array.isArray(cfgMap.io)) frame.io = cfgMap.io.map(String);
+    __mockStack.push(frame);
+    try { return fn(); } finally { __mockStack.pop(); }
+  });
+  env.set('date_iso', (ms) => {
+    let t = ms;
+    if (t === undefined || t === null) {
+      const mf = __findMock('time');
+      if (mf && mf.time !== undefined) t = mf.time;
+      else {
+        const rep = __takeRep('time', 'time');
+        t = rep.hit ? Number(rep.value) : Date.now();
+        if (!rep.hit) __recEff('time', 'time', [], t);
+      }
+    }
+    return new Date(Number(t)).toISOString();
+  });
+  env.set('uuid', () => {
+    const nextRand = () => {
+      const mf = __findMock('rand');
+      if (mf && mf.rand && mf.rand.length > 0) { const v = mf.rand[mf.randIdx % mf.rand.length]; mf.randIdx++; return Math.abs(v) % 1; }
+      const rep = __takeRep('rand', 'random');
+      if (rep.hit) return Number(rep.value);
+      const v = Math.random();
+      __recEff('rand', 'random', [], v);
+      return v;
+    };
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+      const r = Math.floor(nextRand() * 16) & 0xf;
+      return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  });
+  env.set('zip', (a, b) => {
+    if (!Array.isArray(a) || !Array.isArray(b)) throw new Error('zip() expects two lists.');
+    return Array.from({ length: Math.min(a.length, b.length) }, (_, i) => [a[i], b[i]]);
+  });
+  env.set('flatten', (list) => {
+    if (!Array.isArray(list)) throw new Error('flatten() expects a list.');
+    const out = [];
+    for (const it of list) { if (Array.isArray(it)) out.push(...it); else out.push(it); }
+    return out;
+  });
+  env.set('group_by', (list, fn) => {
+    if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('group_by() expects (list, keyFn).');
+    const out = {};
+    for (const it of list) { const k = String(fn(it)); if (!out[k]) out[k] = []; out[k].push(it); }
+    return out;
+  });
+  env.set('sort_by', (list, fn) => {
+    if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('sort_by() expects (list, keyFn).');
+    return list.map((item, idx) => ({ item, key: fn(item), idx })).sort((a, b) => {
+      if (typeof a.key === 'number' && typeof b.key === 'number') return a.key - b.key || a.idx - b.idx;
+      const sa = String(a.key), sb = String(b.key);
+      return sa < sb ? -1 : sa > sb ? 1 : a.idx - b.idx;
+    }).map((d) => d.item);
+  });
+  ${CRYPTO_JS_SOURCE.replace(/\n/g, '\n  ')}
+  env.set('sha256', (t) => __sha256Hex(t ?? ''));
+  env.set('hmac_sha256', (k, t) => __hmacSha256Hex(k ?? '', t ?? ''));
+  env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
+  env.set('parallel_map', (list, fn) => {
+    if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('parallel_map() expects (list, fn).');
+    if (list.length <= 1 || !fn.__kestrelJsSource) return list.map((it, idx) => fn(it, idx));
+    const maxWorkers = Math.min(list.length, Math.max(1, Math.min((os.cpus() || []).length || 2, 8)));
+    const chunks = Array.from({ length: maxWorkers }, () => []);
+    list.forEach((item, idx) => chunks[idx % maxWorkers].push({ item, idx }));
+    const done = new Int32Array(new SharedArrayBuffer(4));
+    const ports = [];
+    const workers = [];
+    const workerSrc = \`
+      const { parentPort, workerData } = require('node:worker_threads');
+      const userFn = (new Function('return (' + workerData.fnSrc + ')'))();
+      const { port, done, chunk } = workerData;
+      try {
+        const out = chunk.map(({ item, idx }) => ({ idx, value: userFn(item, idx) }));
+        port.postMessage({ ok: true, out });
+      } catch (err) {
+        port.postMessage({ ok: false, error: err && err.message ? err.message : String(err) });
+      } finally {
+        Atomics.add(done, 0, 1);
+        Atomics.notify(done, 0);
+        port.close();
+      }
+    \`;
+    for (let w = 0; w < maxWorkers; w++) {
+      const { port1, port2 } = new MessageChannel();
+      ports.push(port1);
+      const worker = new Worker(workerSrc, {
+        eval: true,
+        workerData: { fnSrc: fn.__kestrelJsSource, chunk: chunks[w], port: port2, done },
+        transferList: [port2],
+      });
+      workers.push(worker);
+    }
+    while (true) {
+      const count = Atomics.load(done, 0);
+      if (count >= maxWorkers) break;
+      Atomics.wait(done, 0, count);
+    }
+    const merged = new Array(list.length);
+    let errMsg = null;
+    for (let w = 0; w < maxWorkers; w++) {
+      const msg = receiveMessageOnPort(ports[w]);
+      ports[w].close();
+      workers[w].terminate();
+      if (!msg || !msg.message) { errMsg = 'Worker returned no response.'; continue; }
+      if (!msg.message.ok) { errMsg = msg.message.error; continue; }
+      for (const entry of msg.message.out) merged[entry.idx] = entry.value;
+    }
+    if (errMsg) {
+      // Fall back only if worker failed to serialize/reference outer closure
+      if (/is not defined/.test(errMsg)) return list.map((it, idx) => fn(it, idx));
+      throw new Error('parallel_map() worker failed: ' + errMsg);
+    }
+    return merged;
+  });
+  env.set('use_npm', (spec) => {
+    const pkgName = String(spec ?? '');
+    const SAFE_SPEC = /^(node:[a-z0-9_/-]+|(@[a-z0-9._-]+\\/)?[a-z0-9._-]+(\\/[a-z0-9._/-]+)?)$/;
+    if (!SAFE_SPEC.test(pkgName)) throw new Error(\`Invalid module or npm package name "\${pkgName}"\`);
+    const req = createRequire(path.join(process.cwd(), 'package.json'));
+    return req(pkgName);
+  });
+  env.__setReplay = (capsule) => { __replaySrc = capsule && Array.isArray(capsule.effects) ? capsule.effects : null; __replayCursor = 0; };
+  env.__getReplayCapsule = (ok, error = null) => ({ version: 1, recordedAt: new Date().toISOString(), effects: __replaySrc || __replayLog, ok, error });
+
   env.__getTestStats = () => ({ ...__testStats });
   env.set('print', (...a) => { console.log(...a); return null; });
   env.set(CONFIG.keywords.print, (...a) => { console.log(...a); return null; });
@@ -509,17 +851,43 @@ function parseProgram(source) {
     return ps;
   }
 
+  function parseNeedsClause() {
+    if (peek().kind !== 'IDENT' || peek().lexeme !== 'needs') return null;
+    adv();
+    const valid = new Set(['io', 'fs', 'net', 'db', 'time', 'rand']);
+    if (peek().kind === 'IDENT' && peek().lexeme === 'pure') { adv(); return []; }
+    const list = [];
+    while (true) {
+      const tok = adv();
+      if (tok.lexeme === 'pure') {
+        if (list.length > 0) throw new Error(\`Line \${tok.line}: Cannot combine "pure" with other effects in needs clause.\`);
+        return [];
+      }
+      if (!valid.has(tok.lexeme)) throw new Error(\`Line \${tok.line}: Unknown effect capability "\${tok.lexeme}".\`);
+      if (!list.includes(tok.lexeme)) list.push(tok.lexeme);
+      if (!matchP(',')) break;
+    }
+    return list;
+  }
+
   function parseFnDecl() {
     const name = adv().lexeme; const params = parseParams();
     const returnType = (CONFIG.typeAnnotations && matchOp('->')) ? adv().lexeme : null;
+    const declaredEffects = parseNeedsClause();
+    let requires = null, ensures = null;
+    while (peek().kind === 'IDENT' && (peek().lexeme === 'requires' || peek().lexeme === 'ensures')) {
+      const kw = adv().lexeme;
+      const expr = parseExpr();
+      if (kw === 'requires') requires = expr; else ensures = expr;
+    }
     if (matchOp('=>')) {
       const expr = parseExpr(); matchP(';'); skipNL();
-      return { kind: 'Fn', name, params, returnType, body: [{ kind: 'Return', val: expr }] };
+      return { kind: 'Fn', name, params, returnType, declaredEffects, requires, ensures, body: [{ kind: 'Return', val: expr }] };
     }
     const body = parseBlock();
     if (CONFIG.blockStyle === 'keywords') matchKw('end');
     skipNL();
-    return { kind: 'Fn', name, params, returnType, body };
+    return { kind: 'Fn', name, params, returnType, declaredEffects, requires, ensures, body };
   }
 
   function parseStmt() {
@@ -743,7 +1111,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
   };
   const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : rhs;
 
-  const makeFn = (params, body, env, selfObj, returnType, fnName = 'fn') => (...args) => {
+  const makeFn = (params, body, env, selfObj, returnType, fnName = 'fn', requires = null, ensures = null) => (...args) => {
     const local = new Map(); local.__parent = env;
     if (selfObj) local.set('__this__', selfObj);
     params.forEach((p, idx) => {
@@ -753,9 +1121,18 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       checkType(val, ptype, \`parameter "\${pname}" of \${fnName}()\`);
       local.set(pname, val);
     });
+    if (requires && !evalE(requires, local)) {
+      throw new Error(\`Precondition (requires) failed for \${fnName}().\`);
+    }
+    const checkPost = (retVal) => {
+      if (!ensures) return;
+      const pe = new Map(); pe.__parent = local; pe.set('result', retVal);
+      if (!evalE(ensures, pe)) throw new Error(\`Postcondition (ensures) failed for \${fnName}() with result \${JSON.stringify(retVal)}.\`);
+    };
     try { for (const b of body) evalS(b, local); } catch (sig) {
       if (sig instanceof ReturnSig) {
         checkType(sig.value, returnType, \`return value of \${fnName}()\`);
+        checkPost(sig.value);
         return sig.value;
       }
       throw sig;
@@ -763,6 +1140,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (returnType && returnType !== 'void' && returnType !== 'any' && returnType !== 'null') {
       checkType(null, returnType, \`return value of \${fnName}()\`);
     }
+    checkPost(null);
     return null;
   };
 
@@ -785,14 +1163,22 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       }
       return rhs;
     }
-    if (s.kind === 'Fn') { const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name); env.set(s.name, fn); return fn; }
+    if (s.kind === 'Fn') {
+      const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
+      try {
+        const ps = (s.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
+        fn.__kestrelJsSource = \`function (\${ps}) {\\n\${transpile(s.body, 1)}\\n}\`;
+      } catch { /* non-transpilable closure */ }
+      env.set(s.name, fn);
+      return fn;
+    }
     if (s.kind === 'Class') {
       const methodMap = new Map(s.methods.map((m) => [m.name, m]));
       const ctor = (...args) => {
         const inst = {};
         Object.defineProperty(inst, '__className', { value: s.name, enumerable: false });
         for (const [mn, m] of methodMap) {
-          if (mn !== 'init') Object.defineProperty(inst, mn, { value: makeFn(m.params, m.body, env, inst, m.returnType, mn), enumerable: false });
+          if (mn !== 'init') Object.defineProperty(inst, mn, { value: makeFn(m.params, m.body, env, inst, m.returnType, mn, m.requires, m.ensures), enumerable: false });
         }
         const init = methodMap.get('init');
         if (init) makeFn(init.params, init.body, env, inst, init.returnType, 'init')(...args);
@@ -875,7 +1261,14 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     }
     if (e.kind === 'This') return lookup(env, '__this__');
     if (e.kind === 'Id') return lookup(env, e.name);
-    if (e.kind === 'FnExpr') return makeFn(e.params, e.body, env);
+    if (e.kind === 'FnExpr') {
+      const fn = makeFn(e.params, e.body, env);
+      try {
+        const ps = (e.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
+        fn.__kestrelJsSource = \`function (\${ps}) {\\n\${transpile(e.body, 1)}\\n}\`;
+      } catch { /* non-transpilable closure */ }
+      return fn;
+    }
     if (e.kind === 'List') return e.els.map((x) => evalE(x, env));
     if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
@@ -1034,6 +1427,110 @@ function startLspServer() {
   });
 }
 
+// --- Static Effect Analyzer (Blood-inspired capability tracking) ---
+function analyzeEffectsCli(stmts) {
+  const EFF_MAP = {
+    print: 'io', input: 'io', read_line: 'io',
+    read_file: 'fs', write_file: 'fs', append_file: 'fs', file_exists: 'fs', list_dir: 'fs',
+    http_get: 'net', http_post: 'net', parallel_get: 'net', serve_http: 'net',
+    db_open: 'db', db_set: 'db', db_get: 'db', db_del: 'db', db_keys: 'db', db_all: 'db',
+    time: 'time', date_iso: 'time', now: 'time', sleep: 'time', clock: 'time',
+    random: 'rand', rand_int: 'rand', uuid: 'rand', prop_test: 'rand',
+    use_npm: 'io',
+  };
+  EFF_MAP[CONFIG.keywords.print] = 'io';
+  const ORDER = ['io', 'fs', 'net', 'db', 'time', 'rand'];
+  const fnDefs = [];
+  const fnEffs = new Map();
+  const fnCalls = new Map();
+  const scanE = (e, effs, calls) => {
+    if (!e || typeof e !== 'object') return;
+    if (e.kind === 'Call') {
+      if (e.fn?.kind === 'Id') {
+        if (EFF_MAP[e.fn.name]) effs.add(EFF_MAP[e.fn.name]);
+        else calls.add(e.fn.name);
+      } else scanE(e.fn, effs, calls);
+      (e.args || []).forEach((a) => scanE(a, effs, calls));
+    } else if (e.kind === 'Bin') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
+    else if (e.kind === 'Un') scanE(e.x, effs, calls);
+    else if (e.kind === 'Idx') { scanE(e.tgt, effs, calls); scanE(e.idx, effs, calls); }
+    else if (e.kind === 'Mem') scanE(e.tgt, effs, calls);
+    else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
+    else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
+    else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
+    else if (e.kind === 'FnExpr') (e.body || []).forEach((s) => scanS(s, effs, calls));
+  };
+  const scanS = (s, effs, calls) => {
+    if (!s || typeof s !== 'object') return;
+    if (s.kind === 'Print') { effs.add('io'); (s.args || []).forEach((a) => scanE(a, effs, calls)); }
+    else if (s.kind === 'Let') scanE(s.init, effs, calls);
+    else if (s.kind === 'Assign') { scanE(s.target, effs, calls); scanE(s.val, effs, calls); }
+    else if (s.kind === 'Return' && s.val) scanE(s.val, effs, calls);
+    else if (s.kind === 'Throw') scanE(s.val, effs, calls);
+    else if (s.kind === 'If') {
+      (s.branches || []).forEach((b) => { scanE(b.test, effs, calls); (b.body || []).forEach((st) => scanS(st, effs, calls)); });
+      (s.elseBody || []).forEach((st) => scanS(st, effs, calls));
+    } else if (s.kind === 'For') { scanE(s.iter, effs, calls); (s.body || []).forEach((st) => scanS(st, effs, calls)); }
+    else if (s.kind === 'While') { scanE(s.test, effs, calls); (s.body || []).forEach((st) => scanS(st, effs, calls)); }
+    else if (s.kind === 'Try') {
+      (s.tryBody || []).forEach((st) => scanS(st, effs, calls));
+      (s.catchBody || []).forEach((st) => scanS(st, effs, calls));
+      (s.finallyBody || []).forEach((st) => scanS(st, effs, calls));
+    } else if (s.kind === 'Fn') fnDefs.push({ name: s.name, params: s.params || [], returnType: s.returnType || null, declaredEffects: s.declaredEffects === undefined ? null : s.declaredEffects, requires: s.requires || null, ensures: s.ensures || null, body: s.body || [] });
+    else if (s.kind === 'Class') (s.methods || []).forEach((m) => fnDefs.push({ name: s.name + '.' + m.name, params: m.params || [], returnType: m.returnType || null, declaredEffects: m.declaredEffects === undefined ? null : m.declaredEffects, requires: m.requires || null, ensures: m.ensures || null, body: m.body || [] }));
+    else if (s.expr) scanE(s.expr, effs, calls);
+  };
+  const progEffs = new Set(), progCalls = new Set();
+  stmts.forEach((st) => scanS(st, progEffs, progCalls));
+  for (const fn of fnDefs) {
+    const fe = new Set(), fc = new Set();
+    fn.body.forEach((st) => scanS(st, fe, fc));
+    fnEffs.set(fn.name, fe); fnCalls.set(fn.name, fc);
+  }
+  let changed = true, guard = 0;
+  while (changed && guard++ < 20) {
+    changed = false;
+    for (const [n, calls] of fnCalls.entries()) {
+      const effs = fnEffs.get(n);
+      for (const c of calls) {
+        const ce = fnEffs.get(c);
+        if (!ce) continue;
+        for (const k of ce) if (!effs.has(k)) { effs.add(k); changed = true; }
+      }
+    }
+  }
+  for (const c of progCalls) {
+    const ce = fnEffs.get(c);
+    if (ce) for (const k of ce) progEffs.add(k);
+  }
+  const fnv1a = (str) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+  const known = new Set(fnDefs.map((f) => f.name));
+  const ownH = new Map(fnDefs.map((f) => [f.name, fnv1a(JSON.stringify({ params: f.params, returnType: f.returnType, declaredEffects: f.declaredEffects, requires: f.requires, ensures: f.ensures, body: f.body }))]));
+  const defHash = (name, seen = new Set()) => {
+    const base = ownH.get(name) || '00000000';
+    if (seen.has(name)) return base;
+    seen.add(name);
+    const deps = Array.from(fnCalls.get(name) || []).filter((d) => known.has(d) && d !== name).sort();
+    if (deps.length === 0) return base;
+    return fnv1a(base + '|' + deps.map((d) => d + ':' + defHash(d, seen)).join(','));
+  };
+  const sortEff = (s) => ORDER.filter((k) => s.has(k));
+  return {
+    program: sortEff(progEffs),
+    functions: fnDefs.map((fn) => {
+      const e = sortEff(fnEffs.get(fn.name) || new Set());
+      const declared = fn.declaredEffects;
+      const violations = declared === null ? [] : e.filter((k) => !declared.includes(k));
+      const deps = Array.from(fnCalls.get(fn.name) || []).filter((d) => known.has(d) && d !== fn.name).sort();
+      return { name: fn.name, effects: e, pure: e.length === 0, declared, violations, hash: defHash(fn.name), deps };
+    }),
+  };
+}
+
 // --- Built-in Package Manager (${cli}.json) ---
 const SAFE_PKG_SPEC = /^(@[a-z0-9._-]+\\/)?[a-z0-9._-]+(@[a-z0-9._^~-]+)?$/;
 const manifestPath = path.resolve(process.cwd(), '${cli}.json');
@@ -1135,15 +1632,193 @@ if (args[0] === '--version' || args[0] === '-v') {
     console.log = origLog;
   }
   console.log(\`Interpreted: \${interpMs.toFixed(2)} ms | Compiled JS (V8): \${jsMs.toFixed(2)} ms | Speedup: \${(interpMs / Math.max(0.001, jsMs)).toFixed(1)}x\`);
-} else if (args[0] === '--check') {
-  if (!args[1]) { console.error('Usage: ${cli} --check <file.${ext}>'); process.exit(1); }
+} else if (args[0] === '--effects') {
+  if (!args[1]) { console.error('Usage: ${cli} --effects <file.${ext}>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), args[1]);
-  parseProgram(fs.readFileSync(fullPath, 'utf8'));
-  console.log(\`OK: \${args[1]} parsed cleanly.\`);
+  const stmts = parseProgram(fs.readFileSync(fullPath, 'utf8'));
+  const report = analyzeEffectsCli(stmts);
+  console.log(\`Program effects: \${report.program.length ? report.program.join(', ') : 'pure'}\`);
+  for (const fn of report.functions) {
+    const decl = fn.declared === null ? '' : \` [needs \${fn.declared.length ? fn.declared.join(', ') : 'pure'}]\`;
+    const viol = fn.violations && fn.violations.length ? \`  VIOLATION: undeclared \${fn.violations.join(', ')}\` : '';
+    console.log(\`  \${fn.name}() #\${fn.hash} -> \${fn.pure ? 'pure' : fn.effects.join(', ')}\${decl}\${viol}\`);
+  }
+  if (report.functions.some((f) => f.violations && f.violations.length)) process.exit(1);
+} else if (args[0] === '--check') {
+  const jsonMode = args.includes('--json');
+  const fileArg = args.slice(1).find((a) => !a.startsWith('-'));
+  if (!fileArg) { console.error('Usage: ${cli} --check [--json] <file.${ext}>'); process.exit(1); }
+  const fullPath = path.resolve(process.cwd(), fileArg);
+  try {
+    const stmts = parseProgram(fs.readFileSync(fullPath, 'utf8'));
+    const effects = analyzeEffectsCli(stmts);
+    const badFn = effects.functions.find((f) => f.violations && f.violations.length);
+    if (badFn) {
+      const declLabel = badFn.declared && badFn.declared.length ? 'needs ' + badFn.declared.join(', ') : 'needs pure';
+      const msg = \`Effect contract violation in \${badFn.name}(): declared "\${declLabel}", but uses undeclared effect(s): \${badFn.violations.join(', ')}.\`;
+      if (jsonMode) console.log(JSON.stringify({ ok: false, file: fileArg, error: { phase: 'effect', line: 1, message: msg }, effects }, null, 2));
+      else console.error(msg);
+      process.exit(1);
+    }
+    if (jsonMode) console.log(JSON.stringify({ ok: true, file: fileArg, error: null, effects }, null, 2));
+    else console.log(\`OK: \${fileArg} parsed cleanly. (effects: \${effects.program.length ? effects.program.join(', ') : 'pure'})\`);
+  } catch (err) {
+    const msg = err?.message || String(err);
+    const lm = msg.match(/Line (\\d+)/i);
+    if (jsonMode) {
+      console.log(JSON.stringify({ ok: false, file: fileArg, error: { phase: 'parse', line: lm ? Number(lm[1]) : 1, message: msg }, effects: null }, null, 2));
+    } else {
+      console.error(msg);
+    }
+    process.exit(1);
+  }
+} else if (args[0] === '--record') {
+  const outArg = args[1], fileArg = args[2];
+  if (!outArg || !fileArg) { console.error('Usage: ${cli} --record <out.replay.json> <file.${ext}>'); process.exit(1); }
+  const fullPath = path.resolve(process.cwd(), fileArg);
+  const rt = createRuntime();
+  let ok = true, errMsg = null;
+  try {
+    parseAndRun(fs.readFileSync(fullPath, 'utf8'), rt, path.dirname(fullPath));
+  } catch (err) {
+    ok = false;
+    errMsg = err instanceof ThrowSig ? String(err.value) : (err?.message || String(err));
+    console.error(errMsg);
+  }
+  const capsule = rt.__getReplayCapsule(ok, errMsg);
+  fs.writeFileSync(path.resolve(process.cwd(), outArg), JSON.stringify(capsule, null, 2), 'utf8');
+  console.log(\`Recorded \${capsule.effects.length} capability event(s) to \${outArg}\`);
+  if (!ok) process.exit(1);
+} else if (args[0] === '--replay') {
+  const repArg = args[1], fileArg = args[2];
+  if (!repArg || !fileArg) { console.error('Usage: ${cli} --replay <capsule.replay.json> <file.${ext}>'); process.exit(1); }
+  const capsule = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), repArg), 'utf8'));
+  const fullPath = path.resolve(process.cwd(), fileArg);
+  const rt = createRuntime();
+  rt.__setReplay(capsule);
+  try {
+    parseAndRun(fs.readFileSync(fullPath, 'utf8'), rt, path.dirname(fullPath));
+  } catch (err) {
+    console.error(err instanceof ThrowSig ? String(err.value) : (err?.message || String(err)));
+    process.exit(1);
+  }
+} else if (args[0] === '--wasm') {
+  const fileArg = args[1];
+  const oIdx = args.indexOf('-o');
+  const outArg = oIdx > -1 && args[oIdx + 1] ? args[oIdx + 1] : (fileArg ? fileArg.replace(/\\.[^.]+$/, '') + '.wasm' : 'out.wasm');
+  if (!fileArg) { console.error('Usage: ${cli} --wasm <file.${ext}> [-o out.wasm]'); process.exit(1); }
+  const { compileCliAstToWasm } = await import('./wasm-compiler.mjs');
+  const stmts = parseProgram(fs.readFileSync(path.resolve(process.cwd(), fileArg), 'utf8'));
+  const res = compileCliAstToWasm(stmts);
+  fs.writeFileSync(path.resolve(process.cwd(), outArg), res.bytes);
+  console.log(\`Compiled \${outArg} (\${res.bytes.length} bytes) — exports: \${res.exports.join(', ')}\`);
+} else if (args[0] === '--run-wasm') {
+  const wasmArg = args[1], fnName = args[2], numArgs = args.slice(3).map(Number);
+  if (!wasmArg) { console.error('Usage: ${cli} --run-wasm <file.wasm> [fn] [args...]'); process.exit(1); }
+  const bytes = fs.readFileSync(path.resolve(process.cwd(), wasmArg));
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const exports = instance.exports;
+  const target = fnName || Object.keys(exports).find((k) => typeof exports[k] === 'function');
+  if (!target || typeof exports[target] !== 'function') { console.error('No exported function found in WASM module.'); process.exit(1); }
+  console.log(exports[target](...numArgs));
 } else if (args[0] === '--compile' || args[0] === '-c') {
   if (!args[1]) { console.error('Usage: ${cli} --compile <file.${ext}>'); process.exit(1); }
   const src = fs.readFileSync(path.resolve(process.cwd(), args[1]), 'utf8');
   console.log(\`// Compiled from \${CONFIG.name} v\${CONFIG.version}\\n\` + transpile(parseProgram(src)));
+} else if (args[0] === 'build' || args[0] === '--build') {
+  const fileArg = args[1];
+  const oIdx = args.indexOf('-o');
+  const outArg = oIdx > -1 && args[oIdx + 1] ? args[oIdx + 1] : (fileArg ? fileArg.replace(/\\.[^.]+$/, '') + '.mjs' : 'bundle.mjs');
+  if (!fileArg) { console.error('Usage: ${cli} build <file.${ext}> [-o out.mjs]'); process.exit(1); }
+  const visited = new Set();
+  const chunks = [];
+  const bundleFile = (fp) => {
+    const abs = path.resolve(fp);
+    if (visited.has(abs)) return;
+    visited.add(abs);
+    const stmts = parseProgram(fs.readFileSync(abs, 'utf8'));
+    const dir = path.dirname(abs);
+    for (const s of stmts) {
+      if (s.kind === 'Import' && !s.path.startsWith('npm:')) {
+        const target = s.path.endsWith('.' + CONFIG.extension) ? s.path : s.path + '.' + CONFIG.extension;
+        bundleFile(path.resolve(dir, target));
+      }
+    }
+    chunks.push(\`// --- module: \${path.basename(abs)} ---\\n\` + transpile(stmts));
+  };
+  bundleFile(path.resolve(process.cwd(), fileArg));
+  const prelude = \`#!/usr/bin/env node
+// Bundled by \${CONFIG.name} v\${CONFIG.version} (standalone single-file ES2022 executable)
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
+${CRYPTO_JS_SOURCE.replace(/\n/g, '\n')}
+const print = (...a) => { console.log(...a); return null; };
+const len = (v) => Array.isArray(v) || typeof v === 'string' ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
+const range = (a, b, step = 1) => { const start = b === undefined ? 0 : a, end = b === undefined ? a : b, out = []; for (let i = start; step > 0 ? i < end : i > end; i += step) out.push(i); return out; };
+const str = (v) => String(v);
+const num = (v) => Number(v);
+const int = (v) => Math.trunc(Number(v));
+const float = (v) => Number(v);
+const type = (v) => v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v === 'object' ? 'map' : typeof v === 'function' ? 'fn' : typeof v;
+const abs = Math.abs, min = (...a) => Math.min(...(Array.isArray(a[0]) ? a[0] : a)), max = (...a) => Math.max(...(Array.isArray(a[0]) ? a[0] : a));
+const floor = Math.floor, ceil = Math.ceil, sqrt = Math.sqrt, pow = Math.pow;
+const round = (n, d = 0) => { const p = 10 ** d; return Math.round(n * p) / p; };
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const avg = (xs) => xs.length ? sum(xs) / xs.length : 0;
+const upper = (s) => String(s).toUpperCase(), lower = (s) => String(s).toLowerCase(), trim = (s) => String(s).trim();
+const split = (s, sep) => String(s).split(sep), join = (xs, sep) => xs.join(sep), replace = (s, t, r) => String(s).split(t).join(r);
+const starts_with = (s, p) => String(s).startsWith(p), ends_with = (s, p) => String(s).endsWith(p);
+const slice = (v, a, b) => v.slice(a, b), keys = (m) => Object.keys(m), values = (m) => Object.values(m);
+const push = (xs, v) => { xs.push(v); return xs; }, pop = (xs) => xs.pop() ?? null, reverse = (v) => Array.isArray(v) ? [...v].reverse() : String(v).split('').reverse().join('');
+const sort = (xs) => [...xs].sort((a, b) => typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b)));
+const map = (xs, fn) => xs.map(fn), filter = (xs, fn) => xs.filter(fn), reduce = (xs, fn, init) => xs.reduce(fn, init);
+const zip = (a, b) => Array.from({ length: Math.min(a.length, b.length) }, (_, i) => [a[i], b[i]]);
+const flatten = (xs) => xs.flat(1);
+const group_by = (xs, fn) => xs.reduce((acc, it) => { const k = String(fn(it)); (acc[k] ||= []).push(it); return acc; }, {});
+const sort_by = (xs, fn) => [...xs].sort((a, b) => { const ka = fn(a), kb = fn(b); return typeof ka === 'number' && typeof kb === 'number' ? ka - kb : String(ka).localeCompare(String(kb)); });
+const unique = (xs) => Array.from(new Set(xs));
+const json_parse = JSON.parse, json_stringify = (v, indent) => JSON.stringify(v, null, indent);
+const sha256 = (t) => __sha256Hex(t ?? ''), hmac_sha256 = (k, t) => __hmacSha256Hex(k ?? '', t ?? '');
+const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
+const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
+const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
+const cpu_count = () => Math.max(1, (os.cpus() || []).length);
+const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
+const parallel_map = (list, fn) => {
+  if (list.length <= 1) return list.map((it, idx) => fn(it, idx));
+  const maxW = Math.min(list.length, Math.max(1, Math.min(cpu_count(), 8)));
+  const buckets = Array.from({ length: maxW }, () => []);
+  list.forEach((item, idx) => buckets[idx % maxW].push({ item, idx }));
+  const done = new Int32Array(new SharedArrayBuffer(4));
+  const fnSrc = fn.toString();
+  const wCode = "const { workerData } = require('node:worker_threads'); const f = (new Function('return (' + workerData.fnSrc + ')'))(); try { workerData.port.postMessage({ ok: true, out: workerData.chunk.map(({ item, idx }) => ({ idx, value: f(item, idx) })) }); } catch (e) { workerData.port.postMessage({ ok: false, error: String(e && e.message || e) }); } finally { Atomics.add(workerData.done, 0, 1); Atomics.notify(workerData.done, 0); workerData.port.close(); }";
+  const ports = [], workers = [];
+  for (let w = 0; w < maxW; w++) {
+    const { port1, port2 } = new MessageChannel();
+    ports.push(port1);
+    workers.push(new Worker(wCode, { eval: true, workerData: { fnSrc, chunk: buckets[w], port: port2, done }, transferList: [port2] }));
+  }
+  while (true) { const c = Atomics.load(done, 0); if (c >= maxW) break; Atomics.wait(done, 0, c); }
+  const out = new Array(list.length); let err = null;
+  for (let w = 0; w < maxW; w++) {
+    const msg = receiveMessageOnPort(ports[w]); ports[w].close(); workers[w].terminate();
+    if (!msg || !msg.message || !msg.message.ok) { err = msg?.message?.error || 'worker error'; continue; }
+    for (const e of msg.message.out) out[e.idx] = e.value;
+  }
+  if (err) return list.map((it, idx) => fn(it, idx));
+  return out;
+};
+\`;
+  const bundleOut = prelude + '\\n' + chunks.join('\\n\\n') + '\\n';
+  const outPath = path.resolve(process.cwd(), outArg);
+  fs.writeFileSync(outPath, bundleOut, 'utf8');
+  try { fs.chmodSync(outPath, 0o755); } catch { /* ignore on non-posix */ }
+  console.log(\`Built standalone executable \${outArg} (\${bundleOut.length} bytes, \${visited.size} module(s))\`);
 } else if (args[0] === '--eval' || args[0] === '-e') {
   parseAndRun(args.slice(1).join(' '));
 } else if (args[0]) {
@@ -1577,26 +2252,323 @@ Includes syntax highlighting (\`.${ext}\`), auto-closing brackets, live diagnost
   ];
 }
 
+export function buildWasmCompilerModule(): string {
+  return `// Zero-dependency WebAssembly 1.0 binary compiler for pure numeric functions
+function uleb128(n) {
+  const out = [];
+  let v = n >>> 0;
+  do {
+    let byte = v & 0x7f;
+    v >>>= 7;
+    if (v !== 0) byte |= 0x80;
+    out.push(byte);
+  } while (v !== 0);
+  return out;
+}
+
+function f64Bytes(n) {
+  const buf = new ArrayBuffer(8);
+  new DataView(buf).setFloat64(0, n, true);
+  return Array.from(new Uint8Array(buf));
+}
+
+function encodeStr(s) {
+  const utf8 = new TextEncoder().encode(s);
+  return [...uleb128(utf8.length), ...Array.from(utf8)];
+}
+
+function section(id, payload) {
+  return [id, ...uleb128(payload.length), ...payload];
+}
+
+const VALTYPE_F64 = 0x7c;
+const VALTYPE_VOID = 0x40;
+const OP = {
+  block: 0x02, loop: 0x03, if: 0x04, else: 0x05, end: 0x0b,
+  br: 0x0c, br_if: 0x0d, return: 0x0f, call: 0x10, drop: 0x1a,
+  local_get: 0x20, local_set: 0x21,
+  i32_eqz: 0x45, i32_and: 0x71, i32_or: 0x72,
+  f64_const: 0x44, f64_eq: 0x61, f64_ne: 0x62, f64_lt: 0x63, f64_gt: 0x64, f64_le: 0x65, f64_ge: 0x66,
+  f64_neg: 0x9a, f64_trunc: 0x9d, f64_add: 0xa0, f64_sub: 0xa1, f64_mul: 0xa2, f64_div: 0xa3,
+  f64_convert_i32_u: 0xb8,
+};
+
+const paramName = (p) => (typeof p === 'string' ? p : p.name);
+
+export function compileCliAstToWasm(stmts) {
+  const fns = (stmts || []).filter((s) => s.kind === 'Fn');
+  if (fns.length === 0) throw new Error('No top-level functions found to compile to WebAssembly.');
+
+  const skipReasons = [];
+  const checkStmts = (list, locals, knownFns) => {
+    const checkE = (e) => {
+      if (!e) return 'empty expression';
+      if (e.kind === 'Lit') return (typeof e.v === 'number' || typeof e.v === 'boolean' || e.v === null) ? null : 'unsupported literal';
+      if (e.kind === 'Id') return locals.has(e.name) ? null : \`unknown variable "\${e.name}"\`;
+      if (e.kind === 'Un') return checkE(e.x);
+      if (e.kind === 'Bin') {
+        if (!['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>=', 'and', 'or'].includes(e.op)) return \`unsupported operator "\${e.op}"\`;
+        return checkE(e.l) ?? checkE(e.r);
+      }
+      if (e.kind === 'Call') {
+        if (!e.fn || e.fn.kind !== 'Id') return 'indirect calls are not supported in WASM yet';
+        if (!knownFns.has(e.fn.name)) return \`non-WASM call "\${e.fn.name}()"\`;
+        for (const a of (e.args || [])) { const r = checkE(a); if (r) return r; }
+        return null;
+      }
+      return \`unsupported expression "\${e.kind}"\`;
+    };
+    for (const s of (list || [])) {
+      if (s.kind === 'Let') { const r = checkE(s.init); if (r) return r; locals.add(s.name); }
+      else if (s.kind === 'Assign') {
+        if (!s.target || s.target.kind !== 'Id' || !locals.has(s.target.name)) return 'only local variable assignment is supported';
+        const r = checkE(s.val); if (r) return r;
+      } else if (s.kind === 'Return') { if (s.val) { const r = checkE(s.val); if (r) return r; } }
+      else if (s.kind === 'If') {
+        for (const br of (s.branches || [])) {
+          const tr = checkE(br.test); if (tr) return tr;
+          const brR = checkStmts(br.body, locals, knownFns); if (brR) return brR;
+        }
+        if (s.elseBody) { const er = checkStmts(s.elseBody, locals, knownFns); if (er) return er; }
+      } else if (s.kind === 'While') {
+        const tr = checkE(s.test); if (tr) return tr;
+        const wr = checkStmts(s.body, locals, knownFns); if (wr) return wr;
+      } else if (s.kind === 'Break' || s.kind === 'Continue') {
+        // valid inside loops
+      } else if (s.kind === 'Expr' && s.expr) {
+        const r = checkE(s.expr); if (r) return r;
+      } else {
+        return \`unsupported statement "\${s.kind}"\`;
+      }
+    }
+    return null;
+  };
+
+  let filtered = [...fns];
+  let pruned = true;
+  while (pruned) {
+    pruned = false;
+    const known = new Set(filtered.map((f) => f.name));
+    const next = [];
+    for (const f of filtered) {
+      const locals = new Set((f.params || []).map(paramName));
+      const reason = checkStmts(f.body, locals, known);
+      if (reason) { skipReasons.push(\`\${f.name}(): \${reason}\`); pruned = true; }
+      else next.push(f);
+    }
+    filtered = next;
+  }
+  if (filtered.length === 0) {
+    throw new Error(\`No pure numeric functions can compile to WASM yet. (\${skipReasons.join('; ')})\`);
+  }
+
+  const fnIndex = new Map(filtered.map((f, i) => [f.name, i]));
+  const typeEntries = filtered.map((f) => [0x60, ...uleb128(f.params.length), ...f.params.map(() => VALTYPE_F64), 1, VALTYPE_F64]);
+  const typeSec = section(1, [...uleb128(typeEntries.length), ...typeEntries.flat()]);
+  const funcSec = section(3, [...uleb128(filtered.length), ...filtered.map((_, i) => uleb128(i)).flat()]);
+  const exportEntries = filtered.map((f, i) => [...encodeStr(f.name), 0x00, ...uleb128(i)]);
+  const exportSec = section(7, [...uleb128(exportEntries.length), ...exportEntries.flat()]);
+
+  const bodies = [];
+  for (const fn of filtered) {
+    const locals = new Map();
+    fn.params.forEach((p, idx) => locals.set(paramName(p), idx));
+    const collect = (list) => {
+      for (const s of (list || [])) {
+        if (s.kind === 'Let' && !locals.has(s.name)) locals.set(s.name, locals.size);
+        else if (s.kind === 'If') { (s.branches || []).forEach((b) => collect(b.body)); if (s.elseBody) collect(s.elseBody); }
+        else if (s.kind === 'While') collect(s.body);
+      }
+    };
+    collect(fn.body);
+
+    const tmpA = locals.size;
+    const tmpB = locals.size + 1;
+    const totalExtra = (locals.size - fn.params.length) + 2;
+    const code = [];
+    const loopStack = [];
+    let ctrlDepth = 0;
+
+    const cmpOps = { '==': OP.f64_eq, '!=': OP.f64_ne, '<': OP.f64_lt, '<=': OP.f64_le, '>': OP.f64_gt, '>=': OP.f64_ge };
+    const emitBool = (e) => {
+      if (e.kind === 'Bin' && cmpOps[e.op]) { emitF64(e.l); emitF64(e.r); code.push(cmpOps[e.op]); return; }
+      if (e.kind === 'Bin' && e.op === 'and') { emitBool(e.l); emitBool(e.r); code.push(OP.i32_and); return; }
+      if (e.kind === 'Bin' && e.op === 'or') { emitBool(e.l); emitBool(e.r); code.push(OP.i32_or); return; }
+      if (e.kind === 'Un' && (e.op === 'not' || e.op === '!')) { emitBool(e.x); code.push(OP.i32_eqz); return; }
+      emitF64(e);
+      code.push(OP.f64_const, ...f64Bytes(0), OP.f64_ne);
+    };
+
+    const emitF64 = (e) => {
+      if (e.kind === 'Lit') {
+        const num = typeof e.v === 'number' ? e.v : e.v === true ? 1 : 0;
+        code.push(OP.f64_const, ...f64Bytes(num));
+      } else if (e.kind === 'Id') {
+        code.push(OP.local_get, ...uleb128(locals.get(e.name)));
+      } else if (e.kind === 'Un') {
+        if (e.op === '-') { emitF64(e.x); code.push(OP.f64_neg); }
+        else { emitBool(e.x); code.push(OP.i32_eqz, OP.f64_convert_i32_u); }
+      } else if (e.kind === 'Bin') {
+        if (cmpOps[e.op]) { emitF64(e.l); emitF64(e.r); code.push(cmpOps[e.op], OP.f64_convert_i32_u); return; }
+        if (e.op === 'and' || e.op === 'or') { emitBool(e); code.push(OP.f64_convert_i32_u); return; }
+        if (e.op === '%') {
+          emitF64(e.l); code.push(OP.local_set, ...uleb128(tmpA));
+          emitF64(e.r); code.push(OP.local_set, ...uleb128(tmpB));
+          code.push(OP.local_get, ...uleb128(tmpA), OP.local_get, ...uleb128(tmpA), OP.local_get, ...uleb128(tmpB), OP.f64_div, OP.f64_trunc, OP.local_get, ...uleb128(tmpB), OP.f64_mul, OP.f64_sub);
+          return;
+        }
+        emitF64(e.l); emitF64(e.r);
+        if (e.op === '+') code.push(OP.f64_add);
+        else if (e.op === '-') code.push(OP.f64_sub);
+        else if (e.op === '*') code.push(OP.f64_mul);
+        else if (e.op === '/') code.push(OP.f64_div);
+      } else if (e.kind === 'Call' && e.fn && e.fn.kind === 'Id') {
+        (e.args || []).forEach(emitF64);
+        code.push(OP.call, ...uleb128(fnIndex.get(e.fn.name)));
+      } else {
+        code.push(OP.f64_const, ...f64Bytes(0));
+      }
+    };
+
+    const emitStmts = (list) => {
+      for (const s of (list || [])) {
+        if (s.kind === 'Let') { emitF64(s.init); code.push(OP.local_set, ...uleb128(locals.get(s.name))); }
+        else if (s.kind === 'Assign') {
+          const idx = locals.get(s.target.name);
+          if (s.op === '=') emitF64(s.val);
+          else {
+            code.push(OP.local_get, ...uleb128(idx));
+            emitF64(s.val);
+            if (s.op === '+=') code.push(OP.f64_add);
+            else if (s.op === '-=') code.push(OP.f64_sub);
+            else if (s.op === '*=') code.push(OP.f64_mul);
+            else if (s.op === '/=') code.push(OP.f64_div);
+          }
+          code.push(OP.local_set, ...uleb128(idx));
+        } else if (s.kind === 'Return') {
+          if (s.val) emitF64(s.val); else code.push(OP.f64_const, ...f64Bytes(0));
+          code.push(OP.return);
+        } else if (s.kind === 'If') {
+          const emitBr = (i) => {
+            const br = s.branches[i];
+            emitBool(br.test);
+            code.push(OP.if, VALTYPE_VOID);
+            ctrlDepth++;
+            emitStmts(br.body);
+            if (i + 1 < s.branches.length) { code.push(OP.else); emitBr(i + 1); }
+            else if (s.elseBody) { code.push(OP.else); emitStmts(s.elseBody); }
+            ctrlDepth--;
+            code.push(OP.end);
+          };
+          emitBr(0);
+        } else if (s.kind === 'While') {
+          code.push(OP.block, VALTYPE_VOID);
+          const breakTarget = ctrlDepth++;
+          code.push(OP.loop, VALTYPE_VOID);
+          const continueTarget = ctrlDepth++;
+          loopStack.push({ breakDepth: breakTarget, continueDepth: continueTarget });
+          emitBool(s.test);
+          code.push(OP.i32_eqz, OP.br_if, ...uleb128(1));
+          emitStmts(s.body);
+          code.push(OP.br, ...uleb128(0));
+          loopStack.pop();
+          ctrlDepth -= 2;
+          code.push(OP.end, OP.end);
+        } else if (s.kind === 'Break') {
+          const top = loopStack[loopStack.length - 1];
+          if (top) code.push(OP.br, ...uleb128(ctrlDepth - top.breakDepth - 1));
+        } else if (s.kind === 'Continue') {
+          const top = loopStack[loopStack.length - 1];
+          if (top) code.push(OP.br, ...uleb128(ctrlDepth - top.continueDepth - 1));
+        } else if (s.kind === 'Expr' && s.expr) {
+          emitF64(s.expr);
+          code.push(OP.drop);
+        }
+      }
+    };
+
+    emitStmts(fn.body);
+    code.push(OP.f64_const, ...f64Bytes(0), OP.end);
+    const localDecls = totalExtra > 0 ? [...uleb128(1), ...uleb128(totalExtra), VALTYPE_F64] : [0];
+    const fnBody = [...localDecls, ...code];
+    bodies.push([...uleb128(fnBody.length), ...fnBody]);
+  }
+
+  const codeSec = section(10, [...uleb128(bodies.length), ...bodies.flat()]);
+  const bytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, ...typeSec, ...funcSec, ...exportSec, ...codeSec]);
+  const exports = filtered.map((f) => f.name);
+  const watPreview = ['(module', ...filtered.map((f, i) => \`  (func $\${f.name} (export "\${f.name}") \${f.params.map((p) => \`(param $\${paramName(p)} f64)\`).join(' ')} (result f64) ;; #\${i})\`), ')'].join('\\n');
+  return { bytes, exports, watPreview };
+}
+`;
+}
+
 export function buildPackageFiles(config: LanguageConfig, positioning: PositioningState): PackageFile[] {
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
   return [
     { path: 'package.json', content: buildPackageJson(config), language: 'json' },
     { path: `bin/${cli}.mjs`, content: buildStandaloneCLI(config), language: 'js' },
+    { path: 'bin/wasm-compiler.mjs', content: buildWasmCompilerModule(), language: 'js' },
     { path: 'README.md', content: buildReadme(config, positioning), language: 'md' },
     { path: 'LANGUAGE_SPEC.md', content: buildLanguageSpec(config), language: 'md' },
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
+    { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
     { path: `examples/fibonacci.${ext}`, content: buildFibonacciExample(config), language: 'code' },
     { path: `examples/tic_tac_toe.${ext}`, content: buildTicTacToeExample(config), language: 'code' },
     { path: `examples/data_ai.${ext}`, content: buildDataAndAiExample(config), language: 'code' },
     { path: `examples/unit_tests.${ext}`, content: buildTestingExample(config), language: 'code' },
+    { path: `examples/effects_and_props.${ext}`, content: buildEffectsAndPropsExample(config), language: 'code' },
+    { path: `examples/replay_mocks.${ext}`, content: buildReplayMocksExample(config), language: 'code' },
+    { path: `examples/ecosystem_threads.${ext}`, content: buildEcosystemThreadsExample(config), language: 'code' },
     { path: `examples/errors_and_types.${ext}`, content: buildErrorsAndTypesExample(config), language: 'code' },
     { path: `examples/math_utils.${ext}`, content: buildMathUtilsModule(config), language: 'code' },
     { path: `examples/modules_demo.${ext}`, content: buildModulesDemoExample(config), language: 'code' },
     { path: `examples/server.${ext}`, content: buildWebServerExample(config), language: 'code' },
     ...buildVsCodeExtensionFiles(config),
   ];
+}
+
+export function buildAgentsMd(config: LanguageConfig): string {
+  const cli = sanitizeCli(config.cliCommand);
+  const ext = sanitizeExtension(config.extension);
+  const k = config.keywords;
+  return `# AGENTS.md — Writing & Verifying ${config.name} (\`.${ext}\`) Code
+
+This guide helps AI coding agents write, check, and verify ${config.name} programs quickly with structured feedback.
+
+## Fast Verification Loop
+- Syntax + static effects + contracts as JSON: \`node ./bin/${cli}.mjs --check --json path/to/file.${ext}\`
+- Inspect pure vs side-effecting functions & definition hashes: \`node ./bin/${cli}.mjs --effects path/to/file.${ext}\`
+- Record deterministic capability capsule: \`node ./bin/${cli}.mjs --record out.replay.json path/to/file.${ext}\`
+- Replay crash/run offline from capsule: \`node ./bin/${cli}.mjs --replay out.replay.json path/to/file.${ext}\`
+- Compile pure numeric functions to WebAssembly binary: \`node ./bin/${cli}.mjs --wasm path/to/file.${ext} -o out.wasm\`
+- Run exported WebAssembly function: \`node ./bin/${cli}.mjs --run-wasm out.wasm fib 10\`
+- Run unit & property tests: \`node ./bin/${cli}.mjs test path/to/file_test.${ext}\`
+- Compare interpreted vs V8 JS speed: \`node ./bin/${cli}.mjs --bench path/to/file.${ext}\`
+
+## Core Syntax
+- Variables: \`${k.let} x: int = 10\`
+- Functions with effects & contracts: \`${k.fn} discount(price: num, pct: num) needs pure requires price >= 0 ensures result >= 0 { ${k.return} price * (1 - pct) }\`
+- Capability mocking sandbox: \`with_mock({ db: {...}, net: {...}, time: 1700000000000, rand: [0.5], io: ["yes"] }, ${k.fn}() { ... })\`
+- Functions: \`${k.fn} add(a: int, b: int) -> int { ${k.return} a + b }\`
+- Arrow functions: \`${k.fn} double(x) => x * 2\`
+- Pipelines: \`[1, 2, 3] |> map_fn |> sum\`
+- Assertions: \`expect(actual, expected, message?)\`
+- Isolated tests: \`test_case("name", test_fn)\`
+- Property tests with automatic shrinking: \`prop_test("name", "int"|"nat"|"str"|"list_int", predicate_fn, runs?)\`
+
+## Effect Kinds
+\`--effects\` and \`--check --json\` report reachable capabilities for every function:
+- \`pure\` — no observable side effects
+- \`io\` — \`print\`, \`input\`, \`read_line\`
+- \`fs\` — \`read_file\`, \`write_file\`, \`append_file\`, \`file_exists\`, \`list_dir\`
+- \`net\` — \`http_get\`, \`http_post\`, \`parallel_get\`, \`serve_http\`
+- \`db\` — \`db_open\`, \`db_set\`, \`db_get\`, \`db_del\`, \`db_keys\`, \`db_all\`
+- \`time\` — \`now\`, \`sleep\`, \`clock\`
+- \`rand\` — \`random\`, \`rand_int\`, \`prop_test\`
+`;
 }
 
 export function buildLaunchDrafts(config: LanguageConfig, positioning: PositioningState) {

@@ -83,7 +83,7 @@ export interface Token {
 export type Stmt =
   | { kind: 'VarDecl'; name: string; typeAnn?: string; init: Expr; line: number; col: number }
   | { kind: 'Assign'; target: Expr; op: string; value: Expr; line: number; col: number }
-  | { kind: 'FnDecl'; name: string; params: Param[]; returnType?: string; body: Stmt[]; line: number; col: number }
+  | { kind: 'FnDecl'; name: string; params: Param[]; returnType?: string; declaredEffects?: EffectKind[] | null; requires?: Expr | null; ensures?: Expr | null; body: Stmt[]; line: number; col: number }
   | { kind: 'ClassDecl'; name: string; methods: FnStmt[]; line: number; col: number }
   | { kind: 'If'; branches: { test: Expr; body: Stmt[] }[]; elseBody: Stmt[] | null; line: number; col: number }
   | { kind: 'For'; varName: string; iterable: Expr; body: Stmt[]; line: number; col: number }
@@ -133,6 +133,40 @@ export interface TraceFrame {
   vars: Record<string, string>;
 }
 
+export type EffectKind = 'io' | 'fs' | 'net' | 'db' | 'time' | 'rand';
+
+export interface FunctionEffects {
+  name: string;
+  line: number;
+  effects: EffectKind[];
+  pure: boolean;
+  declared?: EffectKind[] | null;
+  violations?: EffectKind[];
+  hash?: string;
+  deps?: string[];
+}
+
+export interface EffectReport {
+  program: EffectKind[];
+  functions: FunctionEffects[];
+}
+
+export interface ReplayEntry {
+  kind: EffectKind;
+  op: string;
+  args?: unknown[];
+  result: unknown;
+}
+
+export interface ReplayCapsule {
+  version: 1;
+  seed?: number;
+  recordedAt: string;
+  effects: ReplayEntry[];
+  ok: boolean;
+  error?: string | null;
+}
+
 export interface RunResult {
   ok: boolean;
   output: string[];
@@ -146,12 +180,15 @@ export interface RunResult {
   steps: number;
   waitingForInput?: string | null;
   trace?: TraceFrame[];
+  effects?: EffectReport;
+  replay?: ReplayCapsule;
 }
 
 export interface ExecuteOptions {
   inputs?: string[];
   seed?: number;
   recordTrace?: boolean;
+  replay?: ReplayCapsule | null;
 }
 
 export interface SavedProgram {

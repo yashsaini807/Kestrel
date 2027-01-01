@@ -17,12 +17,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Pause,
+  Upload,
 } from 'lucide-react';
 import type { Env } from '../lang/engine';
 import { execute, formatCode } from '../lang/engine';
+import { compileToWasm } from '../lang/wasm';
 import { EXAMPLE_PROGRAMS, sanitizeExtension } from '../lang/presets';
-import type { LanguageConfig, RunResult, SavedProgram, TokenKind } from '../lang/types';
-import { downloadTextFile } from '../utils/storage';
+import type { LanguageConfig, ReplayCapsule, RunResult, SavedProgram, TokenKind } from '../lang/types';
+import { downloadBinaryFile, downloadTextFile } from '../utils/storage';
 import { CodeEditor } from './CodeEditor';
 import { AstTree } from './AstTree';
 
@@ -46,13 +48,14 @@ interface PlaygroundViewProps {
   onLoadExample: (title: string, code: string) => void;
   runResult: RunResult;
   onRun: () => void;
+  onReplayRun: (capsule: ReplayCapsule) => void;
   onSubmitInput: (value: string) => void;
   onStopInput: () => void;
   onShare: () => Promise<void>;
   replEnvRef: { current: Env | undefined };
 }
 
-type InspectorTab = 'output' | 'debug' | 'tokens' | 'ast' | 'js';
+type InspectorTab = 'output' | 'debug' | 'verify' | 'tokens' | 'ast' | 'js';
 
 export function PlaygroundView({
   config,
@@ -66,6 +69,7 @@ export function PlaygroundView({
   onLoadExample,
   runResult,
   onRun,
+  onReplayRun,
   onSubmitInput,
   onStopInput,
   onShare,
@@ -75,6 +79,7 @@ export function PlaygroundView({
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [tokenFilter, setTokenFilter] = useState<TokenKind | 'ALL'>('ALL');
   const [copiedJs, setCopiedJs] = useState(false);
+  const [copiedVerifyJson, setCopiedVerifyJson] = useState(false);
   const [sharedOk, setSharedOk] = useState(false);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
@@ -83,9 +88,22 @@ export function PlaygroundView({
   const [promptValue, setPromptValue] = useState('');
   const [debugStep, setDebugStep] = useState(0);
   const [isDebugPlaying, setIsDebugPlaying] = useState(false);
+  const [replayNote, setReplayNote] = useState<string | null>(null);
+  const [wasmFn, setWasmFn] = useState<string>('');
+  const [wasmArgs, setWasmArgs] = useState<string>('10');
+  const [wasmStatus, setWasmStatus] = useState<{
+    bytes?: Uint8Array;
+    exports?: string[];
+    watPreview?: string;
+    result?: string;
+    error?: string;
+  } | null>(null);
   const replCounterRef = useRef(1);
   const promptInputRef = useRef<HTMLInputElement>(null);
   const outputScrollRef = useRef<HTMLDivElement>(null);
+  const replayFileInputRef = useRef<HTMLInputElement>(null);
+  const lastHashesByProgRef = useRef<Record<string, Record<string, string>>>({});
+  const [prevHashes, setPrevHashes] = useState<Record<string, string> | null>(null);
 
   const trace = runResult.trace ?? [];
   const clampedStep = trace.length > 0 ? Math.min(debugStep, trace.length - 1) : 0;
@@ -98,6 +116,18 @@ export function PlaygroundView({
     setDebugStep(0);
     setIsDebugPlaying(false);
   }, [runResult.trace]);
+
+  useEffect(() => {
+    const fns = runResult.effects?.functions;
+    if (!fns || !activeProgramId) return;
+    const prev = lastHashesByProgRef.current[activeProgramId] ?? null;
+    setPrevHashes(prev);
+    const next: Record<string, string> = {};
+    for (const fn of fns) {
+      if (fn.hash) next[fn.name] = fn.hash;
+    }
+    lastHashesByProgRef.current[activeProgramId] = next;
+  }, [runResult.effects, activeProgramId]);
 
   useEffect(() => {
     if (!isDebugPlaying || activeTab !== 'debug' || trace.length === 0) return;
@@ -186,6 +216,68 @@ export function PlaygroundView({
     await onShare();
     setSharedOk(true);
     setTimeout(() => setSharedOk(false), 1800);
+  };
+
+  const handleCompileAndRunWasm = async (runFn = true) => {
+    if (!runResult.ast) {
+      setWasmStatus({ error: 'Fix any syntax errors before compiling to WebAssembly.' });
+      return;
+    }
+    try {
+      const compiled = compileToWasm(runResult.ast);
+      const preferred =
+        wasmFn && compiled.exports.includes(wasmFn)
+          ? wasmFn
+          : compiled.exports.includes('fib')
+            ? 'fib'
+            : compiled.exports[0];
+      setWasmFn(preferred);
+      if (!runFn) {
+        setWasmStatus({ bytes: compiled.bytes, exports: compiled.exports, watPreview: compiled.watPreview });
+        return;
+      }
+      const { instance } = await WebAssembly.instantiate(compiled.bytes, {});
+      const fn = instance.exports[preferred];
+      if (typeof fn !== 'function') {
+        setWasmStatus({
+          bytes: compiled.bytes,
+          exports: compiled.exports,
+          watPreview: compiled.watPreview,
+          error: `Export "${preferred}" is not callable.`,
+        });
+        return;
+      }
+      const parsedArgs = wasmArgs
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(Number);
+      const value = (fn as (...args: number[]) => number)(...parsedArgs);
+      setWasmStatus({
+        bytes: compiled.bytes,
+        exports: compiled.exports,
+        watPreview: compiled.watPreview,
+        result: `${preferred}(${parsedArgs.join(', ')}) => ${value}`,
+      });
+    } catch (err) {
+      setWasmStatus({ error: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  const handleReplayFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as ReplayCapsule;
+      if (!parsed || !Array.isArray(parsed.effects)) {
+        setReplayNote('Invalid .replay.json file.');
+        return;
+      }
+      onReplayRun(parsed);
+      setReplayNote(`Replayed ${parsed.effects.length} event(s) from ${file.name}.`);
+      setActiveTab('output');
+    } catch {
+      setReplayNote('Could not parse .replay.json file.');
+    }
   };
 
   const handleReplSubmit = (e: FormEvent) => {
@@ -403,9 +495,10 @@ export function PlaygroundView({
               {([
                 ['output', 'Output'],
                 ['debug', 'Debug'],
+                ['verify', 'Verify'],
                 ['tokens', 'Tokens'],
                 ['ast', 'AST'],
-                ['js', 'JavaScript'],
+                ['js', 'JS'],
               ] as [InspectorTab, string][]).map(([id, label]) => (
                 <button
                   key={id}
@@ -724,6 +817,227 @@ export function PlaygroundView({
               </div>
             )}
 
+            {activeTab === 'verify' && (() => {
+              const fns = runResult.effects?.functions ?? [];
+              const violations = fns.filter((f) => f.violations && f.violations.length > 0);
+              const cachedCount = prevHashes ? fns.filter((f) => f.hash && prevHashes[f.name] === f.hash).length : 0;
+              const changedCount = prevHashes ? fns.length - cachedCount : 0;
+              return (
+              <div className="p-4 space-y-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-slate-900">Effects &amp; Definition Store</h3>
+                      <p className="text-[11px] text-slate-500">
+                        Enforces <code className="font-mono text-slate-700">needs</code> contracts and hashes every function for incremental checks.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const payload = {
+                          file: `${activeProgram?.title ?? 'main'}.${ext}`,
+                          ok: runResult.ok,
+                          error: runResult.error,
+                          effects: runResult.effects ?? { program: [], functions: [] },
+                        };
+                        try {
+                          await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+                          setCopiedVerifyJson(true);
+                          setTimeout(() => setCopiedVerifyJson(false), 1600);
+                        } catch {
+                          // ignore clipboard errors
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                    >
+                      {copiedVerifyJson ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedVerifyJson ? 'Copied JSON' : 'Copy Agent JSON'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="text-slate-600 mr-1">Program effects:</span>
+                    {!runResult.effects || runResult.effects.program.length === 0 ? (
+                      <span className="font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5 text-[11px] font-medium">
+                        pure
+                      </span>
+                    ) : (
+                      runResult.effects.program.map((eff) => (
+                        <span
+                          key={eff}
+                          className="font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          {eff}
+                        </span>
+                      ))
+                    )}
+                    {prevHashes && fns.length > 0 && (
+                      <span className="ml-auto text-[11px] text-slate-600 tabular-nums">
+                        {cachedCount} cached · {changedCount} changed
+                      </span>
+                    )}
+                  </div>
+
+                  {violations.length > 0 && (
+                    <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                      {violations.length} effect contract violation{violations.length > 1 ? 's' : ''}:{' '}
+                      {violations.map((v) => `${v.name}() missing ${v.violations!.join(', ')}`).join('; ')}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-slate-900">Function Definitions &amp; Contracts</h3>
+                  {fns.length === 0 ? (
+                    <p className="text-xs text-slate-500 rounded-md border border-slate-200 bg-white px-3 py-2.5">
+                      No named functions declared in this file yet.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                            <th className="py-2 px-3 font-medium">Function</th>
+                            <th className="py-2 px-2 font-medium">Hash</th>
+                            <th className="py-2 px-2 font-medium">Effects</th>
+                            <th className="py-2 px-2 font-medium text-right">Cache</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono">
+                          {fns.map((fn) => {
+                            const hasViolation = Boolean(fn.violations && fn.violations.length > 0);
+                            const isCached = Boolean(prevHashes && fn.hash && prevHashes[fn.name] === fn.hash);
+                            const isChanged = Boolean(prevHashes && fn.hash && prevHashes[fn.name] !== fn.hash);
+                            return (
+                            <tr key={`${fn.name}-${fn.line}`} className="hover:bg-slate-50">
+                              <td className="py-1.5 px-3 text-blue-700 font-medium whitespace-nowrap">
+                                {fn.name}()
+                                {fn.declared !== null && fn.declared !== undefined && (
+                                  <span className="block text-[10px] font-normal text-slate-500">
+                                    needs {fn.declared.length === 0 ? 'pure' : fn.declared.join(', ')}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2 text-slate-500 text-[11px] tabular-nums whitespace-nowrap">
+                                #{fn.hash ?? '--------'}
+                              </td>
+                              <td className="py-1.5 px-2 whitespace-nowrap">
+                                {hasViolation ? (
+                                  <span className="text-rose-700 font-semibold">
+                                    +{fn.violations!.join(', ')}
+                                  </span>
+                                ) : fn.pure ? (
+                                  <span className="text-emerald-700 font-medium">pure</span>
+                                ) : (
+                                  <span className="text-amber-800">{fn.effects.join(', ')}</span>
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-sans text-[11px] whitespace-nowrap">
+                                {hasViolation ? (
+                                  <span className="text-rose-700 font-semibold">Violation</span>
+                                ) : isCached ? (
+                                  <span className="text-emerald-700 font-medium">Cached</span>
+                                ) : isChanged ? (
+                                  <span className="text-blue-700 font-semibold">Changed</span>
+                                ) : (
+                                  <span className="text-slate-400">New</span>
+                                )}
+                              </td>
+                            </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-slate-900">Replay Capsule &amp; Capability Sandbox</h3>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        {runResult.replay ? runResult.replay.effects.length : 0} recorded capability event
+                        {(runResult.replay?.effects.length ?? 0) === 1 ? '' : 's'}
+                        {' '}· deterministic offline playback
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!runResult.replay}
+                        onClick={() => {
+                          if (!runResult.replay) return;
+                          downloadTextFile(
+                            `${activeProgram?.title ?? 'main'}.replay.json`,
+                            JSON.stringify(runResult.replay, null, 2),
+                            'application/json'
+                          );
+                          setReplayNote(`Exported ${runResult.replay.effects.length} event(s).`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap shrink-0"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Export Replay
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!runResult.replay}
+                        onClick={() => {
+                          if (!runResult.replay) return;
+                          onReplayRun(runResult.replay);
+                          setReplayNote(`Replayed ${runResult.replay.effects.length} recorded event(s).`);
+                          setActiveTab('output');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md bg-blue-700 hover:bg-blue-600 disabled:opacity-40 px-2.5 py-1 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        Replay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => replayFileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        Load
+                      </button>
+                      <input
+                        ref={replayFileInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        className="hidden"
+                        onChange={(e) => {
+                          void handleReplayFile(e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {replayNote && (
+                    <p className="text-[11px] text-blue-700 font-medium">{replayNote}</p>
+                  )}
+                </div>
+
+                <div className="rounded-md border border-slate-200 bg-white p-3 space-y-1.5 text-xs text-slate-600">
+                  <div className="font-semibold text-slate-900">Contracts, Mocks &amp; Property Testing</div>
+                  <p>
+                    Add <code className="font-mono text-slate-800 bg-slate-100 px-1 py-0.5 rounded">needs pure</code>,{' '}
+                    <code className="font-mono text-slate-800 bg-slate-100 px-1 py-0.5 rounded">requires</code>, or{' '}
+                    <code className="font-mono text-slate-800 bg-slate-100 px-1 py-0.5 rounded">ensures</code> clauses to any function header. Isolate side effects with{' '}
+                    <code className="font-mono text-slate-800 bg-slate-100 px-1 py-0.5 rounded">with_mock(...)</code> and shrink failing inputs with{' '}
+                    <code className="font-mono text-slate-800 bg-slate-100 px-1 py-0.5 rounded">prop_test(...)</code>.
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    CLI: <code className="font-mono text-slate-700">{config.cliCommand} --record out.replay.json file.{ext}</code> ·{' '}
+                    <code className="font-mono text-slate-700">{config.cliCommand} --replay out.replay.json file.{ext}</code>
+                  </p>
+                </div>
+              </div>
+              );
+            })()}
+
             {activeTab === 'tokens' && (
               <div className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -779,33 +1093,118 @@ export function PlaygroundView({
             {activeTab === 'ast' && <AstTree ast={runResult.ast} />}
 
             {activeTab === 'js' && (
-              <div className="p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500">
-                    Compiled ES2022 JavaScript output
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyJs}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      {copiedJs ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copiedJs ? 'Copied' : 'Copy'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadTextFile(`${activeProgram?.title ?? 'main'}.js`, runResult.jsCode, 'text/javascript')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download .js
-                    </button>
+              <div className="p-4 space-y-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-slate-900">WebAssembly (.wasm) Binary</h3>
+                      <p className="text-[11px] text-slate-500">
+                        Compiles pure numeric functions directly to spec-compliant WASM 1.0 bytes.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCompileAndRunWasm(true)}
+                        className="inline-flex items-center gap-1 rounded-md bg-blue-700 hover:bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        Compile &amp; Run .wasm
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!wasmStatus?.bytes}
+                        onClick={() => {
+                          if (!wasmStatus?.bytes) return;
+                          downloadBinaryFile(
+                            `${activeProgram?.title ?? 'main'}.wasm`,
+                            wasmStatus.bytes,
+                            'application/wasm'
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap shrink-0"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download .wasm
+                      </button>
+                    </div>
                   </div>
+
+                  {wasmStatus?.exports && wasmStatus.exports.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <select
+                        aria-label="Exported WASM function"
+                        value={wasmFn}
+                        onChange={(e) => setWasmFn(e.target.value)}
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-900"
+                      >
+                        {wasmStatus.exports.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        aria-label="WASM numeric arguments"
+                        value={wasmArgs}
+                        onChange={(e) => setWasmArgs(e.target.value)}
+                        placeholder="Args, e.g. 10"
+                        className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-900"
+                      />
+                      {wasmStatus.bytes && (
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {wasmStatus.bytes.length} bytes
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {wasmStatus?.result && (
+                    <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-xs text-emerald-800">
+                      WASM executed: {wasmStatus.result}
+                    </div>
+                  )}
+
+                  {wasmStatus?.error && (
+                    <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-800">
+                      {wasmStatus.error}
+                    </div>
+                  )}
+
+                  {wasmStatus?.watPreview && (
+                    <pre className="rounded-md bg-slate-900 text-slate-200 px-3 py-2 font-mono text-[11px] overflow-x-auto">
+                      {wasmStatus.watPreview}
+                    </pre>
+                  )}
                 </div>
-                <pre className="rounded-lg bg-slate-900 text-slate-100 p-4 font-mono text-[12.5px] leading-[1.6] overflow-x-auto">
-                  {runResult.jsCode || '// Fix any syntax errors to see the compiled JavaScript output.'}
-                </pre>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-slate-500">
+                      Compiled ES2022 JavaScript output
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyJs}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        {copiedJs ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedJs ? 'Copied' : 'Copy'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadTextFile(`${activeProgram?.title ?? 'main'}.js`, runResult.jsCode, 'text/javascript')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download .js
+                      </button>
+                    </div>
+                  </div>
+                  <pre className="rounded-lg bg-slate-900 text-slate-100 p-4 font-mono text-[12.5px] leading-[1.6] overflow-x-auto">
+                    {runResult.jsCode || '// Fix any syntax errors to see the compiled JavaScript output.'}
+                  </pre>
+                </div>
               </div>
             )}
           </div>

@@ -4,7 +4,7 @@ import type { Env } from './lang/engine';
 import { execute } from './lang/engine';
 import { DEFAULT_LANGUAGE, sanitizeCli } from './lang/presets';
 import { buildPackageFiles, createZipBytes } from './lang/exporter';
-import type { LanguageConfig, PositioningState, RunResult, SavedProgram } from './lang/types';
+import type { LanguageConfig, PositioningState, ReplayCapsule, RunResult, SavedProgram } from './lang/types';
 import {
   decodeShareHash,
   downloadBinaryFile,
@@ -15,23 +15,20 @@ import {
   loadPrograms,
   saveActiveProgramId,
   saveChecklist,
-  savePositioning,
   savePrograms,
 } from './utils/storage';
 import { OverviewView } from './components/OverviewView';
 import { PlaygroundView } from './components/PlaygroundView';
 import { DocsView } from './components/DocsView';
 import { PublishView } from './components/PublishView';
-import { LaunchGuideView } from './components/LaunchGuideView';
 
-type ViewId = 'overview' | 'playground' | 'docs' | 'install' | 'launch';
+type ViewId = 'overview' | 'playground' | 'docs' | 'install';
 
 const NAV_ITEMS: { id: ViewId; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'playground', label: 'Playground' },
   { id: 'docs', label: 'Docs' },
   { id: 'install', label: 'Install' },
-  { id: 'launch', label: 'Launch' },
 ];
 
 export default function App() {
@@ -62,7 +59,6 @@ export default function App() {
       env: exec.env,
       initialSeed,
       publishChecks: loadChecklist('publish'),
-      roadmapChecks: loadChecklist('roadmap'),
       positioning: loadPositioning(),
     };
   });
@@ -73,8 +69,7 @@ export default function App() {
   const [activeProgramId, setActiveProgramId] = useState<string>(initialState.activeId);
   const [runResult, setRunResult] = useState<RunResult>(initialState.runResult);
   const [publishChecks, setPublishChecks] = useState<Record<string, boolean>>(initialState.publishChecks);
-  const [roadmapChecks, setRoadmapChecks] = useState<Record<string, boolean>>(initialState.roadmapChecks);
-  const [positioning, setPositioning] = useState<PositioningState>(initialState.positioning);
+  const [positioning] = useState<PositioningState>(initialState.positioning);
   const replEnvRef = useRef<Env | undefined>(initialState.env);
   const runInputsRef = useRef<string[]>([]);
   const runSeedRef = useRef<number>(initialState.initialSeed);
@@ -91,18 +86,10 @@ export default function App() {
     saveChecklist('publish', publishChecks);
   }, [publishChecks]);
 
-  useEffect(() => {
-    saveChecklist('roadmap', roadmapChecks);
-  }, [roadmapChecks]);
-
-  useEffect(() => {
-    savePositioning(positioning);
-  }, [positioning]);
-
   const activeProgram = programs.find((p) => p.id === activeProgramId) ?? programs[0];
 
   const runCode = useCallback(
-    (codeOverride?: string, resetInputs = true) => {
+    (codeOverride?: string, resetInputs = true, replayOverride?: ReplayCapsule | null) => {
       if (resetInputs) {
         runInputsRef.current = [];
         runSeedRef.current = Math.floor(Math.random() * 1e9);
@@ -116,11 +103,19 @@ export default function App() {
       const { result, env } = execute(targetCode, config, undefined, modMap, {
         inputs: runInputsRef.current,
         seed: runSeedRef.current,
+        replay: replayOverride ?? null,
       });
       replEnvRef.current = env;
       setRunResult(result);
     },
     [activeProgram, config, programs]
+  );
+
+  const handleReplayRun = useCallback(
+    (capsule: ReplayCapsule) => {
+      runCode(undefined, true, capsule);
+    },
+    [runCode]
   );
 
   const handleSubmitInput = useCallback(
@@ -323,6 +318,7 @@ export default function App() {
             onLoadExample={handleLoadExample}
             runResult={runResult}
             onRun={() => runCode()}
+            onReplayRun={handleReplayRun}
             onSubmitInput={handleSubmitInput}
             onStopInput={handleStopInput}
             onShare={async () => {
@@ -348,18 +344,6 @@ export default function App() {
               setPublishChecks((prev) => ({ ...prev, [id]: !prev[id] }))
             }
             onCopyShareLink={handleShare}
-          />
-        )}
-
-        {view === 'launch' && (
-          <LaunchGuideView
-            config={config}
-            positioning={positioning}
-            onUpdatePositioning={setPositioning}
-            roadmapChecks={roadmapChecks}
-            onToggleRoadmap={(id) =>
-              setRoadmapChecks((prev) => ({ ...prev, [id]: !prev[id] }))
-            }
           />
         )}
       </main>
