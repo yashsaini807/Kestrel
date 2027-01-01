@@ -2,7 +2,7 @@
   "name": "kestrel-vscode",
   "displayName": "Kestrel",
   "description": "Syntax highlighting, autocomplete, hover docs, and diagnostics for Kestrel (.kst)",
-  "version": "1.0.0",
+  "version": "3.4.0",
   "engines": {
     "vscode": "^1.80.0"
   },

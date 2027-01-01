@@ -444,6 +444,17 @@ export function tokenize(source: string, config: LanguageConfig): Token[] {
     const two = ch + peek(1);
     const sl = line;
     const sc = col;
+    if (two === '..') {
+      advance();
+      advance();
+      if (peek() === '=') {
+        advance();
+        tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc });
+      } else {
+        tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
+      }
+      continue;
+    }
     if (
       two === '==' ||
       two === '!=' ||
@@ -458,6 +469,8 @@ export function tokenize(source: string, config: LanguageConfig): Token[] {
       two === '-=' ||
       two === '*=' ||
       two === '/=' ||
+      two === '??' ||
+      two === '?.' ||
       (config.pipeOperator && two === '|>')
     ) {
       advance();
@@ -467,7 +480,7 @@ export function tokenize(source: string, config: LanguageConfig): Token[] {
     }
 
     // Single-char operators
-    if ('+-*/%<>=!'.includes(ch)) {
+    if ('+-*/%<>=!?'.includes(ch)) {
       advance();
       tokens.push({ kind: 'OP', lexeme: ch, line: sl, col: sc });
       continue;
@@ -1116,10 +1129,30 @@ class Parser {
   }
 
   private parsePipe(): Expr {
-    let expr = this.parseOr();
+    let expr = this.parseTernary();
     while (this.config.pipeOperator && this.matchOp('|>')) {
-      const right = this.parseOr();
+      const right = this.parseTernary();
       expr = { kind: 'Binary', op: '|>', left: expr, right, line: expr.line, col: expr.col };
+    }
+    return expr;
+  }
+
+  private parseTernary(): Expr {
+    const expr = this.parseCoalesce();
+    if (this.matchOp('?')) {
+      const consequent = this.parseExpr();
+      this.expectPunct(':', 'Separate ternary consequent and fallback branches with ":".');
+      const alternate = this.parseTernary();
+      return { kind: 'Ternary', test: expr, consequent, alternate, line: expr.line, col: expr.col };
+    }
+    return expr;
+  }
+
+  private parseCoalesce(): Expr {
+    let expr = this.parseOr();
+    while (this.matchOp('??')) {
+      const right = this.parseOr();
+      expr = { kind: 'Binary', op: '??', left: expr, right, line: expr.line, col: expr.col };
     }
     return expr;
   }
@@ -1155,8 +1188,18 @@ class Parser {
   }
 
   private parseComparison(): Expr {
-    let expr = this.parseAdditive();
+    let expr = this.parseRange();
     while (this.checkOp('<') || this.checkOp('<=') || this.checkOp('>') || this.checkOp('>=')) {
+      const op = this.advance();
+      const right = this.parseRange();
+      expr = { kind: 'Binary', op: op.lexeme, left: expr, right, line: op.line, col: op.col };
+    }
+    return expr;
+  }
+
+  private parseRange(): Expr {
+    let expr = this.parseAdditive();
+    while (this.checkOp('..') || this.checkOp('..=')) {
       const op = this.advance();
       const right = this.parseAdditive();
       expr = { kind: 'Binary', op: op.lexeme, left: expr, right, line: op.line, col: op.col };
@@ -1222,7 +1265,10 @@ class Parser {
         expr = { kind: 'Index', target: expr, index, line: expr.line, col: expr.col };
       } else if (this.matchPunct('.')) {
         const prop = this.expectIdent('property or method name').lexeme;
-        expr = { kind: 'Member', target: expr, prop, line: expr.line, col: expr.col };
+        expr = { kind: 'Member', target: expr, prop, optional: false, line: expr.line, col: expr.col };
+      } else if (this.matchOp('?.')) {
+        const prop = this.expectIdent('property or method name').lexeme;
+        expr = { kind: 'Member', target: expr, prop, optional: true, line: expr.line, col: expr.col };
       } else {
         break;
       }
@@ -1589,6 +1635,57 @@ export function createStdlibEnv(
     return Object.values(args[0]);
   });
 
+  def('entries', (args, line, col) => {
+    if (!isPlainMap(args[0])) throw new LangError('runtime', 'entries() expects a map.', line, col);
+    return Object.entries(args[0]);
+  });
+
+  def('from_entries', (args, line, col) => {
+    if (!Array.isArray(args[0])) throw new LangError('runtime', 'from_entries() expects a list of [key, value] pairs.', line, col);
+    const out: Record<string, unknown> = {};
+    for (const item of args[0]) {
+      if (!Array.isArray(item) || item.length < 2) {
+        throw new LangError('runtime', 'from_entries() expects each element to be a [key, value] list.', line, col);
+      }
+      out[String(item[0])] = item[1];
+    }
+    return out;
+  });
+
+  def('deep_merge', (args, line, col) => {
+    if (!isPlainMap(args[0]) || !isPlainMap(args[1])) {
+      throw new LangError('runtime', 'deep_merge() expects two maps.', line, col);
+    }
+    const mergeObj = (a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> => {
+      const res: Record<string, unknown> = { ...a };
+      for (const [k, v] of Object.entries(b)) {
+        res[k] = isPlainMap(v) && isPlainMap(res[k]) ? mergeObj(res[k] as Record<string, unknown>, v) : v;
+      }
+      return res;
+    };
+    return mergeObj(args[0], args[1]);
+  });
+
+  def('retry', (args, line, col) => {
+    const attempts = Math.max(1, Math.min(20, Math.trunc(requireNum(args[0], 'retry', line, col))));
+    const fn = args[1];
+    if (!isCallable(fn)) {
+      throw new LangError('runtime', 'retry() expects (attempts, function).', line, col);
+    }
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        return fn.call([attempt], line, col);
+      } catch (err) {
+        if (err instanceof ReturnSignal || err instanceof BreakSignal || err instanceof ContinueSignal || err instanceof NeedInputSignal) {
+          throw err;
+        }
+        lastErr = err;
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new ThrownSignal(lastErr, line, col);
+  });
+
   def('map', (args, line, col) => {
     const list = args[0];
     const fn = args[1];
@@ -1642,6 +1739,18 @@ export function createStdlibEnv(
     const width = Math.max(0, Math.trunc(requireNum(args[1], 'pad_left', line, col)));
     const fill = args[2] !== undefined ? String(args[2]) : ' ';
     return s.padStart(width, fill || ' ');
+  });
+  def('pad_start', (args, line, col) => {
+    const s = String(args[0] ?? '');
+    const width = Math.max(0, Math.trunc(requireNum(args[1], 'pad_start', line, col)));
+    const fill = args[2] !== undefined ? String(args[2]) : ' ';
+    return s.padStart(width, fill || ' ');
+  });
+  def('pad_end', (args, line, col) => {
+    const s = String(args[0] ?? '');
+    const width = Math.max(0, Math.trunc(requireNum(args[1], 'pad_end', line, col)));
+    const fill = args[2] !== undefined ? String(args[2]) : ' ';
+    return s.padEnd(width, fill || ' ');
   });
 
   def('repeat', (args, line, col) => {
@@ -3013,6 +3122,10 @@ export function execute(
         if (expr.op === 'not' || expr.op === '!') return !isTruthy(v);
         return v;
       }
+      case 'Ternary': {
+        const cond = evalExpr(expr.test, curEnv);
+        return isTruthy(cond) ? evalExpr(expr.consequent, curEnv) : evalExpr(expr.alternate, curEnv);
+      }
       case 'Binary': {
         if (expr.op === 'and') {
           const l = evalExpr(expr.left, curEnv);
@@ -3021,6 +3134,25 @@ export function execute(
         if (expr.op === 'or') {
           const l = evalExpr(expr.left, curEnv);
           return isTruthy(l) ? l : evalExpr(expr.right, curEnv);
+        }
+        if (expr.op === '??') {
+          const l = evalExpr(expr.left, curEnv);
+          return l === null || l === undefined ? evalExpr(expr.right, curEnv) : l;
+        }
+        if (expr.op === '..' || expr.op === '..=') {
+          const lo = Math.trunc(requireNum(evalExpr(expr.left, curEnv), expr.op, expr.line, expr.col));
+          const hi = Math.trunc(requireNum(evalExpr(expr.right, curEnv), expr.op, expr.line, expr.col));
+          const inclusive = expr.op === '..=';
+          if (Math.abs(hi - lo) > 20000) {
+            throw new LangError('runtime', 'Range size cannot exceed 20,000 elements.', expr.line, expr.col);
+          }
+          const out: number[] = [];
+          if (lo <= hi) {
+            for (let x = lo; inclusive ? x <= hi : x < hi; x++) out.push(x);
+          } else {
+            for (let x = lo; inclusive ? x >= hi : x > hi; x--) out.push(x);
+          }
+          return out;
         }
         if (expr.op === '|>') {
           const l = evalExpr(expr.left, curEnv);
@@ -3112,6 +3244,7 @@ export function execute(
       }
       case 'Member': {
         const tgt = evalExpr(expr.target, curEnv);
+        if (expr.optional && (tgt === null || tgt === undefined)) return null;
         if (isLangInstance(tgt)) {
           if (tgt.fields.has(expr.prop)) return tgt.fields.get(expr.prop);
           const method = tgt.klass.methods.get(expr.prop);
@@ -3134,6 +3267,7 @@ export function execute(
           if (expr.prop === 'trim') return { __callable: true, name: 'trim', call: () => tgt.trim() } satisfies Callable;
           if (expr.prop === 'split') return { __callable: true, name: 'split', call: (a) => tgt.split(String(a[0] ?? ' ')) } satisfies Callable;
         }
+        if (expr.optional) return null;
         throw new LangError('runtime', `Property "${expr.prop}" does not exist on this value.`, expr.line, expr.col);
       }
       case 'List':
@@ -3308,6 +3442,11 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
         break;
       case 'Member':
         scanExpr(e.target, effs, calls);
+        break;
+      case 'Ternary':
+        scanExpr(e.test, effs, calls);
+        scanExpr(e.consequent, effs, calls);
+        scanExpr(e.alternate, effs, calls);
         break;
       case 'List':
         e.elements.forEach((el) => scanExpr(el, effs, calls));
@@ -3513,9 +3652,17 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
         return e.name;
       case 'Unary':
         return `${e.op === 'not' ? '!' : e.op}${emitExpr(e.operand)}`;
+      case 'Ternary':
+        return `(${emitExpr(e.test)} ? ${emitExpr(e.consequent)} : ${emitExpr(e.alternate)})`;
       case 'Binary':
         if (e.op === 'and') return `(${emitExpr(e.left)} && ${emitExpr(e.right)})`;
         if (e.op === 'or') return `(${emitExpr(e.left)} || ${emitExpr(e.right)})`;
+        if (e.op === '??') return `(${emitExpr(e.left)} ?? ${emitExpr(e.right)})`;
+        if (e.op === '..' || e.op === '..=') {
+          const cmp = e.op === '..=' ? '<=' : '<';
+          const cmpDown = e.op === '..=' ? '>=' : '>';
+          return `((a, b) => { const r = []; if (a <= b) { for (let i = a; i ${cmp} b; i++) r.push(i); } else { for (let i = a; i ${cmpDown} b; i--) r.push(i); } return r; })(${emitExpr(e.left)}, ${emitExpr(e.right)})`;
+        }
         if (e.op === '==') return `(${emitExpr(e.left)} === ${emitExpr(e.right)})`;
         if (e.op === '!=') return `(${emitExpr(e.left)} !== ${emitExpr(e.right)})`;
         if (e.op === '|>') {
@@ -3531,7 +3678,7 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       case 'Index':
         return `${emitExpr(e.target)}[${emitExpr(e.index)}]`;
       case 'Member':
-        return `${emitExpr(e.target)}.${e.prop}`;
+        return e.optional ? `(${emitExpr(e.target)}?.${e.prop} ?? null)` : `${emitExpr(e.target)}.${e.prop}`;
       case 'List':
         return `[${e.elements.map(emitExpr).join(', ')}]`;
       case 'Map':
@@ -3681,11 +3828,23 @@ export function highlightSource(source: string, config: LanguageConfig): Highlig
       continue;
     }
 
-    if ('+-*/%<>=!|'.includes(ch)) {
+    if ('+-*/%<>=!|.?'.includes(ch)) {
+      const three = source.slice(i, i + 3);
+      if (three === '..=') {
+        spans.push({ text: three, kind: 'op' });
+        i += 3;
+        continue;
+      }
       const two = source.slice(i, i + 2);
-      if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '|>', '**', '+=', '-=', '*=', '/='].includes(two)) {
+      if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '|>', '**', '+=', '-=', '*=', '/=', '..', '??', '?.'].includes(two)) {
         spans.push({ text: two, kind: 'op' });
         i += 2;
+      } else if (ch === '?') {
+        spans.push({ text: ch, kind: 'op' });
+        i++;
+      } else if (ch === '.') {
+        spans.push({ text: ch, kind: 'plain' });
+        i++;
       } else {
         spans.push({ text: ch, kind: 'op' });
         i++;

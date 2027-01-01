@@ -1,6 +1,6 @@
-# Kestrel Language Specification (v1.0.0)
+# Kestrel Language Specification (v3.4.0)
 
-A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.
+Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.
 
 - **File extension:** `.kst`
 - **CLI command:** `kestrel`
@@ -58,7 +58,11 @@ while_stmt  = "while" expr block ;
 return_stmt = "return" [ expr ] ;
 print_stmt  = "print" ( "(" args ")" | args ) ;
 expr        = pipe ;
-pipe        = or_expr { "|>" or_expr } ;
+pipe        = ternary { "|>" ternary } ;
+ternary     = coalesce [ "?" expr ":" ternary ] ;
+coalesce    = or_expr { "??" or_expr } ;
+range       = add_expr [ ( ".." | "..=" ) add_expr ] ;
+optional    = postfix "?." IDENT ;
 ```
 
 ## Standard Library
@@ -166,3 +170,9 @@ pipe        = or_expr { "|>" or_expr } ;
 | `cpu_count()` | System | Returns the number of logical CPU cores available for parallel_map() worker threads. |
 | `parallel_map(list, fn)` | System | Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser). |
 | `use_npm(packageOrNodeBuiltin)` | System | Loads any Node.js built-in (e.g. "node:path") or installed npm package inside the standalone CLI. |
+| `entries(map)` | Collections | Returns a list of [key, value] pairs for every entry in map. |
+| `from_entries(pairs)` | Collections | Constructs a new map from a list of [key, value] pairs. |
+| `deep_merge(baseMap, overrideMap)` | Collections | Recursively merges two maps into a new map without mutating either input. |
+| `pad_start(text, width, fill?)` | Strings | Pads the start of text with fill (default space) until it reaches width characters. |
+| `pad_end(text, width, fill?)` | Strings | Pads the end of text with fill (default space) until it reaches width characters. |
+| `retry(attempts, fn)` | Core | Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error. |

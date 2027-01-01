@@ -1,4 +1,4 @@
-# Complete Publishing Guide for Kestrel (v1.0.0)
+# Complete Publishing Guide for Kestrel (v3.4.0)
 
 Everything in this folder is a zero-dependency Node.js package ready to publish globally to GitHub and npm.
 
@@ -39,11 +39,11 @@ kestrel   # starts the interactive kestrel> shell
 ```bash
 git init
 git add .
-git commit -m "Release Kestrel v1.0.0"
+git commit -m "Release Kestrel v3.4.0"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/kestrel.git
 git push -u origin main
-git tag v1.0.0
+git tag v3.4.0
 git push --tags
 ```
 

@@ -15,7 +15,7 @@ try {
   print("Cleanup complete.")
 }
 
-let payload = json_stringify({ "language": "Kestrel", "version": "1.0.0", "ok": true })
+let payload = json_stringify({ "language": "Kestrel", "version": "3.4.0", "ok": true })
 print("JSON:", payload)
 let parsed = json_parse(payload)
 print("Parsed version:", parsed["version"])

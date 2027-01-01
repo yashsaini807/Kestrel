@@ -95,6 +95,8 @@ export function compileToWasm(program: Program): WasmCompileResult {
           return null;
         case 'Ident':
           return localNames.has(e.name) ? null : `unknown variable "${e.name}"`;
+        case 'Ternary':
+          return checkExpr(e.test) ?? checkExpr(e.consequent) ?? checkExpr(e.alternate);
         case 'Unary':
           return checkExpr(e.operand);
         case 'Binary':
@@ -337,6 +339,14 @@ export function compileToWasm(program: Program): WasmCompileResult {
           else if (e.op === '-') code.push(OP.f64_sub);
           else if (e.op === '*') code.push(OP.f64_mul);
           else if (e.op === '/') code.push(OP.f64_div);
+          break;
+        case 'Ternary':
+          emitBoolCond(e.test);
+          code.push(OP.if, VALTYPE_F64);
+          emitF64(e.consequent);
+          code.push(OP.else);
+          emitF64(e.alternate);
+          code.push(OP.end);
           break;
         case 'Call':
           if (e.callee.kind === 'Ident') {

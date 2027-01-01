@@ -35,10 +35,10 @@ export const LANGUAGE_PRESETS: LanguageConfig[] = [
     name: 'Kestrel',
     extension: 'kst',
     cliCommand: 'kestrel',
-    version: '1.0.0',
+    version: '3.4.0',
     author: 'Kestrel Contributors',
     license: 'MIT',
-    tagline: 'A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.',
+    tagline: 'Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.',
     repoUrl: 'https://github.com/your-org/kestrel',
     blockStyle: 'braces',
     commentStyle: 'slash',
@@ -1004,7 +1004,44 @@ export function buildEcosystemThreadsExample(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildModernV34Example(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const cfgCheck = fmtBlock(cfg, `${k.fn} port_of(cfg)`, [
+    `${k.return} cfg?.server?.port ?? 4000${s}`,
+  ]);
+  const flakyFn = fmtBlock(cfg, `${k.fn} connect(try_num)`, [
+    ...fmtBlock(cfg, `${k.if} try_num < 3`, [
+      `${k.throw} "transient timeout"${s}`,
+    ]),
+    `${k.return} "connected on attempt " + str(try_num)${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Kestrel v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers`),
+    `${k.let} nums = 1..=6${s}`,
+    `${k.let} label = len(nums) == 6 ? "inclusive" : "partial"${s}`,
+    `${k.print}("Range 1..=6 (" + label + "):", json_stringify(nums))${s}`,
+    '',
+    ...cfgCheck,
+    `${k.print}("Fallback port:", port_of({}), "| Configured:", port_of({ "server": { "port": 8080 } }))${s}`,
+    '',
+    `${k.let} base_cfg = { "app": "${cfg.name}", "limits": { "retries": 2, "timeout": 1000 } }${s}`,
+    `${k.let} merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "${cfg.version}" })${s}`,
+    `${k.print}("Merged pairs:", json_stringify(entries(merged["limits"])))${s}`,
+    '',
+    ...flakyFn,
+    `${k.print}("Retry:", retry(3, connect))${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'modern_v34',
+    title: 'v3.4 Modern Syntax',
+    description: 'Ranges (1..=6), null-safety (?., ??), ternary (? :), deep_merge, and retry().',
+    build: buildModernV34Example,
+  },
   {
     id: 'replay_mocks',
     title: 'Replay, Mocks & WASM',

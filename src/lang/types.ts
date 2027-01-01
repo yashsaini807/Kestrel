@@ -121,7 +121,8 @@ export type Expr =
   | { kind: 'Binary'; op: string; left: Expr; right: Expr; line: number; col: number }
   | { kind: 'Call'; callee: Expr; args: Expr[]; line: number; col: number }
   | { kind: 'Index'; target: Expr; index: Expr; line: number; col: number }
-  | { kind: 'Member'; target: Expr; prop: string; line: number; col: number }
+  | { kind: 'Member'; target: Expr; prop: string; optional?: boolean; line: number; col: number }
+  | { kind: 'Ternary'; test: Expr; consequent: Expr; alternate: Expr; line: number; col: number }
   | { kind: 'List'; elements: Expr[]; line: number; col: number }
   | { kind: 'Map'; entries: { key: string; value: Expr }[]; line: number; col: number }
   | { kind: 'FnExpr'; params: Param[]; body: Stmt[]; line: number; col: number };

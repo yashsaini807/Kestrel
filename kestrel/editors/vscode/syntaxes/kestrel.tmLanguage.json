@@ -26,7 +26,7 @@
     },
     {
       "name": "support.function.builtin",
-      "match": "\\b(print|input|len|range|type|str|num|int|float|assert|time|abs|min|max|round|floor|ceil|sqrt|pow|sum|upper|lower|trim|split|join|replace|contains|push|pop|sort|reverse|keys|values|map|filter|clamp|avg|sign|random|rand_int|starts_with|ends_with|pad_left|repeat|slice|index_of|count|any|all|find|reduce|unique|chunk|json_parse|json_stringify|read_file|write_file|file_exists|args|env|serve|csv_parse|csv_stringify|regex_match|regex_replace|base64_encode|base64_decode|hash|db_open|db_set|db_get|db_del|db_keys|db_all|mean|median|variance|std_dev|dot|cosine_sim|normalize|linear_regression|http_get|http_post|parallel_get|sleep|expect|test_case|prop_test|with_mock|date_iso|uuid|zip|flatten|group_by|sort_by|sha256|hmac_sha256|cpu_count|parallel_map|use_npm)\\b"
+      "match": "\\b(print|input|len|range|type|str|num|int|float|assert|time|abs|min|max|round|floor|ceil|sqrt|pow|sum|upper|lower|trim|split|join|replace|contains|push|pop|sort|reverse|keys|values|map|filter|clamp|avg|sign|random|rand_int|starts_with|ends_with|pad_left|repeat|slice|index_of|count|any|all|find|reduce|unique|chunk|json_parse|json_stringify|read_file|write_file|file_exists|args|env|serve|csv_parse|csv_stringify|regex_match|regex_replace|base64_encode|base64_decode|hash|db_open|db_set|db_get|db_del|db_keys|db_all|mean|median|variance|std_dev|dot|cosine_sim|normalize|linear_regression|http_get|http_post|parallel_get|sleep|expect|test_case|prop_test|with_mock|date_iso|uuid|zip|flatten|group_by|sort_by|sha256|hmac_sha256|cpu_count|parallel_map|use_npm|entries|from_entries|deep_merge|pad_start|pad_end|retry)\\b"
     }
   ]
 }

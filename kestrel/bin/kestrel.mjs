@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kestrel v1.0.0 — Standalone Compiler & Runtime
+ * Kestrel v3.4.0 — Standalone Compiler & Runtime
  * Zero external dependencies.
  * Usage:
  *   node ./bin/kestrel.mjs hello.kst
@@ -21,10 +21,10 @@ const CONFIG = {
   "name": "Kestrel",
   "extension": "kst",
   "cliCommand": "kestrel",
-  "version": "1.0.0",
+  "version": "3.4.0",
   "author": "Kestrel Contributors",
   "license": "MIT",
-  "tagline": "A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.",
+  "tagline": "Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.",
   "repoUrl": "https://github.com/your-org/kestrel",
   "blockStyle": "braces",
   "commentStyle": "slash",
@@ -61,7 +61,7 @@ const CONFIG = {
     "import": "import"
   }
 };
-const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kestrel map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kestrel value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."}];
+const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kestrel map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kestrel value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."}];
 
 function buildKwMap() {
   const m = new Map();
@@ -132,8 +132,11 @@ function tokenize(source) {
       continue;
     }
     if (isDigit(ch)) {
-      const sl = line, sc = col; let raw = '';
-      while (i < src.length && (isDigit(peek()) || peek() === '.')) raw += adv();
+      const sl = line, sc = col; let raw = ''; let hasDot = false;
+      while (i < src.length && (isDigit(peek()) || (peek() === '.' && !hasDot && isDigit(peek(1))))) {
+        if (peek() === '.') hasDot = true;
+        raw += adv();
+      }
       tokens.push({ kind: 'NUMBER', lexeme: raw, value: Number(raw), line: sl, col: sc });
       continue;
     }
@@ -145,10 +148,16 @@ function tokenize(source) {
       continue;
     }
     const two = ch + peek(1);
-    if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/='].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
+    if (two === '..') {
+      const sl = line, sc = col; adv(); adv();
+      if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
+      else tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
+      continue;
+    }
+    if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/=', '??', '?.'].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
       tokens.push({ kind: 'OP', lexeme: two, line, col }); adv(); adv(); continue;
     }
-    if ('+-*/%<>=!'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
+    if ('+-*/%<>=!?'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
     if ('(){}[],.:;'.includes(ch)) {
       if ('([{'.includes(ch)) depth++;
       if (')]}'.includes(ch) && depth > 0) depth--;
@@ -252,6 +261,28 @@ function createRuntime() {
   env.set('reverse', (v) => Array.isArray(v) ? [...v].reverse() : String(v).split('').reverse().join(''));
   env.set('keys', (o) => Object.keys(o));
   env.set('values', (o) => Object.values(o));
+  env.set('entries', (o) => Object.entries(o));
+  env.set('from_entries', (pairs) => Object.fromEntries(pairs));
+  env.set('deep_merge', (a, b) => {
+    const isM = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    const mergeObj = (x, y) => {
+      const out = { ...x };
+      for (const [k, v] of Object.entries(y)) out[k] = isM(v) && isM(out[k]) ? mergeObj(out[k], v) : v;
+      return out;
+    };
+    return mergeObj(a || {}, b || {});
+  });
+  env.set('retry', (attempts, fn) => {
+    const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(attempts) || 1)));
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxTry; attempt++) {
+      try { return fn(attempt); } catch (err) {
+        if (err instanceof ReturnSig || err instanceof BreakSig || err instanceof ContSig) throw err;
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  });
   env.set('map', (l, fn) => l.map((x, idx) => fn(x, idx)));
   env.set('filter', (l, fn) => l.filter((x, idx) => fn(x, idx)));
   env.set('clamp', (n, lo, hi) => Math.min(Math.max(n, lo), hi));
@@ -262,6 +293,8 @@ function createRuntime() {
   env.set('starts_with', (s, p) => String(s).startsWith(String(p)));
   env.set('ends_with', (s, x) => String(s).endsWith(String(x)));
   env.set('pad_left', (s, w, f = ' ') => String(s).padStart(w, f || ' '));
+  env.set('pad_start', (s, w, f = ' ') => String(s).padStart(w, f || ' '));
+  env.set('pad_end', (s, w, f = ' ') => String(s).padEnd(w, f || ' '));
   env.set('repeat', (s, n) => String(s).repeat(n));
   env.set('slice', (t, s = 0, e) => t.slice(s, e === null ? undefined : e));
   env.set('index_of', (t, x) => t.indexOf(x));
@@ -1027,14 +1060,26 @@ function parseProgram(source) {
   }
 
   function parseExpr() {
-    let e = parseOr();
-    while (CONFIG.pipeOperator && matchOp('|>')) e = { kind: 'Pipe', l: e, r: parseOr() };
+    let e = parseTernary();
+    while (CONFIG.pipeOperator && matchOp('|>')) e = { kind: 'Pipe', l: e, r: parseTernary() };
     return e;
   }
+  function parseTernary() {
+    const e = parseCoalesce();
+    if (matchOp('?')) {
+      const consequent = parseExpr();
+      expectP(':');
+      const alternate = parseTernary();
+      return { kind: 'Ternary', test: e, consequent, alternate };
+    }
+    return e;
+  }
+  function parseCoalesce() { let e = parseOr(); while (matchOp('??')) e = { kind: 'Bin', op: '??', l: e, r: parseOr() }; return e; }
   function parseOr() { let e = parseAnd(); while (checkKw('or') || checkOp('||')) { adv(); e = { kind: 'Bin', op: 'or', l: e, r: parseAnd() }; } return e; }
   function parseAnd() { let e = parseEq(); while (checkKw('and') || checkOp('&&')) { adv(); e = { kind: 'Bin', op: 'and', l: e, r: parseEq() }; } return e; }
   function parseEq() { let e = parseCmp(); while (checkOp('==') || checkOp('!=')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseCmp() }; return e; }
-  function parseCmp() { let e = parseAdd(); while (['<','<=','>','>='].some(checkOp)) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseAdd() }; return e; }
+  function parseCmp() { let e = parseRange(); while (['<','<=','>','>='].some(checkOp)) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseRange() }; return e; }
+  function parseRange() { let e = parseAdd(); while (checkOp('..') || checkOp('..=')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseAdd() }; return e; }
   function parseAdd() { let e = parseMul(); while (checkOp('+') || checkOp('-')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseMul() }; return e; }
   function parseMul() { let e = parsePow(); while (checkOp('*') || checkOp('/') || checkOp('%')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parsePow() }; return e; }
   function parsePow() { let e = parseUnary(); if (matchOp('**')) e = { kind: 'Bin', op: '**', l: e, r: parsePow() }; return e; }
@@ -1047,7 +1092,8 @@ function parseProgram(source) {
     while (true) {
       if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
-      else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme }; }
+      else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
+      else if (matchOp('?.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
       else break;
     }
     return e;
@@ -1097,16 +1143,22 @@ function transpile(stmts, lvl = 0) {
     if (e.kind === 'List') return '[' + e.els.map(emitE).join(', ') + ']';
     if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v]) => JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
     if (e.kind === 'Un') return (e.op === 'not' ? '!' : e.op) + emitE(e.x);
+    if (e.kind === 'Ternary') return '(' + emitE(e.test) + ' ? ' + emitE(e.consequent) + ' : ' + emitE(e.alternate) + ')';
     if (e.kind === 'Pipe') return e.r.kind === 'Call'
       ? emitE(e.r.fn) + '(' + [emitE(e.l), ...e.r.args.map(emitE)].join(', ') + ')'
       : emitE(e.r) + '(' + emitE(e.l) + ')';
     if (e.kind === 'Bin') {
+      if (e.op === '..' || e.op === '..=') {
+        const c1 = e.op === '..=' ? '<=' : '<';
+        const c2 = e.op === '..=' ? '>=' : '>';
+        return '((a, b) => { const r = []; if (a <= b) { for (let i = a; i ' + c1 + ' b; i++) r.push(i); } else { for (let i = a; i ' + c2 + ' b; i--) r.push(i); } return r; })(' + emitE(e.l) + ', ' + emitE(e.r) + ')';
+      }
       const op = { and: '&&', or: '||', '==': '===', '!=': '!==' }[e.op] ?? e.op;
       return '(' + emitE(e.l) + ' ' + op + ' ' + emitE(e.r) + ')';
     }
     if (e.kind === 'Call') return emitE(e.fn) + '(' + e.args.map(emitE).join(', ') + ')';
     if (e.kind === 'Idx') return emitE(e.tgt) + '[' + emitE(e.idx) + ']';
-    if (e.kind === 'Mem') return emitE(e.tgt) + '.' + e.prop;
+    if (e.kind === 'Mem') return e.optional ? '(' + emitE(e.tgt) + '?.' + e.prop + ' ?? null)' : emitE(e.tgt) + '.' + e.prop;
     if (e.kind === 'FnExpr') return '(' + e.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') => {\n' + transpile(e.body, lvl + 1) + '\n' + pad + '}';
     return 'null';
   };
@@ -1316,6 +1368,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'List') return e.els.map((x) => evalE(x, env));
     if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
+    if (e.kind === 'Ternary') return evalE(e.test, env) ? evalE(e.consequent, env) : evalE(e.alternate, env);
     if (e.kind === 'Pipe') {
       const val = evalE(e.l, env);
       if (e.r.kind === 'Call') return evalE(e.r.fn, env)(val, ...e.r.args.map((a) => evalE(a, env)));
@@ -1324,6 +1377,14 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Bin') {
       if (e.op === 'and') return evalE(e.l, env) && evalE(e.r, env);
       if (e.op === 'or') return evalE(e.l, env) || evalE(e.r, env);
+      if (e.op === '??') { const lv = evalE(e.l, env); return lv === null || lv === undefined ? evalE(e.r, env) : lv; }
+      if (e.op === '..' || e.op === '..=') {
+        const lo = Math.trunc(Number(evalE(e.l, env))), hi = Math.trunc(Number(evalE(e.r, env))), inc = e.op === '..=';
+        const out = [];
+        if (lo <= hi) { for (let x = lo; inc ? x <= hi : x < hi; x++) out.push(x); }
+        else { for (let x = lo; inc ? x >= hi : x > hi; x--) out.push(x); }
+        return out;
+      }
       const l = evalE(e.l, env), r = evalE(e.r, env);
       if (e.op === '**') return Math.pow(l, r);
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
@@ -1332,6 +1393,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Idx') return evalE(e.tgt, env)[evalE(e.idx, env)];
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
+      if (e.optional && (t === null || t === undefined)) return null;
       if (typeof t === 'string') {
         if (e.prop === 'upper') return () => t.toUpperCase();
         if (e.prop === 'lower') return () => t.toLowerCase();
@@ -1341,6 +1403,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (Array.isArray(t) && e.prop === 'push') return (v) => { t.push(v); return t; };
       if (Array.isArray(t) && e.prop === 'pop') return () => t.pop() ?? null;
       if (Array.isArray(t) && e.prop === 'join') return (sep = ', ') => t.join(sep);
+      if (t === null || t === undefined) return null;
       return t[e.prop];
     }
     return null;
@@ -1499,6 +1562,7 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Un') scanE(e.x, effs, calls);
     else if (e.kind === 'Idx') { scanE(e.tgt, effs, calls); scanE(e.idx, effs, calls); }
     else if (e.kind === 'Mem') scanE(e.tgt, effs, calls);
+    else if (e.kind === 'Ternary') { scanE(e.test, effs, calls); scanE(e.consequent, effs, calls); scanE(e.alternate, effs, calls); }
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));

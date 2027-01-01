@@ -13,6 +13,7 @@ import {
   buildEffectsAndPropsExample,
   buildReplayMocksExample,
   buildEcosystemThreadsExample,
+  buildModernV34Example,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
@@ -149,8 +150,11 @@ function tokenize(source) {
       continue;
     }
     if (isDigit(ch)) {
-      const sl = line, sc = col; let raw = '';
-      while (i < src.length && (isDigit(peek()) || peek() === '.')) raw += adv();
+      const sl = line, sc = col; let raw = ''; let hasDot = false;
+      while (i < src.length && (isDigit(peek()) || (peek() === '.' && !hasDot && isDigit(peek(1))))) {
+        if (peek() === '.') hasDot = true;
+        raw += adv();
+      }
       tokens.push({ kind: 'NUMBER', lexeme: raw, value: Number(raw), line: sl, col: sc });
       continue;
     }
@@ -162,10 +166,16 @@ function tokenize(source) {
       continue;
     }
     const two = ch + peek(1);
-    if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/='].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
+    if (two === '..') {
+      const sl = line, sc = col; adv(); adv();
+      if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
+      else tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
+      continue;
+    }
+    if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/=', '??', '?.'].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
       tokens.push({ kind: 'OP', lexeme: two, line, col }); adv(); adv(); continue;
     }
-    if ('+-*/%<>=!'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
+    if ('+-*/%<>=!?'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
     if ('(){}[],.:;'.includes(ch)) {
       if ('([{'.includes(ch)) depth++;
       if (')]}'.includes(ch) && depth > 0) depth--;
@@ -269,6 +279,28 @@ function createRuntime() {
   env.set('reverse', (v) => Array.isArray(v) ? [...v].reverse() : String(v).split('').reverse().join(''));
   env.set('keys', (o) => Object.keys(o));
   env.set('values', (o) => Object.values(o));
+  env.set('entries', (o) => Object.entries(o));
+  env.set('from_entries', (pairs) => Object.fromEntries(pairs));
+  env.set('deep_merge', (a, b) => {
+    const isM = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    const mergeObj = (x, y) => {
+      const out = { ...x };
+      for (const [k, v] of Object.entries(y)) out[k] = isM(v) && isM(out[k]) ? mergeObj(out[k], v) : v;
+      return out;
+    };
+    return mergeObj(a || {}, b || {});
+  });
+  env.set('retry', (attempts, fn) => {
+    const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(attempts) || 1)));
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxTry; attempt++) {
+      try { return fn(attempt); } catch (err) {
+        if (err instanceof ReturnSig || err instanceof BreakSig || err instanceof ContSig) throw err;
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  });
   env.set('map', (l, fn) => l.map((x, idx) => fn(x, idx)));
   env.set('filter', (l, fn) => l.filter((x, idx) => fn(x, idx)));
   env.set('clamp', (n, lo, hi) => Math.min(Math.max(n, lo), hi));
@@ -279,6 +311,8 @@ function createRuntime() {
   env.set('starts_with', (s, p) => String(s).startsWith(String(p)));
   env.set('ends_with', (s, x) => String(s).endsWith(String(x)));
   env.set('pad_left', (s, w, f = ' ') => String(s).padStart(w, f || ' '));
+  env.set('pad_start', (s, w, f = ' ') => String(s).padStart(w, f || ' '));
+  env.set('pad_end', (s, w, f = ' ') => String(s).padEnd(w, f || ' '));
   env.set('repeat', (s, n) => String(s).repeat(n));
   env.set('slice', (t, s = 0, e) => t.slice(s, e === null ? undefined : e));
   env.set('index_of', (t, x) => t.indexOf(x));
@@ -983,14 +1017,26 @@ function parseProgram(source) {
   }
 
   function parseExpr() {
-    let e = parseOr();
-    while (CONFIG.pipeOperator && matchOp('|>')) e = { kind: 'Pipe', l: e, r: parseOr() };
+    let e = parseTernary();
+    while (CONFIG.pipeOperator && matchOp('|>')) e = { kind: 'Pipe', l: e, r: parseTernary() };
     return e;
   }
+  function parseTernary() {
+    const e = parseCoalesce();
+    if (matchOp('?')) {
+      const consequent = parseExpr();
+      expectP(':');
+      const alternate = parseTernary();
+      return { kind: 'Ternary', test: e, consequent, alternate };
+    }
+    return e;
+  }
+  function parseCoalesce() { let e = parseOr(); while (matchOp('??')) e = { kind: 'Bin', op: '??', l: e, r: parseOr() }; return e; }
   function parseOr() { let e = parseAnd(); while (checkKw('or') || checkOp('||')) { adv(); e = { kind: 'Bin', op: 'or', l: e, r: parseAnd() }; } return e; }
   function parseAnd() { let e = parseEq(); while (checkKw('and') || checkOp('&&')) { adv(); e = { kind: 'Bin', op: 'and', l: e, r: parseEq() }; } return e; }
   function parseEq() { let e = parseCmp(); while (checkOp('==') || checkOp('!=')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseCmp() }; return e; }
-  function parseCmp() { let e = parseAdd(); while (['<','<=','>','>='].some(checkOp)) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseAdd() }; return e; }
+  function parseCmp() { let e = parseRange(); while (['<','<=','>','>='].some(checkOp)) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseRange() }; return e; }
+  function parseRange() { let e = parseAdd(); while (checkOp('..') || checkOp('..=')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseAdd() }; return e; }
   function parseAdd() { let e = parseMul(); while (checkOp('+') || checkOp('-')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parseMul() }; return e; }
   function parseMul() { let e = parsePow(); while (checkOp('*') || checkOp('/') || checkOp('%')) e = { kind: 'Bin', op: adv().lexeme, l: e, r: parsePow() }; return e; }
   function parsePow() { let e = parseUnary(); if (matchOp('**')) e = { kind: 'Bin', op: '**', l: e, r: parsePow() }; return e; }
@@ -1003,7 +1049,8 @@ function parseProgram(source) {
     while (true) {
       if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
-      else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme }; }
+      else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
+      else if (matchOp('?.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
       else break;
     }
     return e;
@@ -1053,16 +1100,22 @@ function transpile(stmts, lvl = 0) {
     if (e.kind === 'List') return '[' + e.els.map(emitE).join(', ') + ']';
     if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v]) => JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
     if (e.kind === 'Un') return (e.op === 'not' ? '!' : e.op) + emitE(e.x);
+    if (e.kind === 'Ternary') return '(' + emitE(e.test) + ' ? ' + emitE(e.consequent) + ' : ' + emitE(e.alternate) + ')';
     if (e.kind === 'Pipe') return e.r.kind === 'Call'
       ? emitE(e.r.fn) + '(' + [emitE(e.l), ...e.r.args.map(emitE)].join(', ') + ')'
       : emitE(e.r) + '(' + emitE(e.l) + ')';
     if (e.kind === 'Bin') {
+      if (e.op === '..' || e.op === '..=') {
+        const c1 = e.op === '..=' ? '<=' : '<';
+        const c2 = e.op === '..=' ? '>=' : '>';
+        return '((a, b) => { const r = []; if (a <= b) { for (let i = a; i ' + c1 + ' b; i++) r.push(i); } else { for (let i = a; i ' + c2 + ' b; i--) r.push(i); } return r; })(' + emitE(e.l) + ', ' + emitE(e.r) + ')';
+      }
       const op = { and: '&&', or: '||', '==': '===', '!=': '!==' }[e.op] ?? e.op;
       return '(' + emitE(e.l) + ' ' + op + ' ' + emitE(e.r) + ')';
     }
     if (e.kind === 'Call') return emitE(e.fn) + '(' + e.args.map(emitE).join(', ') + ')';
     if (e.kind === 'Idx') return emitE(e.tgt) + '[' + emitE(e.idx) + ']';
-    if (e.kind === 'Mem') return emitE(e.tgt) + '.' + e.prop;
+    if (e.kind === 'Mem') return e.optional ? '(' + emitE(e.tgt) + '?.' + e.prop + ' ?? null)' : emitE(e.tgt) + '.' + e.prop;
     if (e.kind === 'FnExpr') return '(' + e.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') => {\\n' + transpile(e.body, lvl + 1) + '\\n' + pad + '}';
     return 'null';
   };
@@ -1272,6 +1325,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'List') return e.els.map((x) => evalE(x, env));
     if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
+    if (e.kind === 'Ternary') return evalE(e.test, env) ? evalE(e.consequent, env) : evalE(e.alternate, env);
     if (e.kind === 'Pipe') {
       const val = evalE(e.l, env);
       if (e.r.kind === 'Call') return evalE(e.r.fn, env)(val, ...e.r.args.map((a) => evalE(a, env)));
@@ -1280,6 +1334,14 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Bin') {
       if (e.op === 'and') return evalE(e.l, env) && evalE(e.r, env);
       if (e.op === 'or') return evalE(e.l, env) || evalE(e.r, env);
+      if (e.op === '??') { const lv = evalE(e.l, env); return lv === null || lv === undefined ? evalE(e.r, env) : lv; }
+      if (e.op === '..' || e.op === '..=') {
+        const lo = Math.trunc(Number(evalE(e.l, env))), hi = Math.trunc(Number(evalE(e.r, env))), inc = e.op === '..=';
+        const out = [];
+        if (lo <= hi) { for (let x = lo; inc ? x <= hi : x < hi; x++) out.push(x); }
+        else { for (let x = lo; inc ? x >= hi : x > hi; x--) out.push(x); }
+        return out;
+      }
       const l = evalE(e.l, env), r = evalE(e.r, env);
       if (e.op === '**') return Math.pow(l, r);
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
@@ -1288,6 +1350,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Idx') return evalE(e.tgt, env)[evalE(e.idx, env)];
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
+      if (e.optional && (t === null || t === undefined)) return null;
       if (typeof t === 'string') {
         if (e.prop === 'upper') return () => t.toUpperCase();
         if (e.prop === 'lower') return () => t.toLowerCase();
@@ -1297,6 +1360,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (Array.isArray(t) && e.prop === 'push') return (v) => { t.push(v); return t; };
       if (Array.isArray(t) && e.prop === 'pop') return () => t.pop() ?? null;
       if (Array.isArray(t) && e.prop === 'join') return (sep = ', ') => t.join(sep);
+      if (t === null || t === undefined) return null;
       return t[e.prop];
     }
     return null;
@@ -1455,6 +1519,7 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Un') scanE(e.x, effs, calls);
     else if (e.kind === 'Idx') { scanE(e.tgt, effs, calls); scanE(e.idx, effs, calls); }
     else if (e.kind === 'Mem') scanE(e.tgt, effs, calls);
+    else if (e.kind === 'Ternary') { scanE(e.test, effs, calls); scanE(e.consequent, effs, calls); scanE(e.alternate, effs, calls); }
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
@@ -1894,7 +1959,11 @@ while_stmt  = "${k.while}" expr block ;
 return_stmt = "${k.return}" [ expr ] ;
 print_stmt  = "${k.print}" ( "(" args ")" | args ) ;
 expr        = pipe ;
-pipe        = or_expr { "|>" or_expr } ;
+pipe        = ternary { "|>" ternary } ;
+ternary     = coalesce [ "?" expr ":" ternary ] ;
+coalesce    = or_expr { "??" or_expr } ;
+range       = add_expr [ ( ".." | "..=" ) add_expr ] ;
+optional    = postfix "?." IDENT ;
 \`\`\`
 
 ## Standard Library
@@ -2310,6 +2379,7 @@ export function compileCliAstToWasm(stmts) {
         if (!['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>=', 'and', 'or'].includes(e.op)) return \`unsupported operator "\${e.op}"\`;
         return checkE(e.l) ?? checkE(e.r);
       }
+      if (e.kind === 'Ternary') return checkE(e.test) ?? checkE(e.consequent) ?? checkE(e.alternate);
       if (e.kind === 'Call') {
         if (!e.fn || e.fn.kind !== 'Id') return 'indirect calls are not supported in WASM yet';
         if (!knownFns.has(e.fn.name)) return \`non-WASM call "\${e.fn.name}()"\`;
@@ -2422,6 +2492,13 @@ export function compileCliAstToWasm(stmts) {
         else if (e.op === '-') code.push(OP.f64_sub);
         else if (e.op === '*') code.push(OP.f64_mul);
         else if (e.op === '/') code.push(OP.f64_div);
+      } else if (e.kind === 'Ternary') {
+        emitBool(e.test);
+        code.push(OP.if, VALTYPE_F64);
+        emitF64(e.consequent);
+        code.push(OP.else);
+        emitF64(e.alternate);
+        code.push(OP.end);
       } else if (e.kind === 'Call' && e.fn && e.fn.kind === 'Id') {
         (e.args || []).forEach(emitF64);
         code.push(OP.call, ...uleb128(fnIndex.get(e.fn.name)));
@@ -2514,6 +2591,7 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: 'LANGUAGE_SPEC.md', content: buildLanguageSpec(config), language: 'md' },
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
     { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
+    { path: `examples/modern_v34.${ext}`, content: buildModernV34Example(config), language: 'code' },
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
     { path: `examples/fibonacci.${ext}`, content: buildFibonacciExample(config), language: 'code' },
     { path: `examples/tic_tac_toe.${ext}`, content: buildTicTacToeExample(config), language: 'code' },

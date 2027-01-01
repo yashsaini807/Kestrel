@@ -1,7 +1,7 @@
 {
   "name": "kestrel",
-  "version": "1.0.0",
-  "description": "A readable coding language with runtime types, try/catch, modules, and a zero-dependency Node.js CLI and JS compiler.",
+  "version": "3.4.0",
+  "description": "Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.",
   "type": "module",
   "bin": {
     "kestrel": "./bin/kestrel.mjs"

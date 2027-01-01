@@ -1011,5 +1011,121 @@ test('kestrel build bundles multi-file modules into one standalone executable .m
   }
 });
 
+test('Kestrel v3.4 operators (.. / ..=, ??, ?., ? :), new stdlib helpers, WASM ternary, and CLI parity', async () => {
+  assert.equal(DEFAULT_LANGUAGE.version, '3.4.0');
+
+  const src = `
+// Ranges: exclusive, inclusive, descending
+print("ex:", json_stringify(1..5))
+print("inc:", json_stringify(1..=5))
+print("desc:", json_stringify(4..=1))
+
+// Optional chaining + null coalescing + ternary
+let empty = null
+let cfg = { "server": { "host": "127.0.0.1", "port": null } }
+print("opt1:", empty?.server?.port ?? 4000)
+print("opt2:", cfg?.server?.host ?? "localhost")
+print("opt3:", cfg?.server?.port ?? 8080)
+let tier = len(1..=6) >= 6 ? "full" : "mini"
+print("ternary:", tier)
+
+// New v3.4 stdlib functions
+let m = from_entries([["a", 1], ["b", 2]])
+print("entries:", json_stringify(entries(m)))
+let merged = deep_merge({ "a": 1, "nested": { "x": 10, "y": 20 } }, { "nested": { "y": 99, "z": 3 } })
+print("merged:", json_stringify(merged))
+print("pad:", pad_start("42", 5, "0"), pad_end("hi", 5, "."))
+
+let tries = 0
+fn flaky(attempt) {
+  tries += 1
+  if attempt < 3 {
+    throw "not ready"
+  }
+  return "ok-" + str(attempt)
+}
+print("retry_ok:", retry(3, flaky), tries)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'ex: [1,2,3,4]',
+    'inc: [1,2,3,4,5]',
+    'desc: [4,3,2,1]',
+    'opt1: 4000',
+    'opt2: 127.0.0.1',
+    'opt3: 8080',
+    'ternary: full',
+    'entries: [["a",1],["b",2]]',
+    'merged: {"a":1,"nested":{"x":10,"y":99,"z":3}}',
+    'pad: 00042 hi...',
+    'retry_ok: ok-3 3',
+  ]);
+
+  // Transpiled JS syntax compiles & runs
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  // Pure contract inside retry
+  const pureOk = execute(
+    `
+fn pure_worker(n) needs pure { return n * 10 }
+fn runner() needs pure { return retry(2, pure_worker) }
+print(runner())
+`,
+    DEFAULT_LANGUAGE
+  ).result;
+  assert.equal(pureOk.ok, true, pureOk.error?.message);
+  assert.deepEqual(pureOk.output, ['10']);
+
+  // WASM supports Ternary expressions
+  const wasmSrc = `
+fn clamp_pos(x) needs pure {
+  return x > 0 ? x : 0
+}
+`;
+  const wasmCompiled = execute(wasmSrc, DEFAULT_LANGUAGE).result;
+  assert.equal(wasmCompiled.ok, true, wasmCompiled.error?.message);
+  const wasmBin = compileToWasm(wasmCompiled.ast!);
+  const { instance } = await WebAssembly.instantiate(wasmBin.bytes, {});
+  const wasmExports = instance.exports as Record<string, (n: number) => number>;
+  assert.equal(wasmExports.clamp_pos(-7), 0);
+  assert.equal(wasmExports.clamp_pos(15), 15);
+
+  // CLI execution, --compile JS parity, --version, and exported modern_v34.kst
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-v34-'));
+  try {
+    const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+    const pkgJson = JSON.parse(pkgFiles.find((f) => f.path === 'package.json')!.content);
+    assert.equal(pkgJson.version, '3.4.0');
+    const modV34 = pkgFiles.find((f) => f.path === 'examples/modern_v34.kst');
+    assert.ok(modV34, 'examples/modern_v34.kst must exist in package export');
+
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'v34.kst');
+    const exPath = path.join(tmpDir, 'modern_v34.kst');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(exPath, modV34!.content, 'utf8');
+
+    const ver = execFileSync(process.execPath, [cliPath, '--version'], { cwd: tmpDir, encoding: 'utf8' }).trim();
+    assert.match(ver, /3\.4\.0/);
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    const exOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.equal(exOut.length, 4);
+    assert.match(exOut[0], /Range 1\.\.=6 \(inclusive\): \[1,2,3,4,5,6\]/);
+    assert.match(exOut[3], /Retry: connected on attempt 3/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 

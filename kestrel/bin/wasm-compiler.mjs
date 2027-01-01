@@ -55,6 +55,7 @@ export function compileCliAstToWasm(stmts) {
         if (!['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>=', 'and', 'or'].includes(e.op)) return `unsupported operator "${e.op}"`;
         return checkE(e.l) ?? checkE(e.r);
       }
+      if (e.kind === 'Ternary') return checkE(e.test) ?? checkE(e.consequent) ?? checkE(e.alternate);
       if (e.kind === 'Call') {
         if (!e.fn || e.fn.kind !== 'Id') return 'indirect calls are not supported in WASM yet';
         if (!knownFns.has(e.fn.name)) return `non-WASM call "${e.fn.name}()"`;
@@ -167,6 +168,13 @@ export function compileCliAstToWasm(stmts) {
         else if (e.op === '-') code.push(OP.f64_sub);
         else if (e.op === '*') code.push(OP.f64_mul);
         else if (e.op === '/') code.push(OP.f64_div);
+      } else if (e.kind === 'Ternary') {
+        emitBool(e.test);
+        code.push(OP.if, VALTYPE_F64);
+        emitF64(e.consequent);
+        code.push(OP.else);
+        emitF64(e.alternate);
+        code.push(OP.end);
       } else if (e.kind === 'Call' && e.fn && e.fn.kind === 'Id') {
         (e.args || []).forEach(emitF64);
         code.push(OP.call, ...uleb128(fnIndex.get(e.fn.name)));
