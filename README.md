@@ -24,16 +24,7 @@ Most small languages make you bolt on a debugger, test runner, formatter, and ed
 
 ## Quick Start
 
-Requires **Node.js 18+**. Run directly from the repo with zero dependencies:
 
-```bash
-git clone https://github.com/YOUR_USERNAME/kestrel.git
-cd kestrel
-
-node ./bin/kestrel.mjs examples/modern_v34.kst
-node ./bin/kestrel.mjs examples/tic_tac_toe.kst
-npm install -g kestrel-lang
-```
 
 ```kst
 // v3.4 Modern Syntax
