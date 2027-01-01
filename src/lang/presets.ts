@@ -35,7 +35,7 @@ export const LANGUAGE_PRESETS: LanguageConfig[] = [
     name: 'Kovrent',
     extension: 'kvt',
     cliCommand: 'kovrent',
-    version: '3.4.0',
+    version: '3.5.0',
     author: 'Kovrent Contributors',
     license: 'MIT',
     tagline: 'A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.',
@@ -1004,12 +1004,28 @@ export function buildEcosystemThreadsExample(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
-export function buildModernV34Example(cfg: LanguageConfig): string {
+export function buildModernV35Example(cfg: LanguageConfig): string {
   const k = cfg.keywords;
   const s = stmtEnd(cfg);
+  const interp = (txt: string, fallback: string) => (cfg.stringInterpolation ? txt : fallback);
+
   const cfgCheck = fmtBlock(cfg, `${k.fn} port_of(cfg)`, [
     `${k.return} cfg?.server?.port ?? 4000${s}`,
   ]);
+
+  const dsnFn = fmtBlock(cfg, `${k.fn} build_dsn(host, port = 5432, tls = ${k.true})`, [
+    `${k.let} scheme = tls ? "postgres+tls" : "postgres"${s}`,
+    `${k.return} ${interp('"{scheme}://{host}:{port}"', 'scheme + "://" + host + ":" + str(port)')}${s}`,
+  ]);
+
+  const cleanupFn = fmtBlock(cfg, `${k.fn} run_task()`, [
+    `${k.let} trace = []${s}`,
+    `defer push(trace, "close-db")${s}`,
+    `defer push(trace, "flush-metrics")${s}`,
+    `push(trace, "work")${s}`,
+    `${k.return} trace${s}`,
+  ]);
+
   const flakyFn = fmtBlock(cfg, `${k.fn} connect(try_num)`, [
     ...fmtBlock(cfg, `${k.if} try_num < 3`, [
       `${k.throw} "transient timeout"${s}`,
@@ -1018,17 +1034,27 @@ export function buildModernV34Example(cfg: LanguageConfig): string {
   ]);
 
   return [
-    cmt(cfg, `${cfg.name} v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers`),
+    cmt(cfg, `${cfg.name} v3.5 ergonomics: default params, destructuring, defer cleanup, ranges & ??/?.`),
     `${k.let} nums = 1..=6${s}`,
+    `${k.let} [first, _, third] = nums${s}`,
     `${k.let} label = len(nums) == 6 ? "inclusive" : "partial"${s}`,
-    `${k.print}("Range 1..=6 (" + label + "):", json_stringify(nums))${s}`,
+    `${k.print}("Range 1..=6 (" + label + "):", json_stringify(nums), "| picked:", first, third)${s}`,
+    '',
+    ...dsnFn,
+    `${k.print}("DSN:", build_dsn("db.internal"), "| Custom:", build_dsn("localhost", 5433, ${k.false}))${s}`,
     '',
     ...cfgCheck,
-    `${k.print}("Fallback port:", port_of({}), "| Configured:", port_of({ "server": { "port": 8080 } }))${s}`,
-    '',
     `${k.let} base_cfg = { "app": "${cfg.name}", "limits": { "retries": 2, "timeout": 1000 } }${s}`,
     `${k.let} merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "${cfg.version}" })${s}`,
-    `${k.print}("Merged pairs:", json_stringify(entries(merged["limits"])))${s}`,
+    `${k.let} { retries, timeout } = merged["limits"]${s}`,
+    `${k.let} pairs = []${s}`,
+    ...fmtBlock(cfg, `${k.for} [k_name, k_val] ${k.in} entries(merged["limits"])`, [
+      `push(pairs, ${interp('"{k_name}={k_val}"', 'str(k_name) + "=" + str(k_val)')})${s}`,
+    ]),
+    `${k.print}("Port:", port_of({}), "| Destructured:", retries, timeout, "| Pairs:", join(pairs, ", "))${s}`,
+    '',
+    ...cleanupFn,
+    `${k.print}("Defer LIFO:", json_stringify(run_task()))${s}`,
     '',
     ...flakyFn,
     `${k.print}("Retry:", retry(3, connect))${s}`,
@@ -1038,49 +1064,82 @@ export function buildModernV34Example(cfg: LanguageConfig): string {
 export function buildBackendApiExample(cfg: LanguageConfig): string {
   const k = cfg.keywords;
   const s = stmtEnd(cfg);
+  const canMiddleware = k.import !== 'use';
+
+  const headerMwFn = fmtBlock(cfg, `${k.fn} add_server_header(req, next)`, [
+    `${k.let} res = next(req)${s}`,
+    `${k.let} h = res.headers ?? {}${s}`,
+    `h["x-powered-by"] = "${cfg.name}-${cfg.version}"${s}`,
+    `res.headers = h${s}`,
+    `${k.return} res${s}`,
+  ]);
+
   const healthFn = fmtBlock(cfg, `${k.fn} on_health(req)`, [
     `${k.return} json_response(200, { "service": "${cfg.name}", "version": "${cfg.version}", "ok": ${k.true} })${s}`,
   ]);
-  const userFn = fmtBlock(cfg, `${k.fn} on_user(req)`, [
+
+  const authMwFn = fmtBlock(cfg, `${k.fn} require_jwt(req, next)`, [
     `${k.let} token = req?.headers?.authorization ?? ""${s}`,
     `${k.let} claims = jwt_verify(replace(token, "Bearer ", ""), "dev-secret")${s}`,
     ...fmtBlock(cfg, `${k.if} claims == ${k.null}`, [
       `${k.return} json_response(401, { "error": "unauthorized" })${s}`,
     ]),
-    `${k.return} json_response(200, { "id": req.params.id, "role": claims?.role ?? "member", "page": req?.query?.page ?? "1" })${s}`,
+    `req.user = claims${s}`,
+    `${k.return} next(req)${s}`,
+  ]);
+
+  const createUserFn = fmtBlock(cfg, `${k.fn} create_user(req)`, [
+    `${k.let} body = req.json ?? {}${s}`,
+    `${k.let} { ok, errors } = validate(body, { "email": { "type": "str", "required": ${k.true}, "contains": "@" }, "age": { "type": "int", "min": 18 } })${s}`,
+    ...fmtBlock(cfg, `${k.if} ${k.not} ok`, [
+      `${k.return} json_response(422, { "errors": errors })${s}`,
+    ]),
+    `${k.return} json_response(201, { "created": body.email, "by": req?.user?.role ?? "member" })${s}`,
+  ]);
+
+  const groupSetupFn = fmtBlock(cfg, `${k.fn} setup_v1(v1)`, [
+    ...(canMiddleware ? [`use(v1, require_jwt)${s}`] : []),
+    `route(v1, "POST", "/users", create_user)${s}`,
   ]);
 
   return [
-    cmt(cfg, `Backend REST API, HS256 JWT Auth & CLI flags in ${cfg.name}`),
+    cmt(cfg, `Backend REST API, Middleware, Route Groups, Schema Validation & JWT Auth in ${cfg.name}`),
     `${k.let} cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })${s}`,
     `${k.print}("CLI cmd:", cli.command, "port:", cli.flags.port)${s}`,
     '',
     `${k.let} app = router()${s}`,
+    ...(canMiddleware ? headerMwFn : []),
     ...healthFn,
-    ...userFn,
+    ...(canMiddleware ? authMwFn : []),
+    ...createUserFn,
+    ...groupSetupFn,
+    '',
+    ...(canMiddleware ? [`use(app, add_server_header)${s}`] : []),
     `route(app, "GET", "/health", on_health)${s}`,
-    `route(app, "GET", "/users/:id", on_user)${s}`,
+    `group(app, "/api/v1", setup_v1)${s}`,
     '',
     `${k.let} tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "dev-secret", 3600)${s}`,
-    `${k.let} res_ok = dispatch(app, { "method": "GET", "path": "/users/42?page=2", "headers": { "authorization": "Bearer " + tok } })${s}`,
-    `${k.let} res_401 = dispatch(app, { "method": "GET", "path": "/users/42" })${s}`,
-    `${k.print}("GET /users/42 ->", res_ok.status, res_ok.body)${s}`,
-    `${k.print}("No auth ->", res_401.status, res_401.body)${s}`,
+    `${k.let} ok_res = dispatch(app, "POST", "/api/v1/users", { "headers": { "authorization": "Bearer " + tok }, "body": json_stringify({ "email": "ada@kovrent.dev", "age": 29 }) })${s}`,
+    `${k.let} bad_res = dispatch(app, "POST", "/api/v1/users", { "headers": { "authorization": "Bearer " + tok }, "body": json_stringify({ "email": "invalid", "age": 15 }) })${s}`,
+    `${k.let} unauth_res = dispatch(app, "POST", "/api/v1/users")${s}`,
+    `${k.print}("POST /api/v1/users ->", ok_res.status, ok_res.body, ok_res?.headers?.["x-powered-by"] ?? "ok")${s}`,
+    `${k.print}("Validation fail ->", bad_res.status, bad_res.body)${s}`,
+    `${k.print}("No auth ->", unauth_res.status, unauth_res.body)${s}`,
   ].join('\n');
 }
 
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
   {
     id: 'backend_api',
-    title: 'Backend API & Auth',
-    description: 'HTTP router(), :params, HS256 jwt_sign/jwt_verify, dispatch(), and parse_args().',
+    title: 'Backend API, Middleware & Auth',
+    description: 'HTTP router(), use() middleware, group() prefixes, validate(), HS256 JWT, and parse_args().',
     build: buildBackendApiExample,
   },
   {
-    id: 'modern_v34',
-    title: 'v3.4 Modern Syntax',
-    description: 'Ranges (1..=6), null-safety (?., ??), ternary (? :), deep_merge, and retry().',
-    build: buildModernV34Example,
+    id: 'modern_v35',
+    title: 'v3.5 Modern Syntax',
+    description: 'Default params, destructuring, defer cleanup, ranges (1..=6), ??, ?., ternary, and retry().',
+    build: buildModernV35Example,
   },
   {
     id: 'replay_mocks',

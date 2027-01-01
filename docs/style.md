@@ -1,20 +1,33 @@
-# Kovrent v3.4 Style Guide
+# Kovrent v3.5 Style Guide
 
-Idiomatic patterns for clear, predictable `.kvt` programs.
+Idiomatic patterns for clear, predictable `.kvt` backend services and CLIs.
 
-## Modern v3.4 Ergonomics
+## Modern v3.5 Ergonomics
 
-- **Prefer inclusive (`..=`) and exclusive (`..`) ranges** over manual counter loops when generating sequences:
+- **Use default parameters** for configuration knobs instead of manual null checks:
+  ```kvt
+  fn build_dsn(host, port = 5432, tls = true) => (tls ? "postgres+tls" : "postgres") + "://{host}:{port}"
+  ```
+- **Destructure lists and maps cleanly** in bindings and loops (use `_` to skip slots):
+  ```kvt
+  let [first, _, third] = 1..=5
+  let { ok, errors } = validate(payload, rules)
+  for [k, v] in entries(merged_cfg) {
+    print(k, v)
+  }
+  ```
+- **Register resource teardown with `defer`** right after acquiring a handle; deferred statements execute LIFO when the scope returns or throws:
+  ```kvt
+  defer push(cleanup_log, "closed")
+  ```
+- **Prefer inclusive (`..=`) and exclusive (`..`) ranges** over manual counter loops:
   ```kvt
   let pages = 1..=5
   let indices = 0..len(items)
   ```
-- **Use optional chaining (`?.`) and null-coalescing (`??`)** instead of nested null checks:
+- **Use optional chaining (`?.`), null-coalescing (`??`), and ternary (`cond ? a : b`)**:
   ```kvt
   let port = cfg?.server?.port ?? 4000
-  ```
-- **Use ternary (`cond ? a : b`)** for concise single-expression branches:
-  ```kvt
   let badge = score >= 90 ? "pass" : "retry"
   ```
 - **Use pipelines (`|>`)** when chaining two or more list or string transformations:
@@ -25,13 +38,22 @@ Idiomatic patterns for clear, predictable `.kvt` programs.
     |> sum
   ```
 
-## Backend APIs, Auth & CLI Flags
+## Backend APIs, Middleware & Validation
 
-- **Use `router()`, `route()`, `dispatch()`, and `json_response()`** so handlers are pure functions testable in memory without opening a socket:
+- **Compose `use()` middleware and `group()` route prefixes** over `router()`, testable in-memory with `dispatch()`:
   ```kvt
   let app = router()
-  route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params.id }))
-  let res = dispatch(app, "GET", "/users/42")
+  group(app, "/api/v1", fn(v1) {
+    use(v1, fn(req, next) => next(req))
+    route(v1, "POST", "/users", fn(req) => json_response(201, req.json))
+  })
+  ```
+- **Validate JSON payloads declaratively with `validate(body, schema)`** before mutating state:
+  ```kvt
+  let { ok, errors } = validate(body, {
+    "email": { "type": "str", "required": true, "contains": "@" },
+    "age": { "type": "int", "min": 18 }
+  })
   ```
 - **Guard tokens with `jwt_sign` / `jwt_verify` and webhooks with `hmac_verify`**:
   ```kvt

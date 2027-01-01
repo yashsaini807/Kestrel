@@ -13,7 +13,7 @@ import {
   buildEffectsAndPropsExample,
   buildReplayMocksExample,
   buildEcosystemThreadsExample,
-  buildModernV34Example,
+  buildModernV35Example,
   buildBackendApiExample,
   sanitizeCli,
   sanitizeExtension,
@@ -40,7 +40,7 @@ export function buildPackageJson(config: LanguageConfig): string {
     },
     files: ['bin', 'examples', 'README.md', 'LANGUAGE_SPEC.md', 'PUBLISHING_GUIDE.md'],
     scripts: {
-      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext}`,
+      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext} && node ./bin/${cli}.mjs examples/backend_api.${ext} && node ./bin/${cli}.mjs examples/modern_v35.${ext}`,
       check: `node ./bin/${cli}.mjs --check examples/tic_tac_toe.${ext}`,
     },
     keywords: ['programming-language', 'compiler', 'interpreter', cli, ext],
@@ -460,7 +460,7 @@ function createRuntime() {
           const url = new URL(req.url || '/', \`http://localhost:\${port}\`);
           const reqObj = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body };
           const out = handler && handler.__kovrent_router
-            ? __dispatchRouter(handler, reqObj, (fn, rq) => fn(rq))
+            ? __dispatchRouter(handler, reqObj, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)))
             : handler(reqObj);
           if (out && typeof out === 'object' && !Array.isArray(out)) {
             const headers = { ...(out.headers && typeof out.headers === 'object' ? out.headers : {}) };
@@ -791,12 +791,24 @@ function createRuntime() {
     if (typeof handler !== 'function') throw new Error('route() expects (router, method, pattern, handlerFn).');
     return __addRoute(r, method, pattern, handler);
   });
+  env.set('use', (r, handler) => {
+    if (typeof handler !== 'function') throw new Error('use() expects (router, middlewareFn).');
+    return __addMiddleware(r, handler);
+  });
+  env.set('group', (r, prefix, setupFn) => __createGroup(r, prefix, setupFn, (fn, grp) => { if (typeof fn === 'function') fn(grp); }));
   env.set('json_response', (status, data, headers) => __jsonResponse(status, data, headers));
+  env.set('text_response', (status, text, headers) => __textResponse(status, text, headers));
+  env.set('html_response', (status, html, headers) => __htmlResponse(status, html, headers));
+  env.set('validate', (data, schema) => __validatePayload(data, schema));
+  env.set('url_encode', (text) => __urlEncode(text));
+  env.set('url_decode', (text) => __urlDecode(text));
+  env.set('query_parse', (qs) => __queryParse(qs));
+  env.set('query_stringify', (obj) => __queryStringify(obj));
   env.set('dispatch', (r, a, b, c) => {
     const req = typeof a === 'string' && typeof b === 'string'
       ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
       : a;
-    return __dispatchRouter(r, req, (fn, rq) => fn(rq));
+    return __dispatchRouter(r, req, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
   });
   env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
   env.set('parallel_map', (list, fn) => {
@@ -914,9 +926,31 @@ function parseProgram(source) {
   function parseParams() {
     expectP('(');
     const ps = [];
-    if (!checkP(')')) { do { const name = adv().lexeme; const typeAnn = skipType(); ps.push({ name, typeAnn }); } while (matchP(',')); }
+    if (!checkP(')')) {
+      do {
+        if (checkP(')')) break;
+        const name = adv().lexeme;
+        const typeAnn = skipType();
+        const defaultValue = matchOp('=') ? parseExpr() : null;
+        ps.push({ name, typeAnn, defaultValue });
+      } while (matchP(','));
+    }
     expectP(')');
     return ps;
+  }
+
+  function parseBindingPattern() {
+    if (matchP('[')) {
+      const names = [];
+      if (!checkP(']')) { do { if (checkP(']')) break; names.push(adv().lexeme); } while (matchP(',')); }
+      expectP(']');
+      return { kind: 'ListPat', names };
+    }
+    expectP('{');
+    const keys = [];
+    if (!checkP('}')) { do { if (checkP('}')) break; keys.push(adv().lexeme); } while (matchP(',')); }
+    expectP('}');
+    return { kind: 'MapPat', keys };
   }
 
   function parseNeedsClause() {
@@ -961,6 +995,12 @@ function parseProgram(source) {
   function parseStmt() {
     skipNL();
     if (matchKw('let')) {
+      if (checkP('[') || checkP('{')) {
+        const pattern = parseBindingPattern();
+        matchOp('=');
+        const init = parseExpr(); matchP(';'); skipNL();
+        return { kind: 'DestructLet', pattern, init };
+      }
       const name = adv().lexeme; const typeAnn = skipType(); matchOp('=');
       const init = parseExpr(); matchP(';'); skipNL();
       return { kind: 'Let', name, typeAnn, init };
@@ -995,11 +1035,19 @@ function parseProgram(source) {
       return { kind: 'If', branches, elseBody };
     }
     if (matchKw('for')) {
-      const v = adv().lexeme; matchKw('in');
+      let v = '_';
+      let pattern = null;
+      if (checkP('[') || checkP('{')) {
+        pattern = parseBindingPattern();
+        v = pattern.kind === 'ListPat' ? (pattern.names[0] ?? '_') : (pattern.keys[0] ?? '_');
+      } else {
+        v = adv().lexeme;
+      }
+      matchKw('in');
       const iter = parseExpr(); const body = parseBlock();
       if (CONFIG.blockStyle === 'keywords') matchKw('end');
       skipNL();
-      return { kind: 'For', v, iter, body };
+      return { kind: 'For', v, pattern, iter, body };
     }
     if (matchKw('while')) {
       const test = parseExpr(); const body = parseBlock();
@@ -1039,6 +1087,33 @@ function parseProgram(source) {
       if (CONFIG.blockStyle === 'keywords') matchKw('end');
       skipNL();
       return { kind: 'Try', tryBody, catchVar, catchBody, finallyBody };
+    }
+    if (
+      peek().kind === 'IDENT' &&
+      peek().lexeme === 'defer' &&
+      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek(1).lexeme)) &&
+      !(peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(peek(1).lexeme))
+    ) {
+      adv();
+      let bodyStmt;
+      if (matchKw('print')) {
+        const args = [];
+        if (matchP('(')) { if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); }
+        else if (peek().kind !== 'NEWLINE' && peek().kind !== 'EOF' && !checkP(';')) { do { args.push(parseExpr()); } while (matchP(',')); }
+        matchP(';'); skipNL();
+        bodyStmt = { kind: 'Print', args };
+      } else {
+        const dexpr = parseExpr();
+        if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+          const op = adv().lexeme;
+          const val = parseExpr(); matchP(';'); skipNL();
+          bodyStmt = { kind: 'Assign', target: dexpr, op, val };
+        } else {
+          matchP(';'); skipNL();
+          bodyStmt = { kind: 'Expr', expr: dexpr };
+        }
+      }
+      return { kind: 'Defer', body: bodyStmt };
     }
     const expr = parseExpr();
     if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
@@ -1084,7 +1159,10 @@ function parseProgram(source) {
       if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
       else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
-      else if (matchOp('?.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
+      else if (matchOp('?.')) {
+        if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx, optional: true }; }
+        else { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
+      }
       else break;
     }
     return e;
@@ -1122,8 +1200,9 @@ function parseProgram(source) {
   return body;
 }
 
-function transpile(stmts, lvl = 0) {
+function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
   const pad = '  '.repeat(lvl);
+  const declKw = topVar ? 'var' : 'let';
   const emitE = (e) => {
     if (e.kind === 'Lit') return JSON.stringify(e.v);
     if (e.kind === 'Str') return CONFIG.stringInterpolation && e.v.includes('{')
@@ -1154,34 +1233,61 @@ function transpile(stmts, lvl = 0) {
       return '(' + emitE(e.l) + ' ' + op + ' ' + emitE(e.r) + ')';
     }
     if (e.kind === 'Call') return emitE(e.fn) + '(' + e.args.map(emitE).join(', ') + ')';
-    if (e.kind === 'Idx') return emitE(e.tgt) + '[' + emitE(e.idx) + ']';
+    if (e.kind === 'Idx') return e.optional ? '(' + emitE(e.tgt) + '?.[' + emitE(e.idx) + '] ?? null)' : emitE(e.tgt) + '[' + emitE(e.idx) + ']';
     if (e.kind === 'Mem') return e.optional ? '(' + emitE(e.tgt) + '?.' + e.prop + ' ?? null)' : emitE(e.tgt) + '.' + e.prop;
-    if (e.kind === 'FnExpr') return '(' + e.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') => {\\n' + transpile(e.body, lvl + 1) + '\\n' + pad + '}';
+    if (e.kind === 'FnExpr') return '(' + emitPs(e.params) + ') => {\\n' + emitDeferBlock(e.body, lvl + 1) + '\\n' + pad + '}';
     return 'null';
   };
+  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
+  const emitPat = (pat) => pat.kind === 'ListPat'
+    ? '[' + pat.names.map((n) => (n === '_' ? '' : n + ' = null')).join(', ') + ']'
+    : '{ ' + pat.keys.filter((k) => k !== '_').map((k) => k + ' = null').join(', ') + ' }';
+  const hasDefer = (list) => {
+    for (const st of list) {
+      if (st.kind === 'Defer') return true;
+      if (st.kind === 'If' && ((st.branches || []).some((b) => hasDefer(b.body)) || (st.elseBody && hasDefer(st.elseBody)))) return true;
+      if ((st.kind === 'For' || st.kind === 'While') && hasDefer(st.body)) return true;
+      if (st.kind === 'Try' && (hasDefer(st.tryBody) || (st.catchBody && hasDefer(st.catchBody)) || (st.finallyBody && hasDefer(st.finallyBody)))) return true;
+    }
+    return false;
+  };
+  const emitDeferBlock = (list, l) => {
+    const p = '  '.repeat(l);
+    if (!hasDefer(list)) return transpile(list, l, false, false);
+    if (l === 0) {
+      const fns = list.filter((st) => st.kind === 'Fn');
+      const rest = list.filter((st) => st.kind !== 'Fn');
+      const fnCode = fns.length ? transpile(fns, 0, false, false) + '\\n' : '';
+      return fnCode + 'var __defers = [];\\ntry {\\n' + transpile(rest, 1, false, true) + '\\n} finally {\\n  while (__defers.length > 0) __defers.pop()();\\n}';
+    }
+    return p + 'const __defers = [];\\n' + p + 'try {\\n' + transpile(list, l + 1, false, false) + '\\n' + p + '} finally {\\n' + p + '  while (__defers.length > 0) __defers.pop()();\\n' + p + '}';
+  };
+  if (topWrap && hasDefer(stmts)) return emitDeferBlock(stmts, lvl);
   return stmts.map((s) => {
-    if (s.kind === 'Let') return pad + 'let ' + s.name + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'Let') return pad + declKw + ' ' + s.name + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'DestructLet') return pad + declKw + ' ' + emitPat(s.pattern) + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'Defer') return pad + '__defers.push(() => { ' + transpile([s.body], 0, false, false).trim() + ' });';
     if (s.kind === 'Assign') return pad + emitE(s.target) + ' ' + s.op + ' ' + emitE(s.val) + ';';
-    if (s.kind === 'Fn') return pad + 'function ' + s.name + '(' + s.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') {\\n' + transpile(s.body, lvl + 1) + '\\n' + pad + '}';
+    if (s.kind === 'Fn') return pad + 'function ' + s.name + '(' + emitPs(s.params) + ') {\\n' + emitDeferBlock(s.body, lvl + 1) + '\\n' + pad + '}';
     if (s.kind === 'Class') {
-      const ms = s.methods.map((m) => '  ' + pad + (m.name === 'init' ? 'constructor' : m.name) + '(' + m.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') {\\n' + transpile(m.body, lvl + 2) + '\\n  ' + pad + '}').join('\\n\\n');
-      return pad + 'class ' + s.name + ' {\\n' + ms + '\\n' + pad + '}';
+      const ms = s.methods.map((m) => '  ' + pad + (m.name === 'init' ? 'constructor' : m.name) + '(' + emitPs(m.params) + ') {\\n' + emitDeferBlock(m.body, lvl + 2) + '\\n  ' + pad + '}').join('\\n\\n');
+      return topVar ? pad + 'var ' + s.name + ' = class ' + s.name + ' {\\n' + ms + '\\n' + pad + '};' : pad + 'class ' + s.name + ' {\\n' + ms + '\\n' + pad + '}';
     }
     if (s.kind === 'If') {
-      const head = s.branches.map((b, idx) => (idx === 0 ? pad + 'if (' : pad + '} else if (') + emitE(b.test) + ') {\\n' + transpile(b.body, lvl + 1)).join('\\n');
-      return head + (s.elseBody ? '\\n' + pad + '} else {\\n' + transpile(s.elseBody, lvl + 1) : '') + '\\n' + pad + '}';
+      const head = s.branches.map((b, idx) => (idx === 0 ? pad + 'if (' : pad + '} else if (') + emitE(b.test) + ') {\\n' + transpile(b.body, lvl + 1, false)).join('\\n');
+      return head + (s.elseBody ? '\\n' + pad + '} else {\\n' + transpile(s.elseBody, lvl + 1, false) : '') + '\\n' + pad + '}';
     }
-    if (s.kind === 'For') return pad + 'for (const ' + s.v + ' of ' + emitE(s.iter) + ') {\\n' + transpile(s.body, lvl + 1) + '\\n' + pad + '}';
-    if (s.kind === 'While') return pad + 'while (' + emitE(s.test) + ') {\\n' + transpile(s.body, lvl + 1) + '\\n' + pad + '}';
+    if (s.kind === 'For') return pad + 'for (const ' + (s.pattern ? emitPat(s.pattern) : s.v) + ' of ' + emitE(s.iter) + ') {\\n' + transpile(s.body, lvl + 1, false) + '\\n' + pad + '}';
+    if (s.kind === 'While') return pad + 'while (' + emitE(s.test) + ') {\\n' + transpile(s.body, lvl + 1, false) + '\\n' + pad + '}';
     if (s.kind === 'Return') return pad + 'return' + (s.val ? ' ' + emitE(s.val) : '') + ';';
     if (s.kind === 'Print') return pad + 'console.log(' + s.args.map(emitE).join(', ') + ');';
     if (s.kind === 'Break') return pad + 'break;';
     if (s.kind === 'Continue') return pad + 'continue;';
     if (s.kind === 'Throw') return pad + 'throw ' + emitE(s.val) + ';';
     if (s.kind === 'Try') {
-      let out = pad + 'try {\\n' + transpile(s.tryBody, lvl + 1) + '\\n' + pad + '}';
-      if (s.catchBody) out += ' catch' + (s.catchVar ? ' (' + s.catchVar + ')' : '') + ' {\\n' + transpile(s.catchBody, lvl + 1) + '\\n' + pad + '}';
-      if (s.finallyBody) out += ' finally {\\n' + transpile(s.finallyBody, lvl + 1) + '\\n' + pad + '}';
+      let out = pad + 'try {\\n' + transpile(s.tryBody, lvl + 1, false) + '\\n' + pad + '}';
+      if (s.catchBody) out += ' catch' + (s.catchVar ? ' (' + s.catchVar + ')' : '') + ' {\\n' + transpile(s.catchBody, lvl + 1, false) + '\\n' + pad + '}';
+      if (s.finallyBody) out += ' finally {\\n' + transpile(s.finallyBody, lvl + 1, false) + '\\n' + pad + '}';
       return out;
     }
     if (s.kind === 'Import') return pad + '// import ' + JSON.stringify(s.path);
@@ -1203,6 +1309,16 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     throw new Error(\`Cannot assign undeclared "\${name}"\`);
   };
   const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : rhs;
+  const deferStacks = [[]];
+  const bindPattern = (pat, val, targetEnv) => {
+    if (pat.kind === 'ListPat') {
+      if (!Array.isArray(val)) throw new Error(\`Cannot array-destructure value of type "\${typeof val}".\`);
+      pat.names.forEach((n, i) => { if (n !== '_') targetEnv.set(n, i < val.length ? val[i] : null); });
+      return;
+    }
+    if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error(\`Cannot map-destructure value of type "\${typeof val}".\`);
+    pat.keys.forEach((k) => { if (k !== '_') targetEnv.set(k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null); });
+  };
 
   const makeFn = (params, body, env, selfObj, returnType, fnName = 'fn', requires = null, ensures = null) => (...args) => {
     const local = new Map(); local.__parent = env;
@@ -1210,7 +1326,8 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     params.forEach((p, idx) => {
       const pname = typeof p === 'string' ? p : p.name;
       const ptype = typeof p === 'string' ? null : p.typeAnn;
-      const val = args[idx] ?? null;
+      const pdef = typeof p === 'string' ? null : p.defaultValue;
+      const val = (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
       checkType(val, ptype, \`parameter "\${pname}" of \${fnName}()\`);
       local.set(pname, val);
     });
@@ -1222,13 +1339,23 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const pe = new Map(); pe.__parent = local; pe.set('result', retVal);
       if (!evalE(ensures, pe)) throw new Error(\`Postcondition (ensures) failed for \${fnName}() with result \${JSON.stringify(retVal)}.\`);
     };
-    try { for (const b of body) evalS(b, local); } catch (sig) {
-      if (sig instanceof ReturnSig) {
-        checkType(sig.value, returnType, \`return value of \${fnName}()\`);
-        checkPost(sig.value);
-        return sig.value;
-      }
-      throw sig;
+    const fnDefers = [];
+    deferStacks.push(fnDefers);
+    let retVal = null, hasRet = false, caughtErr = null, hasErr = false;
+    try {
+      for (const b of body) evalS(b, local);
+    } catch (sig) {
+      if (sig instanceof ReturnSig) { retVal = sig.value; hasRet = true; }
+      else { caughtErr = sig; hasErr = true; }
+    } finally {
+      try { while (fnDefers.length > 0) fnDefers.pop()(); }
+      finally { deferStacks.pop(); }
+    }
+    if (hasErr) throw caughtErr;
+    if (hasRet) {
+      checkType(retVal, returnType, \`return value of \${fnName}()\`);
+      checkPost(retVal);
+      return retVal;
     }
     if (returnType && returnType !== 'void' && returnType !== 'any' && returnType !== 'null') {
       checkType(null, returnType, \`return value of \${fnName}()\`);
@@ -1243,6 +1370,15 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       checkType(v, s.typeAnn, \`variable "\${s.name}"\`);
       env.set(s.name, v);
       return v;
+    }
+    if (s.kind === 'DestructLet') {
+      const v = evalE(s.init, env);
+      bindPattern(s.pattern, v, env);
+      return v;
+    }
+    if (s.kind === 'Defer') {
+      deferStacks[deferStacks.length - 1].push(() => { evalS(s.body, env); });
+      return null;
     }
     if (s.kind === 'Assign') {
       const rhs = evalE(s.val, env);
@@ -1260,7 +1396,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
       try {
         const ps = (s.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kovrentJsSource = \`function (\${ps}) {\\n\${transpile(s.body, 1)}\\n}\`;
+        fn.__kovrentJsSource = \`function (\${ps}) {\\n\${transpile(s.body, 1, false)}\\n}\`;
       } catch { /* non-transpilable closure */ }
       env.set(s.name, fn);
       return fn;
@@ -1285,9 +1421,11 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'For') {
+      const loopEnv = new Map(); loopEnv.__parent = env;
       for (const item of evalE(s.iter, env)) {
-        env.set(s.v, item);
-        try { for (const b of s.body) evalS(b, env); } catch (sig) { if (sig instanceof BreakSig) break; if (sig instanceof ContSig) continue; throw sig; }
+        if (s.pattern) bindPattern(s.pattern, item, loopEnv);
+        else loopEnv.set(s.v, item);
+        try { for (const b of s.body) evalS(b, loopEnv); } catch (sig) { if (sig instanceof BreakSig) break; if (sig instanceof ContSig) continue; throw sig; }
       }
       return null;
     }
@@ -1393,7 +1531,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
     }
     if (e.kind === 'Call') return evalE(e.fn, env)(...e.args.map((a) => evalE(a, env)));
-    if (e.kind === 'Idx') return evalE(e.tgt, env)[evalE(e.idx, env)];
+    if (e.kind === 'Idx') { const t = evalE(e.tgt, env); if (e.optional && (t === null || t === undefined)) return null; const v = t[evalE(e.idx, env)]; return e.optional && v === undefined ? null : v; }
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
       if (e.optional && (t === null || t === undefined)) return null;
@@ -1413,7 +1551,11 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
   }
 
   let last = null;
-  for (const s of stmts) last = evalS(s, globalEnv);
+  try {
+    for (const s of stmts) last = evalS(s, globalEnv);
+  } finally {
+    while (deferStacks[0].length > 0) deferStacks[0].pop()();
+  }
   return last;
 }
 
@@ -1569,12 +1711,16 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
-    else if (e.kind === 'FnExpr') (e.body || []).forEach((s) => scanS(s, effs, calls));
+    else if (e.kind === 'FnExpr') {
+      (e.params || []).forEach((p) => { if (p && p.defaultValue) scanE(p.defaultValue, effs, calls); });
+      (e.body || []).forEach((s) => scanS(s, effs, calls));
+    }
   };
   const scanS = (s, effs, calls) => {
     if (!s || typeof s !== 'object') return;
     if (s.kind === 'Print') { effs.add('io'); (s.args || []).forEach((a) => scanE(a, effs, calls)); }
-    else if (s.kind === 'Let') scanE(s.init, effs, calls);
+    else if (s.kind === 'Let' || s.kind === 'DestructLet') scanE(s.init, effs, calls);
+    else if (s.kind === 'Defer') scanS(s.body, effs, calls);
     else if (s.kind === 'Assign') { scanE(s.target, effs, calls); scanE(s.val, effs, calls); }
     else if (s.kind === 'Return' && s.val) scanE(s.val, effs, calls);
     else if (s.kind === 'Throw') scanE(s.val, effs, calls);
@@ -1595,6 +1741,7 @@ function analyzeEffectsCli(stmts) {
   stmts.forEach((st) => scanS(st, progEffs, progCalls));
   for (const fn of fnDefs) {
     const fe = new Set(), fc = new Set();
+    (fn.params || []).forEach((p) => { if (p && p.defaultValue) scanE(p.defaultValue, fe, fc); });
     fn.body.forEach((st) => scanS(st, fe, fc));
     fnEffs.set(fn.name, fe); fnCalls.set(fn.name, fc);
   }
@@ -1900,14 +2047,17 @@ const unique = (xs) => Array.from(new Set(xs));
 const json_parse = JSON.parse, json_stringify = (v, indent) => JSON.stringify(v, null, indent);
 const sha256 = (t) => __sha256Hex(t ?? ''), hmac_sha256 = (k, t) => __hmacSha256Hex(k ?? '', t ?? ''), hmac_verify = (k, p, s) => __hmacVerifyHex(k ?? '', p ?? '', s ?? '');
 const jwt_sign = (p, s, ttl) => __jwtSign(p, s ?? '', ttl), jwt_verify = (t, s) => __jwtVerify(t ?? '', s ?? '');
-const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), json_response = (st, d, h) => __jsonResponse(st, d, h), dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq) => fn(rq));
+const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), use = (r, h) => __addMiddleware(r, h), group = (r, p, fn) => __createGroup(r, p, fn, (f, g) => { if (typeof f === 'function') f(g); });
+const json_response = (st, d, h) => __jsonResponse(st, d, h), text_response = (st, t, h) => __textResponse(st, t, h), html_response = (st, t, h) => __htmlResponse(st, t, h);
+const validate = (d, s) => __validatePayload(d, s), url_encode = (t) => __urlEncode(t), url_decode = (t) => __urlDecode(t), query_parse = (q) => __queryParse(q), query_stringify = (o) => __queryStringify(o);
+const dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
 const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
 const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
 const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
 const parse_args = (a, d) => Array.isArray(a) ? __parseArgs(a, d) : __parseArgs(process.argv.slice(2), a);
-const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
+const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q, nextFn) => (nextFn ? fn(q, nextFn) : fn(q))) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
 const cpu_count = () => Math.max(1, (os.cpus() || []).length);
 const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
 const parallel_map = (list, fn) => {
@@ -2003,23 +2153,25 @@ ${kwRows}
 
 \`\`\`ebnf
 program     = { statement } EOF ;
-statement   = var_decl | fn_decl | class_decl | if_stmt | for_stmt
-            | while_stmt | return_stmt | print_stmt | break_stmt
-            | continue_stmt | assign_stmt | expr_stmt ;
+statement   = var_decl | destruct_decl | fn_decl | class_decl | if_stmt
+            | for_stmt | while_stmt | defer_stmt | return_stmt | print_stmt
+            | break_stmt | continue_stmt | assign_stmt | expr_stmt ;
 
-var_decl    = "${k.let}" IDENT [ ":" type ] "=" expr ;
-fn_decl     = "${k.fn}" IDENT "(" [ params ] ")" [ "->" type ] block ;
-if_stmt     = "${k.if}" expr block { "${k.elif}" expr block } [ "${k.else}" block ] ;
-for_stmt    = "${k.for}" IDENT "${k.in}" expr block ;
-while_stmt  = "${k.while}" expr block ;
-return_stmt = "${k.return}" [ expr ] ;
-print_stmt  = "${k.print}" ( "(" args ")" | args ) ;
-expr        = pipe ;
-pipe        = ternary { "|>" ternary } ;
-ternary     = coalesce [ "?" expr ":" ternary ] ;
-coalesce    = or_expr { "??" or_expr } ;
-range       = add_expr [ ( ".." | "..=" ) add_expr ] ;
-optional    = postfix "?." IDENT ;
+var_decl      = "${k.let}" IDENT [ ":" type ] "=" expr ;
+destruct_decl = "${k.let}" ( "[" id_list "]" | "{" id_list "}" ) "=" expr ;
+fn_decl       = "${k.fn}" IDENT "(" [ params ] ")" [ "->" type ] block ;
+if_stmt       = "${k.if}" expr block { "${k.elif}" expr block } [ "${k.else}" block ] ;
+for_stmt      = "${k.for}" ( IDENT | "[" id_list "]" | "{" id_list "}" ) "${k.in}" expr block ;
+while_stmt    = "${k.while}" expr block ;
+defer_stmt    = "defer" ( print_stmt | assign_stmt | expr_stmt ) ;
+return_stmt   = "${k.return}" [ expr ] ;
+print_stmt    = "${k.print}" ( "(" args ")" | args ) ;
+expr          = pipe ;
+pipe          = ternary { "|>" ternary } ;
+ternary       = coalesce [ "?" expr ":" ternary ] ;
+coalesce      = or_expr { "??" or_expr } ;
+range         = add_expr [ ( ".." | "..=" ) add_expr ] ;
+optional      = postfix "?." IDENT ;
 \`\`\`
 
 ## Standard Library
@@ -2034,7 +2186,7 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
   const api = buildBackendApiExample(config);
-  const v34 = buildModernV34Example(config);
+  const v35 = buildModernV35Example(config);
 
   return `# ${config.name} v${config.version}
 
@@ -2042,7 +2194,8 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
 
 Built for **${positioning.audience}**. ${positioning.differentiator}
 
-- **HTTP Router & Auth built in:** \`router()\`, \`route()\`, \`json_response()\`, \`dispatch()\`, \`serve()\`, HS256 \`jwt_sign\`/\`jwt_verify\`, and \`hmac_verify()\`.
+- **HTTP Router, Middleware & Validation:** \`router()\`, \`use()\` middleware pipelines, \`group()\` route prefixes, \`validate()\` schema checks, \`json_response()\` / \`text_response()\` / \`html_response()\`, HS256 \`jwt_sign\`/\`jwt_verify\`, and \`hmac_verify()\`.
+- **Clean Service Ergonomics:** Default parameters, \`let [a, b]\` & \`let { k }\` destructuring (plus \`for [k, v] in entries(...)\`), and Go-style LIFO \`defer\` resource cleanup.
 - **Concurrent Workers & CLI Flags:** Multi-core \`worker_threads\` via \`parallel_map()\`, zero-config \`parse_args()\`, and single-file executables via \`${cli} build\`.
 - **Effects, Contracts & Mocks:** \`needs pure\`, \`requires\`, \`ensures\`, \`with_mock()\` service sandboxing, and \`--record\` / \`--replay\`.
 - **${STDLIB_ENTRIES.length} built-ins, JS & WASM:** Transpile to ES2022 JS (\`--compile\`), compile math to \`.wasm\` (\`--wasm\`), or launch LSP (\`${cli} lsp\`).
@@ -2055,20 +2208,20 @@ Requires **Node.js 18+** with zero external dependencies:
 npm install -g ${cli}
 # or run directly from this folder:
 node ./bin/${cli}.mjs examples/backend_api.${ext}
-node ./bin/${cli}.mjs examples/modern_v34.${ext}
+node ./bin/${cli}.mjs examples/modern_v35.${ext}
 npm test
 \`\`\`
 
-## Backend API & Auth (\`backend_api.${ext}\`)
+## Backend API, Middleware & Validation (\`backend_api.${ext}\`)
 
 \`\`\`${ext}
 ${api}
 \`\`\`
 
-## Modern Syntax (\`modern_v34.${ext}\`)
+## Modern Syntax (\`modern_v35.${ext}\`)
 
 \`\`\`${ext}
-${v34}
+${v35}
 \`\`\`
 
 ## CLI Commands
@@ -2645,7 +2798,7 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
     { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
     { path: `examples/backend_api.${ext}`, content: buildBackendApiExample(config), language: 'code' },
-    { path: `examples/modern_v34.${ext}`, content: buildModernV34Example(config), language: 'code' },
+    { path: `examples/modern_v35.${ext}`, content: buildModernV35Example(config), language: 'code' },
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
     { path: `examples/fibonacci.${ext}`, content: buildFibonacciExample(config), language: 'code' },
     { path: `examples/tic_tac_toe.${ext}`, content: buildTicTacToeExample(config), language: 'code' },
@@ -2687,12 +2840,15 @@ This guide helps AI coding agents write, check, and verify ${config.name} progra
 - Functions: \`${k.fn} add(a: int, b: int) -> int { ${k.return} a + b }\`
 - Arrow functions: \`${k.fn} double(x) => x * 2\`
 - Pipelines: \`[1, 2, 3] |> map_fn |> sum\`
+- Default parameters & destructuring: \`${k.fn} connect(host, port = 5432)\`, \`${k.let} [a, _] = pair\`, \`${k.let} { ok, errors } = res\`, \`${k.for} [k, v] ${k.in} entries(m)\`
+- Resource cleanup: \`defer cleanup_fn()\` runs LIFO when enclosing scope exits (function return, throw, or script end)
 - Assertions: \`expect(actual, expected, message?)\`
 - Isolated tests: \`test_case("name", test_fn)\`
 - Property tests with automatic shrinking: \`prop_test("name", "int"|"nat"|"str"|"list_int", predicate_fn, runs?)\`
 
 ## Backend Services & CLI Built-ins
-- Routing & responses: \`router()\`, \`route(app, method, pattern, handler)\`, \`dispatch(app, method, url, headers?, body?)\`, \`json_response(status, data, headers?)\`, \`serve(port, app)\`
+- Routing, middleware & responses: \`router()\`, \`use(app, fn(req, next))\`, \`group(app, prefix, fn(sub))\`, \`route(app, method, pattern, handler)\`, \`dispatch(app, method, url, opts?)\`, \`json_response(status, data, headers?)\`, \`text_response(status, text, headers?)\`, \`html_response(status, html, headers?)\`, \`serve(port, app)\`
+- Validation & URLs: \`validate(data, schema)\`, \`url_encode(s)\`, \`url_decode(s)\`, \`query_parse(q)\`, \`query_stringify(map)\`
 - Auth & webhooks: \`jwt_sign(claims, secret, ttl_secs?)\`, \`jwt_verify(token, secret)\`, \`hmac_verify(secret, payload, sig_hex)\`
 - CLI & resilience: \`parse_args(args?)\`, \`parallel_map(items, worker_fn)\`, \`retry(attempts, fn)\`
 

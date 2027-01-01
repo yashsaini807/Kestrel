@@ -11,19 +11,23 @@ interface OverviewViewProps {
   onNavigate: (view: 'docs' | 'install') => void;
 }
 
-const HERO_SNIPPET = `// Kovrent: backend API router, HS256 auth & pipelines
+const HERO_SNIPPET = `// Kovrent: backend API router, middleware & destructuring
 let app = router()
 
-fn health(req) => json_response(200, { "status": "ok", "ver": "3.4" })
+use(app, fn(req, next) {
+  let res = next(req)
+  return res
+})
+
 fn user_show(req) {
+  let { id } = req.params
   let role = req?.headers?.role ?? "member"
-  return json_response(200, { "id": req.params.id, "role": role })
+  return json_response(200, { "id": id, "role": role, "ver": "3.5" })
 }
 
-route(app, "GET", "/health", health)
 route(app, "GET", "/users/:id", user_show)
 
-let res = dispatch(app, { "method": "GET", "path": "/users/42" })
+let res = dispatch(app, "GET", "/users/42")
 print("Status:", res.status, "| Body:", res.body)`;
 
 type CompareTopic = 'api' | 'workers' | 'testing';
@@ -134,8 +138,8 @@ def test_charge():
 const PILLARS = [
   {
     num: '01.',
-    title: 'Built-in HTTP router, JWT auth & KV store',
-    body: 'Define REST endpoints with router(), route(), and json_response(), verify HS256 JWTs and webhook HMACs, and persist state cleanly in .kovrent-db/ with zero external packages.',
+    title: 'HTTP router, middleware, validation & JWT auth',
+    body: 'Compose use() middleware and group() prefixes, validate payloads with validate(), verify HS256 JWTs and webhook HMACs, and persist state in .kovrent-db/ with zero packages.',
   },
   {
     num: '02.',
@@ -144,13 +148,13 @@ const PILLARS = [
   },
   {
     num: '03.',
-    title: 'Pure effects, contracts & service mocks',
-    body: 'Enforce purity with needs pure, validate pre/postconditions via requires/ensures, and test endpoints or DB handlers in-memory using dispatch() and with_mock().',
+    title: 'Pure effects, contracts, defer & service mocks',
+    body: 'Enforce purity with needs pure, guard invariants via requires/ensures, run LIFO cleanup with defer, and test endpoints in-memory using dispatch() and with_mock().',
   },
   {
     num: '04.',
     title: 'Go-like simplicity targeting JS & WebAssembly',
-    body: 'Keep readable curly braces, ranges (1..=6), and null-safety (?. / ??) while compiling straight to V8 ES2022 JavaScript or pure-numeric WebAssembly 1.0 (.wasm).',
+    body: 'Default params, destructuring ([a, b] / { k }), ranges (1..=6), and null-safety (?. / ??) compiling straight to V8 ES2022 JavaScript or WebAssembly 1.0 (.wasm).',
   },
 ];
 

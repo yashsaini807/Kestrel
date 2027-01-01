@@ -80,16 +80,22 @@ export interface Token {
   col: number;
 }
 
+export type BindingPattern =
+  | { kind: 'ListPat'; names: string[] }
+  | { kind: 'MapPat'; keys: string[] };
+
 export type Stmt =
   | { kind: 'VarDecl'; name: string; typeAnn?: string; init: Expr; line: number; col: number }
+  | { kind: 'DestructDecl'; pattern: BindingPattern; init: Expr; line: number; col: number }
   | { kind: 'Assign'; target: Expr; op: string; value: Expr; line: number; col: number }
   | { kind: 'FnDecl'; name: string; params: Param[]; returnType?: string; declaredEffects?: EffectKind[] | null; requires?: Expr | null; ensures?: Expr | null; body: Stmt[]; line: number; col: number }
   | { kind: 'ClassDecl'; name: string; methods: FnStmt[]; line: number; col: number }
   | { kind: 'If'; branches: { test: Expr; body: Stmt[] }[]; elseBody: Stmt[] | null; line: number; col: number }
-  | { kind: 'For'; varName: string; iterable: Expr; body: Stmt[]; line: number; col: number }
+  | { kind: 'For'; varName: string; pattern?: BindingPattern; iterable: Expr; body: Stmt[]; line: number; col: number }
   | { kind: 'While'; test: Expr; body: Stmt[]; line: number; col: number }
   | { kind: 'Return'; value: Expr | null; line: number; col: number }
   | { kind: 'Print'; args: Expr[]; line: number; col: number }
+  | { kind: 'Defer'; body: Stmt; line: number; col: number }
   | { kind: 'Break'; line: number; col: number }
   | { kind: 'Continue'; line: number; col: number }
   | { kind: 'Try'; tryBody: Stmt[]; catchVar: string | null; catchBody: Stmt[] | null; finallyBody: Stmt[] | null; line: number; col: number }
@@ -102,6 +108,7 @@ export type FnStmt = Extract<Stmt, { kind: 'FnDecl' }>;
 export interface Param {
   name: string;
   typeAnn?: string;
+  defaultValue?: Expr;
 }
 
 export interface Program {
@@ -120,7 +127,7 @@ export type Expr =
   | { kind: 'Unary'; op: string; operand: Expr; line: number; col: number }
   | { kind: 'Binary'; op: string; left: Expr; right: Expr; line: number; col: number }
   | { kind: 'Call'; callee: Expr; args: Expr[]; line: number; col: number }
-  | { kind: 'Index'; target: Expr; index: Expr; line: number; col: number }
+  | { kind: 'Index'; target: Expr; index: Expr; optional?: boolean; line: number; col: number }
   | { kind: 'Member'; target: Expr; prop: string; optional?: boolean; line: number; col: number }
   | { kind: 'Ternary'; test: Expr; consequent: Expr; alternate: Expr; line: number; col: number }
   | { kind: 'List'; elements: Expr[]; line: number; col: number }

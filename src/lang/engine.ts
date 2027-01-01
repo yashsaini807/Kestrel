@@ -1,4 +1,5 @@
 import type {
+  BindingPattern,
   DiagnosticError,
   EffectKind,
   EffectReport,
@@ -26,8 +27,17 @@ import {
   parseCliArgs,
   createHttpRouter,
   registerHttpRoute,
+  registerHttpMiddleware,
+  createRouteGroup,
   makeJsonResponse,
+  makeTextResponse,
+  makeHtmlResponse,
   dispatchHttpRouter,
+  urlEncodeStr,
+  urlDecodeStr,
+  queryParseMap,
+  queryStringifyMap,
+  validatePayload,
 } from './crypto';
 
 class LangError extends Error {
@@ -739,13 +749,42 @@ class Parser {
     this.expectPunct('(', 'Function parameters must be wrapped in parentheses "()".');
     if (!this.checkPunct(')')) {
       do {
+        if (this.checkPunct(')')) break;
         const name = this.expectIdent('parameter name').lexeme;
         const typeAnn = this.parseTypeAnnotation();
-        params.push({ name, typeAnn });
+        let defaultValue: Expr | undefined;
+        if (this.matchOp('=')) {
+          defaultValue = this.parseExpr();
+        }
+        params.push({ name, typeAnn, defaultValue });
       } while (this.matchPunct(','));
     }
     this.expectPunct(')', 'Close the parameter list with ")".');
     return params;
+  }
+
+  private parseBindingPattern(): BindingPattern {
+    if (this.matchPunct('[')) {
+      const names: string[] = [];
+      if (!this.checkPunct(']')) {
+        do {
+          if (this.checkPunct(']')) break;
+          names.push(this.expectIdent('destructuring variable name').lexeme);
+        } while (this.matchPunct(','));
+      }
+      this.expectPunct(']', 'Close list destructuring pattern with "]".');
+      return { kind: 'ListPat', names };
+    }
+    this.expectPunct('{', 'Open map destructuring pattern with "{".');
+    const keys: string[] = [];
+    if (!this.checkPunct('}')) {
+      do {
+        if (this.checkPunct('}')) break;
+        keys.push(this.expectIdent('destructuring property name').lexeme);
+      } while (this.matchPunct(','));
+    }
+    this.expectPunct('}', 'Close map destructuring pattern with "}".');
+    return { kind: 'MapPat', keys };
   }
 
   private parseStmt(): Stmt {
@@ -753,6 +792,22 @@ class Parser {
     const t = this.peek();
 
     if (this.matchKw('let')) {
+      if (this.checkPunct('[') || this.checkPunct('{')) {
+        const pattern = this.parseBindingPattern();
+        if (!this.matchOp('=')) {
+          const next = this.peek();
+          throw new LangError(
+            'parse',
+            'Expected "=" after destructuring pattern.',
+            next.line,
+            next.col,
+            `Initialize destructured bindings with "${this.config.keywords.let} [...] = value".`
+          );
+        }
+        const init = this.parseExpr();
+        this.consumeStatementEnd();
+        return { kind: 'DestructDecl', pattern, init, line: t.line, col: t.col };
+      }
       const nameTok = this.expectIdent('variable name');
       const typeAnn = this.parseTypeAnnotation();
       if (!this.matchOp('=')) {
@@ -886,12 +941,19 @@ class Parser {
     }
 
     if (this.matchKw('for')) {
-      const varTok = this.expectIdent('loop variable name');
+      let varName = '_';
+      let pattern: BindingPattern | undefined;
+      if (this.checkPunct('[') || this.checkPunct('{')) {
+        pattern = this.parseBindingPattern();
+        varName = pattern.kind === 'ListPat' ? (pattern.names[0] ?? '_') : (pattern.keys[0] ?? '_');
+      } else {
+        varName = this.expectIdent('loop variable name').lexeme;
+      }
       if (!this.matchKw('in')) {
         const cur = this.peek();
         throw new LangError(
           'parse',
-          `Expected "${this.config.keywords.in}" after "${varTok.lexeme}".`,
+          `Expected "${this.config.keywords.in}" after "${varName}".`,
           cur.line,
           cur.col,
           `Write loops as "${this.config.keywords.for} item ${this.config.keywords.in} list".`
@@ -910,7 +972,7 @@ class Parser {
         );
       }
       this.skipNewlines();
-      return { kind: 'For', varName: varTok.lexeme, iterable, body, line: t.line, col: t.col };
+      return { kind: 'For', varName, pattern, iterable, body, line: t.line, col: t.col };
     }
 
     if (this.matchKw('while')) {
@@ -1037,6 +1099,52 @@ class Parser {
       }
       this.skipNewlines();
       return { kind: 'Try', tryBody, catchVar, catchBody, finallyBody, line: t.line, col: t.col };
+    }
+
+    if (
+      t.kind === 'IDENT' &&
+      t.lexeme === 'defer' &&
+      !(this.peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(this.peek(1).lexeme)) &&
+      !(this.peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(this.peek(1).lexeme))
+    ) {
+      this.advance();
+      const bt = this.peek();
+      let bodyStmt: Stmt;
+      if (this.matchKw('print')) {
+        const args: Expr[] = [];
+        if (this.matchPunct('(')) {
+          if (!this.checkPunct(')')) {
+            do {
+              args.push(this.parseExpr());
+            } while (this.matchPunct(','));
+          }
+          this.expectPunct(')', `Close "${this.config.keywords.print}(...)" with ")".`);
+        } else if (this.peek().kind !== 'NEWLINE' && this.peek().kind !== 'EOF' && !this.checkPunct(';')) {
+          args.push(this.parseExpr());
+          while (this.matchPunct(',')) args.push(this.parseExpr());
+        }
+        this.consumeStatementEnd();
+        bodyStmt = { kind: 'Print', args, line: bt.line, col: bt.col };
+      } else {
+        const dExpr = this.parseExpr();
+        const dNext = this.peek();
+        if (
+          dNext.kind === 'OP' &&
+          (dNext.lexeme === '=' || dNext.lexeme === '+=' || dNext.lexeme === '-=' || dNext.lexeme === '*=' || dNext.lexeme === '/=')
+        ) {
+          const op = this.advance().lexeme;
+          if (dExpr.kind !== 'Ident' && dExpr.kind !== 'Index' && dExpr.kind !== 'Member') {
+            throw new LangError('parse', 'Invalid assignment target inside defer.', dNext.line, dNext.col);
+          }
+          const val = this.parseExpr();
+          this.consumeStatementEnd();
+          bodyStmt = { kind: 'Assign', target: dExpr, op, value: val, line: bt.line, col: bt.col };
+        } else {
+          this.consumeStatementEnd();
+          bodyStmt = { kind: 'ExprStmt', expr: dExpr, line: bt.line, col: bt.col };
+        }
+      }
+      return { kind: 'Defer', body: bodyStmt, line: t.line, col: t.col };
     }
 
     const expr = this.parseExpr();
@@ -1278,8 +1386,14 @@ class Parser {
         const prop = this.expectIdent('property or method name').lexeme;
         expr = { kind: 'Member', target: expr, prop, optional: false, line: expr.line, col: expr.col };
       } else if (this.matchOp('?.')) {
-        const prop = this.expectIdent('property or method name').lexeme;
-        expr = { kind: 'Member', target: expr, prop, optional: true, line: expr.line, col: expr.col };
+        if (this.matchPunct('[')) {
+          const index = this.parseExpr();
+          this.expectPunct(']', 'Close index brackets with "]".');
+          expr = { kind: 'Index', target: expr, index, optional: true, line: expr.line, col: expr.col };
+        } else {
+          const prop = this.expectIdent('property or method name').lexeme;
+          expr = { kind: 'Member', target: expr, prop, optional: true, line: expr.line, col: expr.col };
+        }
       } else {
         break;
       }
@@ -2813,6 +2927,32 @@ export function execute(
     },
   } satisfies Callable);
 
+  env.define('use', {
+    __callable: true,
+    name: 'use',
+    call: (args, line, col) => {
+      const mw = args[1];
+      if (!isCallable(mw)) {
+        throw new LangError('runtime', 'use() expects (router, middlewareFn).', line, col, 'Example: use(app, fn(req, next) => next(req))');
+      }
+      return registerHttpMiddleware(args[0], mw);
+    },
+  } satisfies Callable);
+
+  env.define('group', {
+    __callable: true,
+    name: 'group',
+    call: (args, line, col) => {
+      const setupFn = args[2];
+      if (setupFn !== undefined && setupFn !== null && !isCallable(setupFn)) {
+        throw new LangError('runtime', 'group() expects (router, prefix, setupFn?).', line, col);
+      }
+      return createRouteGroup(args[0], String(args[1] ?? '/'), setupFn, (fn, grp) => {
+        if (isCallable(fn)) fn.call([grp], line, col);
+      });
+    },
+  } satisfies Callable);
+
   env.define('json_response', {
     __callable: true,
     name: 'json_response',
@@ -2820,6 +2960,66 @@ export function execute(
       const headers = isPlainMap(args[2]) ? args[2] : undefined;
       return makeJsonResponse(Number(args[0] ?? 200), args[1] ?? null, headers);
     },
+  } satisfies Callable);
+
+  env.define('text_response', {
+    __callable: true,
+    name: 'text_response',
+    call: (args) => {
+      const headers = isPlainMap(args[2]) ? args[2] : undefined;
+      return makeTextResponse(Number(args[0] ?? 200), args[1] ?? '', headers);
+    },
+  } satisfies Callable);
+
+  env.define('html_response', {
+    __callable: true,
+    name: 'html_response',
+    call: (args) => {
+      const headers = isPlainMap(args[2]) ? args[2] : undefined;
+      return makeHtmlResponse(Number(args[0] ?? 200), args[1] ?? '', headers);
+    },
+  } satisfies Callable);
+
+  env.define('validate', {
+    __callable: true,
+    name: 'validate',
+    call: (args, line, col) => {
+      try {
+        return validatePayload(args[0], args[1]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+
+  env.define('url_encode', {
+    __callable: true,
+    name: 'url_encode',
+    call: (args) => urlEncodeStr(args[0]),
+  } satisfies Callable);
+
+  env.define('url_decode', {
+    __callable: true,
+    name: 'url_decode',
+    call: (args, line, col) => {
+      try {
+        return urlDecodeStr(args[0]);
+      } catch {
+        throw new LangError('runtime', 'url_decode() received malformed URI encoding.', line, col);
+      }
+    },
+  } satisfies Callable);
+
+  env.define('query_parse', {
+    __callable: true,
+    name: 'query_parse',
+    call: (args) => queryParseMap(args[0]),
+  } satisfies Callable);
+
+  env.define('query_stringify', {
+    __callable: true,
+    name: 'query_stringify',
+    call: (args) => queryStringifyMap(args[0]),
   } satisfies Callable);
 
   env.define('dispatch', {
@@ -2830,9 +3030,17 @@ export function execute(
         typeof args[1] === 'string' && typeof args[2] === 'string'
           ? { ...(isPlainMap(args[3]) ? args[3] : {}), method: args[1], url: args[2], path: args[2] }
           : args[1];
-      return dispatchHttpRouter(args[0], reqArg, (handler, req) => {
+      return dispatchHttpRouter(args[0], reqArg, (handler, req, nextFn) => {
         if (!isCallable(handler)) {
-          throw new LangError('runtime', 'Route handler is not callable.', line, col, 'Pass a function(req) to route().');
+          throw new LangError('runtime', 'Route handler is not callable.', line, col, 'Pass a function to route() or use().');
+        }
+        if (nextFn) {
+          const nextCallable: Callable = {
+            __callable: true,
+            name: 'next',
+            call: (nextArgs) => nextFn(nextArgs[0] && isPlainMap(nextArgs[0]) ? nextArgs[0] : undefined),
+          };
+          return handler.call([req, nextCallable], line, col);
         }
         return handler.call([req], line, col);
       });
@@ -2925,6 +3133,32 @@ export function execute(
     }
   };
 
+  const deferStacks: Array<Array<() => void>> = [[]];
+
+  const bindPattern = (pat: BindingPattern, val: unknown, targetEnv: Env, line: number, col: number) => {
+    if (pat.kind === 'ListPat') {
+      if (!Array.isArray(val)) {
+        throw new LangError('runtime', `Cannot array-destructure value of type "${typeof val}".`, line, col, 'Provide a list value when using [a, b] destructuring.');
+      }
+      pat.names.forEach((n, i) => {
+        if (n !== '_') targetEnv.define(n, i < val.length ? val[i] : null);
+      });
+      return;
+    }
+    if (isLangInstance(val)) {
+      pat.keys.forEach((k) => {
+        if (k !== '_') targetEnv.define(k, val.fields.has(k) ? val.fields.get(k) : null);
+      });
+      return;
+    }
+    if (!isPlainMap(val)) {
+      throw new LangError('runtime', `Cannot map-destructure value of type "${typeof val}".`, line, col, 'Provide a map or object instance when using { a, b } destructuring.');
+    }
+    pat.keys.forEach((k) => {
+      if (k !== '_') targetEnv.define(k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null);
+    });
+  };
+
   const makeFn = (
     name: string,
     params: Param[],
@@ -2943,7 +3177,14 @@ export function execute(
       const local = new Env(closure);
       if (boundThis) local.define('__this__', boundThis);
       params.forEach((p, idx) => {
-        const val = idx < args.length ? args[idx] : null;
+        let val: unknown;
+        if (idx < args.length && args[idx] !== undefined) {
+          val = args[idx];
+        } else if (p.defaultValue) {
+          val = evalExpr(p.defaultValue, local);
+        } else {
+          val = null;
+        }
         assertType(val, p.typeAnn, `parameter "${p.name}" of ${name}()`, line, col, config);
         local.define(p.name, val);
       });
@@ -2974,15 +3215,37 @@ export function execute(
           );
         }
       };
+      const fnDefers: Array<() => void> = [];
+      deferStacks.push(fnDefers);
+      let retVal: unknown = null;
+      let hasReturn = false;
+      let caughtErr: unknown = null;
+      let hasErr = false;
       try {
         for (const s of body) evalStmt(s, local);
       } catch (sig) {
         if (sig instanceof ReturnSignal) {
-          assertType(sig.value, returnType, `return value of ${name}()`, line, col, config);
-          checkPost(sig.value);
-          return sig.value;
+          retVal = sig.value;
+          hasReturn = true;
+        } else {
+          caughtErr = sig;
+          hasErr = true;
         }
-        throw sig;
+      } finally {
+        try {
+          while (fnDefers.length > 0) {
+            const runDefer = fnDefers.pop()!;
+            runDefer();
+          }
+        } finally {
+          deferStacks.pop();
+        }
+      }
+      if (hasErr) throw caughtErr;
+      if (hasReturn) {
+        assertType(retVal, returnType, `return value of ${name}()`, line, col, config);
+        checkPost(retVal);
+        return retVal;
       }
       if (returnType && returnType !== 'void' && returnType !== 'any' && returnType !== 'null') {
         assertType(null, returnType, `return value of ${name}()`, line, col, config);
@@ -3005,6 +3268,11 @@ export function execute(
         const val = evalExpr(stmt.init, curEnv);
         assertType(val, stmt.typeAnn, `variable "${stmt.name}"`, stmt.line, stmt.col, config);
         curEnv.define(stmt.name, val);
+        return val;
+      }
+      case 'DestructDecl': {
+        const val = evalExpr(stmt.init, curEnv);
+        bindPattern(stmt.pattern, val, curEnv, stmt.line, stmt.col);
         return val;
       }
       case 'Assign': {
@@ -3100,7 +3368,8 @@ export function execute(
         const loopEnv = new Env(curEnv);
         for (const item of items) {
           tick(stmt.line, stmt.col);
-          loopEnv.define(stmt.varName, item);
+          if (stmt.pattern) bindPattern(stmt.pattern, item, loopEnv, stmt.line, stmt.col);
+          else loopEnv.define(stmt.varName, item);
           try {
             for (const s of stmt.body) evalStmt(s, loopEnv);
           } catch (sig) {
@@ -3196,6 +3465,13 @@ export function execute(
         } finally {
           loadingModules.delete(key);
         }
+        return null;
+      }
+      case 'Defer': {
+        const stack = deferStacks[deferStacks.length - 1];
+        stack.push(() => {
+          evalStmt(stmt.body, curEnv);
+        });
         return null;
       }
       case 'ExprStmt':
@@ -3337,6 +3613,7 @@ export function execute(
       }
       case 'Index': {
         const tgt = evalExpr(expr.target, curEnv);
+        if (expr.optional && (tgt === null || tgt === undefined)) return null;
         const idx = evalExpr(expr.index, curEnv);
         if (Array.isArray(tgt)) {
           const i = Number(idx);
@@ -3416,8 +3693,15 @@ export function execute(
       );
     }
     jsCode = transpileToJS(ast, config);
-    for (const stmt of ast.body) {
-      lastValue = evalStmt(stmt, env);
+    try {
+      for (const stmt of ast.body) {
+        lastValue = evalStmt(stmt, env);
+      }
+    } finally {
+      while (deferStacks[0].length > 0) {
+        const runDefer = deferStacks[0].pop()!;
+        runDefer();
+      }
     }
     const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
     return {
@@ -3570,6 +3854,7 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
         e.parts.forEach((p) => { if (typeof p !== 'string') scanExpr(p, effs, calls); });
         break;
       case 'FnExpr':
+        e.params.forEach((p) => { if (p.defaultValue) scanExpr(p.defaultValue, effs, calls); });
         e.body.forEach((s) => scanStmt(s, effs, calls));
         break;
       default:
@@ -3584,7 +3869,11 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
         s.args.forEach((a) => scanExpr(a, effs, calls));
         break;
       case 'VarDecl':
+      case 'DestructDecl':
         scanExpr(s.init, effs, calls);
+        break;
+      case 'Defer':
+        scanStmt(s.body, effs, calls);
         break;
       case 'Assign':
         scanExpr(s.target, effs, calls);
@@ -3626,6 +3915,7 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
         s.methods.forEach((m) => {
           const me = new Set<EffectKind>();
           const mc = new Set<string>();
+          m.params.forEach((p) => { if (p.defaultValue) scanExpr(p.defaultValue, me, mc); });
           m.body.forEach((st) => scanStmt(st, me, mc));
           fnEffects.set(`${s.name}.${m.name}`, me);
           fnCalls.set(`${s.name}.${m.name}`, mc);
@@ -3645,6 +3935,7 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
     if (!fnEffects.has(fn.name)) {
       const fe = new Set<EffectKind>();
       const fc = new Set<string>();
+      fn.params.forEach((p) => { if (p.defaultValue) scanExpr(p.defaultValue, fe, fc); });
       fn.body.forEach((st) => scanStmt(st, fe, fc));
       fnEffects.set(fn.name, fe);
       fnCalls.set(fn.name, fc);
@@ -3788,7 +4079,7 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       case 'Call':
         return `${emitExpr(e.callee)}(${e.args.map(emitExpr).join(', ')})`;
       case 'Index':
-        return `${emitExpr(e.target)}[${emitExpr(e.index)}]`;
+        return e.optional ? `(${emitExpr(e.target)}?.[${emitExpr(e.index)}] ?? null)` : `${emitExpr(e.target)}[${emitExpr(e.index)}]`;
       case 'Member':
         return e.optional ? `(${emitExpr(e.target)}?.${e.prop} ?? null)` : `${emitExpr(e.target)}.${e.prop}`;
       case 'List':
@@ -3796,30 +4087,77 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       case 'Map':
         return `{ ${e.entries.map((en) => `${JSON.stringify(en.key)}: ${emitExpr(en.value)}`).join(', ')} }`;
       case 'FnExpr':
-        return `(${e.params.map((p) => p.name).join(', ')}) => {\n${e.body.map((s) => emitStmt(s, 1)).join('\n')}\n}`;
+        return `(${emitParams(e.params)}) => {\n${emitBodyWithDefers(e.body, 1)}\n}`;
     }
   };
 
-  const emitStmt = (s: Stmt, lvl: number): string => {
+  const emitParams = (params: Param[]): string =>
+    params.map((p) => (p.defaultValue ? `${p.name} = ${emitExpr(p.defaultValue)}` : p.name)).join(', ');
+
+  const emitPattern = (pat: BindingPattern): string => {
+    if (pat.kind === 'ListPat') {
+      return `[${pat.names.map((n) => (n === '_' ? '' : `${n} = null`)).join(', ')}]`;
+    }
+    return `{ ${pat.keys.filter((k) => k !== '_').map((k) => `${k} = null`).join(', ')} }`;
+  };
+
+  const hasDeferStmt = (stmts: Stmt[]): boolean => {
+    for (const st of stmts) {
+      if (st.kind === 'Defer') return true;
+      if (st.kind === 'If') {
+        if (st.branches.some((b) => hasDeferStmt(b.body)) || (st.elseBody && hasDeferStmt(st.elseBody))) return true;
+      } else if (st.kind === 'For' || st.kind === 'While') {
+        if (hasDeferStmt(st.body)) return true;
+      } else if (st.kind === 'Try') {
+        if (hasDeferStmt(st.tryBody) || (st.catchBody && hasDeferStmt(st.catchBody)) || (st.finallyBody && hasDeferStmt(st.finallyBody))) return true;
+      }
+    }
+    return false;
+  };
+
+  const emitBodyWithDefers = (stmts: Stmt[], lvl: number): string => {
     const pad = indentStr(lvl);
+    if (!hasDeferStmt(stmts)) {
+      return stmts.map((b) => emitStmt(b, lvl, false)).join('\n');
+    }
+    if (lvl === 0) {
+      const fns = stmts.filter((b) => b.kind === 'FnDecl');
+      const rest = stmts.filter((b) => b.kind !== 'FnDecl');
+      const fnCode = fns.length ? fns.map((b) => emitStmt(b, 0, false)).join('\n') + '\n' : '';
+      const inner = rest.map((b) => emitStmt(b, 1, true)).join('\n');
+      return `${fnCode}var __defers = [];\ntry {\n${inner}\n} finally {\n  while (__defers.length > 0) __defers.pop()();\n}`;
+    }
+    const inner = stmts.map((b) => emitStmt(b, lvl + 1, false)).join('\n');
+    return `${pad}const __defers = [];\n${pad}try {\n${inner}\n${pad}} finally {\n${indentStr(lvl + 1)}while (__defers.length > 0) __defers.pop()();\n${pad}}`;
+  };
+
+  const emitStmt = (s: Stmt, lvl: number, topVar = false): string => {
+    const pad = indentStr(lvl);
+    const declKw = topVar ? 'var' : 'let';
     switch (s.kind) {
       case 'VarDecl':
-        return `${pad}let ${s.name} = ${emitExpr(s.init)};`;
+        return `${pad}${declKw} ${s.name} = ${emitExpr(s.init)};`;
+      case 'DestructDecl':
+        return `${pad}${declKw} ${emitPattern(s.pattern)} = ${emitExpr(s.init)};`;
+      case 'Defer': {
+        const inner = emitStmt(s.body, 0, false).trim();
+        return `${pad}__defers.push(() => { ${inner} });`;
+      }
       case 'Assign':
         return `${pad}${emitExpr(s.target)} ${s.op} ${emitExpr(s.value)};`;
       case 'FnDecl': {
-        const body = s.body.map((b) => emitStmt(b, lvl + 1)).join('\n');
-        return `${pad}function ${s.name}(${s.params.map((p) => p.name).join(', ')}) {\n${body}\n${pad}}`;
+        const body = emitBodyWithDefers(s.body, lvl + 1);
+        return `${pad}function ${s.name}(${emitParams(s.params)}) {\n${body}\n${pad}}`;
       }
       case 'ClassDecl': {
         const methods = s.methods
           .map((m) => {
             const mname = m.name === 'init' ? 'constructor' : m.name;
-            const body = m.body.map((b) => emitStmt(b, lvl + 2)).join('\n');
-            return `${indentStr(lvl + 1)}${mname}(${m.params.map((p) => p.name).join(', ')}) {\n${body}\n${indentStr(lvl + 1)}}`;
+            const body = emitBodyWithDefers(m.body, lvl + 2);
+            return `${indentStr(lvl + 1)}${mname}(${emitParams(m.params)}) {\n${body}\n${indentStr(lvl + 1)}}`;
           })
           .join('\n\n');
-        return `${pad}class ${s.name} {\n${methods}\n${pad}}`;
+        return topVar ? `${pad}var ${s.name} = class ${s.name} {\n${methods}\n${pad}};` : `${pad}class ${s.name} {\n${methods}\n${pad}}`;
       }
       case 'If': {
         const parts = s.branches.map((br, idx) => {
@@ -3835,7 +4173,8 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       }
       case 'For': {
         const body = s.body.map((b) => emitStmt(b, lvl + 1)).join('\n');
-        return `${pad}for (const ${s.varName} of ${emitExpr(s.iterable)}) {\n${body}\n${pad}}`;
+        const target = s.pattern ? emitPattern(s.pattern) : s.varName;
+        return `${pad}for (const ${target} of ${emitExpr(s.iterable)}) {\n${body}\n${pad}}`;
       }
       case 'While': {
         const body = s.body.map((b) => emitStmt(b, lvl + 1)).join('\n');
@@ -3869,7 +4208,7 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
   };
 
   const header = `// Compiled from ${config.name} v${config.version} (.${config.extension}) to ES2022 JavaScript\n`;
-  return header + program.body.map((s) => emitStmt(s, 0)).join('\n');
+  return header + emitBodyWithDefers(program.body, 0);
 }
 
 export interface HighlightSpan {

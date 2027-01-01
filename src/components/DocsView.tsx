@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { Download, Play, Search } from 'lucide-react';
 import {
   KEYWORD_META,
+  buildBackendApiExample,
   buildClassExample,
   buildErrorsAndTypesExample,
   buildFibonacciExample,
   buildFizzBuzzExample,
   buildHelloExample,
+  buildModernV35Example,
   buildModulesDemoExample,
   buildPipelineExample,
   buildWebServerExample,
@@ -50,6 +52,8 @@ export function DocsView({ config, onTryCode }: DocsViewProps) {
   const sections = [
     { id: 'quick-start', title: 'Quick Start' },
     { id: 'keywords', title: 'Keywords' },
+    { id: 'modern-v35', title: 'Defaults, Destructuring & Defer' },
+    { id: 'backend-api', title: 'Router, Middleware & Validate' },
     { id: 'functions', title: 'Functions & Recursion' },
     { id: 'control-flow', title: 'Loops & Conditionals' },
     { id: 'classes', title: 'Classes & Objects' },
@@ -155,6 +159,44 @@ export function DocsView({ config, onTryCode }: DocsViewProps) {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* v3.5 Defaults, Destructuring & Defer */}
+          <section id="modern-v35" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">Defaults, Destructuring &amp; Defer</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('modern_v35', buildModernV35Example(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Use default parameters (<code className="font-mono text-slate-900">port = 5432</code>), list/map destructuring (<code className="font-mono text-slate-900">{k.let} [a, _] = xs</code>, <code className="font-mono text-slate-900">{k.let} {'{'} ok, errors {'}'} = res</code>, <code className="font-mono text-slate-900">{k.for} [k, v] {k.in} entries(m)</code>), and Go-style <code className="font-mono text-slate-900">defer</code> cleanup executed LIFO on scope exit.
+            </p>
+            <HighlightedCodeBlock code={buildModernV35Example(config)} config={config} />
+          </section>
+
+          {/* Backend API, Middleware & Validation */}
+          <section id="backend-api" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">Router, Middleware &amp; Validation</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('backend_api', buildBackendApiExample(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Compose request pipelines with <code className="font-mono text-slate-900">use(app, fn(req, next))</code>, organize endpoints under shared prefixes using <code className="font-mono text-slate-900">group(app, &quot;/api/v1&quot;, fn(sub))</code>, and enforce request schemas with <code className="font-mono text-slate-900">validate(body, rules)</code>.
+            </p>
+            <HighlightedCodeBlock code={buildBackendApiExample(config)} config={config} />
           </section>
 
           {/* Functions */}

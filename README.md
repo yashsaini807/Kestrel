@@ -19,16 +19,16 @@ https://github.com/user-attachments/assets/6a5da27a-f3e4-48e0-b713-37b619c805c8
 </p>
 
 > [!NOTE]
-> **Kovrent v3.4 (`3.4.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
+> **Kovrent v3.5 (`3.5.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
 > Compiles straight to readable ES2022 JavaScript (`kovrent build` single-file executables) and WebAssembly 1.0, running with zero external dependencies on Node.js 18+.
 
 Like Go for the JavaScript/WebAssembly runtime, Kovrent focuses on readable services, fast iteration, predictable effects, and batteries-included tooling instead of framework boilerplate.
 
-- **Built-in HTTP router & Auth.** Define REST routes with `router()`, `route(app, "GET", "/users/:id", fn)`, and `json_response()`, verify HS256 JWTs (`jwt_sign` / `jwt_verify`) and webhook HMACs (`hmac_verify`), test endpoints in-memory with `dispatch()`, or serve live HTTP traffic via `serve(port, app)`.
+- **HTTP router, middleware, validation & auth.** Compose `use()` middleware pipelines and `group()` prefixes on `router()`, validate JSON payloads with `validate()`, return `json_response()` / `text_response()` / `html_response()`, verify HS256 JWTs and webhook HMACs, test endpoints in-memory with `dispatch()`, or serve live traffic via `serve(port, app)`.
 - **Multi-core concurrency & single-file CLI binaries.** Fan out CPU jobs across real Node.js `worker_threads` with `parallel_map()`, parse flags with `parse_args()`, and bundle multi-file services into one executable via `kovrent build app.kvt -o service.mjs`.
-- **Easy to mock & verify.** Mark pure business logic with `needs pure`, guard invariants with `requires` / `ensures`, swap out HTTP/DB/Clock/Random with `with_mock()`, shrink bugs via `prop_test()`, and replay production failures deterministically (`--record` / `--replay`).
-- **Modern readable syntax (v3.4).** Curly braces `{ }`, `1..5` / `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, and optional runtime types (`: int`, `: str`, `-> returnType`).
-- **115 built-ins, KV persistence & WebAssembly.** Ships with a zero-dependency `.kovrent-db/` KV store, SHA-256/HMAC, CSV/regex, retries (`retry()`), pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP server (`kovrent lsp`).
+- **Easy to mock, defer & verify.** Register LIFO cleanup with `defer`, mark pure logic with `needs pure`, guard invariants with `requires` / `ensures`, swap HTTP/DB/Clock/Random with `with_mock()`, shrink bugs via `prop_test()`, and replay failures deterministically (`--record` / `--replay`).
+- **Modern readable syntax (v3.5).** Default parameters (`port = 5432`), destructuring (`let [a, _] = xs`, `let { ok, errors } = res`, `for [k, v] in entries(m)`), ranges (`1..5` / `1..=5`), `?.`, `??`, `? :`, `fn(x) => expr` arrows, `|>` pipelines, and optional runtime types (`: int`, `: str`, `-> returnType`).
+- **124 built-ins, KV persistence & WebAssembly.** Ships with URL/query helpers (`url_encode`, `query_parse`), `.kovrent-db/` KV persistence, SHA-256/HMAC, CSV/regex, `retry()`, pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP (`kovrent lsp`).
 
 ## Get started
 
@@ -39,7 +39,7 @@ git clone https://github.com/YOUR_USERNAME/kovrent.git
 cd kovrent
 
 node ./kovrent/bin/kovrent.mjs kovrent/examples/backend_api.kvt
-node ./kovrent/bin/kovrent.mjs kovrent/examples/modern_v34.kvt
+node ./kovrent/bin/kovrent.mjs kovrent/examples/modern_v35.kvt
 ```
 
 Build a standalone single-file service or run the package test suite:
@@ -54,7 +54,7 @@ node ./dist-api.mjs
 Or paste this prompt into your coding agent:
 
 ```text
-Read kovrent/AGENTS.md and build a backend API or concurrent CLI in Kovrent v3.4.
+Read kovrent/AGENTS.md and build a backend API or concurrent CLI in Kovrent v3.5.
 ```
 
 | Environment | Requirements | Notes |
@@ -69,25 +69,35 @@ See [`docs/targets.md`](docs/targets.md) for details on the CLI Interpreter, ES2
 
 Run any example in the Playground or via `node ./kovrent/bin/kovrent.mjs <file.kvt>`.
 
-### REST API with HS256 JWT Auth & In-Memory Route Testing
+### REST API with Middleware, Route Groups, Validation & JWT Auth
 
-`router()`, `route()`, `jwt_sign()`, `jwt_verify()`, and `dispatch()` let you write and test real HTTP endpoints without boilerplate or network sockets, then pass `app` straight to `serve(port, app)`:
+`router()`, `use()`, `group()`, `validate()`, `jwt_verify()`, and `dispatch()` let you compose and test real HTTP pipelines in memory before passing `app` to `serve(port, app)`:
 
 ```kvt
 let app = router()
 
-route(app, "GET", "/users/:id", fn(req) {
-  let token = replace(req?.headers?.authorization ?? "", "Bearer ", "")
-  let claims = jwt_verify(token, "prod-secret")
-  if claims == null { return json_response(401, { "error": "unauthorized" }) }
-  return json_response(200, { "id": req.params.id, "role": claims?.role ?? "member" })
+group(app, "/api/v1", fn(v1) {
+  use(v1, fn(req, next) {
+    let token = replace(req?.headers?.authorization ?? "", "Bearer ", "")
+    let claims = jwt_verify(token, "prod-secret")
+    if claims == null { return json_response(401, { "error": "unauthorized" }) }
+    req.user = claims
+    return next(req)
+  })
+
+  route(v1, "POST", "/users", fn(req) {
+    let { ok, errors } = validate(req.json ?? {}, {
+      "email": { "type": "str", "required": true, "contains": "@" }
+    })
+    if not ok { return json_response(422, { "errors": errors }) }
+    return json_response(201, { "created": req.json.email, "role": req.user.role })
+  })
 })
 
 let tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "prod-secret", 3600)
-let res = dispatch(app, {
-  "method": "GET",
-  "path": "/users/42",
-  "headers": { "authorization": "Bearer " + tok }
+let res = dispatch(app, "POST", "/api/v1/users", {
+  "headers": { "authorization": "Bearer " + tok },
+  "body": json_stringify({ "email": "ada@kovrent.dev" })
 })
 print(res.status, res.body)
 ```
@@ -127,13 +137,13 @@ print("Command:", cli.command, "| Digests:", json_stringify(out))
 
 Kovrent includes its compiler, HTTP router, auth crypto, KV persistence, test/property runner, bundler, and browser Playground in one repository.
 
-<img src="docs/assets/playground.png" alt="Kovrent v3.4 Playground running backend code" width="760">
+<img src="docs/assets/playground.png" alt="Kovrent v3.5 Playground running backend code" width="760">
 
-### Backend & CLI standard library (`115` built-ins)
+### Backend & CLI standard library (`124` built-ins)
 
 | Area | Built-ins & capabilities |
 | --- | --- |
-| **HTTP Router & Servers** | `router`, `route`, `dispatch`, `json_response`, `serve`, `http_get`, `http_post`, `parallel_get` |
+| **HTTP Router, Middleware & Validation** | `router`, `use`, `group`, `route`, `dispatch`, `validate`, `json_response`, `text_response`, `html_response`, `url_encode`, `url_decode`, `query_parse`, `query_stringify`, `serve`, `http_get`, `http_post` |
 | **Auth & Webhook Security** | `jwt_sign`, `jwt_verify`, `hmac_sha256`, `hmac_verify`, `sha256`, `uuid`, `base64_encode`, `base64_decode` |
 | **CLI & Config** | `parse_args`, `args`, `env`, `read_file`, `write_file`, `file_exists`, `retry`, `deep_merge` |
 | **Concurrency & Reliability** | `parallel_map` (`worker_threads`), `cpu_count`, `with_mock`, `prop_test`, `test_case`, `expect` |

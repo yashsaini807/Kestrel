@@ -1,5 +1,5 @@
 import type { LanguageConfig, PositioningState, SavedLanguage, SavedProgram } from '../lang/types';
-import { DEFAULT_LANGUAGE, buildBackendApiExample, buildModernV34Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
+import { DEFAULT_LANGUAGE, buildBackendApiExample, buildModernV35Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
 
 const KEYS = {
   language: 'foundry.language.v2',
@@ -71,9 +71,9 @@ export function createInitialPrograms(config: LanguageConfig): SavedProgram[] {
       updatedAt: now,
     },
     {
-      id: 'prog-modern-v34',
-      title: 'modern_v34',
-      code: buildModernV34Example(config),
+      id: 'prog-modern-v35',
+      title: 'modern_v35',
+      code: buildModernV35Example(config),
       updatedAt: now - 15000,
     },
     {

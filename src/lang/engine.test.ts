@@ -1012,8 +1012,8 @@ test('kovrent build bundles multi-file modules into one standalone executable .m
   }
 });
 
-test('Kovrent v3.4 operators (.. / ..=, ??, ?., ? :), new stdlib helpers, WASM ternary, and CLI parity', async () => {
-  assert.equal(DEFAULT_LANGUAGE.version, '3.4.0');
+test('Kovrent v3.4/v3.5 operators (.. / ..=, ??, ?., ? :), stdlib helpers, WASM ternary, and CLI parity', async () => {
+  assert.equal(DEFAULT_LANGUAGE.version, '3.5.0');
 
   const src = `
 // Ranges: exclusive, inclusive, descending
@@ -1030,7 +1030,7 @@ print("opt3:", cfg?.server?.port ?? 8080)
 let tier = len(1..=6) >= 6 ? "full" : "mini"
 print("ternary:", tier)
 
-// New v3.4 stdlib functions
+// Map & string helpers
 let m = from_entries([["a", 1], ["b", 2]])
 print("entries:", json_stringify(entries(m)))
 let merged = deep_merge({ "a": 1, "nested": { "x": 10, "y": 20 } }, { "nested": { "y": 99, "z": 3 } })
@@ -1093,24 +1093,24 @@ fn clamp_pos(x) needs pure {
   assert.equal(wasmExports.clamp_pos(-7), 0);
   assert.equal(wasmExports.clamp_pos(15), 15);
 
-  // CLI execution, --compile JS parity, --version, and exported modern_v34.kvt
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v34-'));
+  // CLI execution, --compile JS parity, --version, and exported modern_v35.kvt
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v35-'));
   try {
     const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
     const pkgJson = JSON.parse(pkgFiles.find((f) => f.path === 'package.json')!.content);
-    assert.equal(pkgJson.version, '3.4.0');
-    const modV34 = pkgFiles.find((f) => f.path === 'examples/modern_v34.kvt');
-    assert.ok(modV34, 'examples/modern_v34.kvt must exist in package export');
+    assert.equal(pkgJson.version, '3.5.0');
+    const modV35 = pkgFiles.find((f) => f.path === 'examples/modern_v35.kvt');
+    assert.ok(modV35, 'examples/modern_v35.kvt must exist in package export');
 
     const cliPath = path.join(tmpDir, 'kovrent.mjs');
-    const progPath = path.join(tmpDir, 'v34.kvt');
-    const exPath = path.join(tmpDir, 'modern_v34.kvt');
+    const progPath = path.join(tmpDir, 'v35.kvt');
+    const exPath = path.join(tmpDir, 'modern_v35.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
-    fs.writeFileSync(exPath, modV34!.content, 'utf8');
+    fs.writeFileSync(exPath, modV35!.content, 'utf8');
 
     const ver = execFileSync(process.execPath, [cliPath, '--version'], { cwd: tmpDir, encoding: 'utf8' }).trim();
-    assert.match(ver, /3\.4\.0/);
+    assert.match(ver, /3\.5\.0/);
 
     const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
@@ -1120,9 +1120,11 @@ fn clamp_pos(x) needs pure {
     const exOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
       .split('\n');
-    assert.equal(exOut.length, 4);
-    assert.match(exOut[0], /Range 1\.\.=6 \(inclusive\): \[1,2,3,4,5,6\]/);
-    assert.match(exOut[3], /Retry: connected on attempt 3/);
+    assert.equal(exOut.length, 5);
+    assert.match(exOut[0], /Range 1\.\.=6 \(inclusive\): \[1,2,3,4,5,6\] \| picked: 1 3/);
+    assert.match(exOut[1], /DSN: postgres\+tls:\/\/db\.internal:5432/);
+    assert.match(exOut[3], /Defer LIFO: \["work","flush-metrics","close-db"\]/);
+    assert.match(exOut[4], /Retry: connected on attempt 3/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -1272,6 +1274,347 @@ serve(${freePort}, app)
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Kovrent v3.5 default parameters and list/map destructuring parity across Engine, JS, and CLI', () => {
+  const src = `
+// Default parameters (scalars, dependent defaults, explicit null preserved, lambdas)
+fn connect(host, port = 5432, uri = host + ":" + str(port)) {
+  return uri
+}
+let greet = fn(name, role = "member") => name + ":" + role
+fn nullable_check(x = 99) => x == null ? "was-null" : str(x)
+
+print("def1:", connect("db.local"))
+print("def2:", connect("db.local", 6432))
+print("def3:", greet("Ada"), greet("Ada", "admin"))
+print("def4:", nullable_check(), nullable_check(null))
+
+// List destructuring with skip (_) and nested maps
+let [a, _, c, missing] = [10, 20, 30]
+print("list_pat:", a, c, missing)
+
+let { host, port, missing_k } = { "host": "api.dev", "port": 8080 }
+print("map_pat:", host, port, missing_k)
+
+// Loop destructuring over entries() and list of maps
+let rows = []
+for [k, v] in entries({ "alpha": 1, "beta": 2 }) {
+  push(rows, k + "=" + str(v))
+}
+print("for_entries:", join(rows, ","))
+
+let ids = []
+for { id } in [{ "id": "u1", "ok": true }, { "id": "u2", "ok": false }] {
+  push(ids, id)
+}
+print("for_map:", join(ids, ","))
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'def1: db.local:5432',
+    'def2: db.local:6432',
+    'def3: Ada:member Ada:admin',
+    'def4: 99 was-null',
+    'list_pat: 10 30 null',
+    'map_pat: api.dev 8080 null',
+    'for_entries: alpha=1,beta=2',
+    'for_map: u1,u2',
+  ]);
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v35-pat-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'pat.kvt');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    // Bundle & run via kovrent build to ensure compiled ES2022 JS executes with exact parity
+    const outMjs = path.join(tmpDir, 'pat.mjs');
+    execFileSync(process.execPath, [cliPath, 'build', progPath, '-o', outMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const builtOut = execFileSync(process.execPath, [outMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(builtOut, eng.output);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Kovrent v3.5 defer LIFO cleanup, exception safety, purity checks, contextual identifier, and multi-module build', () => {
+  // 1) Purity violation inside defer must be blocked by needs pure
+  const badPureDefer = `
+fn bad_pure() needs pure {
+  defer print("leak")
+  return 1
+}
+bad_pure()
+`;
+  const pureFail = execute(badPureDefer, DEFAULT_LANGUAGE).result;
+  assert.equal(pureFail.ok, false);
+  assert.match(pureFail.error?.message ?? '', /Effect contract violation in bad_pure\(\)/);
+
+  // 2) Full LIFO semantics: normal exit, early return, thrown errors, top-level defer, and contextual variable named defer
+  const src = `
+let defer = 7
+print("ctx:", defer + 3)
+
+fn with_return() {
+  let log = []
+  defer push(log, "first")
+  defer push(log, "second")
+  push(log, "body")
+  return log
+}
+print("ret_lifo:", json_stringify(with_return()))
+
+let err_log = []
+fn boom() {
+  defer push(err_log, "cleanup-inner-1")
+  defer push(err_log, "cleanup-inner-2")
+  push(err_log, "before-throw")
+  throw "boom"
+}
+try {
+  boom()
+} catch e {
+  push(err_log, "caught:" + str(e))
+}
+print("throw_lifo:", json_stringify(err_log))
+
+defer print("top-defer-1")
+defer print("top-defer-2")
+print("main-done")
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'ctx: 10',
+    'ret_lifo: ["body","second","first"]',
+    'throw_lifo: ["before-throw","cleanup-inner-2","cleanup-inner-1","caught:boom"]',
+    'main-done',
+    'top-defer-2',
+    'top-defer-1',
+  ]);
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v35-defer-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const modPath = path.join(tmpDir, 'mod_defer.kvt');
+    const appPath = path.join(tmpDir, 'app_defer.kvt');
+    const outMjs = path.join(tmpDir, 'app_defer.mjs');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+
+    // Module + entry both have top-level defers -> tests `var __defers` multi-module collision safety in kovrent build
+    fs.writeFileSync(modPath, 'defer print("mod-cleanup")\nfn helper() {\n  defer print("helper-cleanup")\n  return 42\n}\n', 'utf8');
+    fs.writeFileSync(
+      appPath,
+      [
+        'import "./mod_defer.kvt"',
+        'defer print("app-cleanup-1")',
+        'defer print("app-cleanup-2")',
+        'print("val:", helper())',
+      ].join('\n'),
+      'utf8'
+    );
+
+    const cliSinglePath = path.join(tmpDir, 'single.kvt');
+    fs.writeFileSync(cliSinglePath, src, 'utf8');
+    const singleOut = execFileSync(process.execPath, [cliPath, cliSinglePath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(singleOut, eng.output);
+
+    execFileSync(process.execPath, [cliPath, 'build', appPath, '-o', outMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const bundleOut = execFileSync(process.execPath, [outMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(bundleOut, ['mod-cleanup', 'helper-cleanup', 'val: 42', 'app-cleanup-2', 'app-cleanup-1']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Kovrent v3.5 middleware use(), group(), validate(), text/html responses, URL helpers, and live serve()', async () => {
+  const src = `
+// URL & Query helpers
+let enc = url_encode("hello world & kovrent=3.5")
+print("enc:", enc, "| dec:", url_decode(enc))
+let qp = query_parse("?page=2&tag=go&tag=api")
+print("qp:", qp.page, json_stringify(qp.tag))
+print("qs:", query_stringify({ "page": 3, "q": "rest api" }))
+
+// Validate schema helper
+let { ok, errors } = validate(
+  { "email": "ada@kovrent.dev", "age": 29, "role": "admin", "tags": ["a", "b"] },
+  {
+    "email": { "type": "str", "required": true, "contains": "@", "min_len": 5 },
+    "age": { "type": "int", "min": 18, "max": 120 },
+    "role": { "enum": ["member", "admin"] },
+    "tags": { "type": "list", "min_len": 1 }
+  }
+)
+print("val_ok:", ok, len(errors))
+
+let bad = validate(
+  { "email": "bad", "age": 12, "role": "guest" },
+  {
+    "email": { "type": "str", "required": true, "contains": "@" },
+    "age": { "type": "int", "min": 18 },
+    "role": { "enum": ["member", "admin"] },
+    "org": "str"
+  }
+)
+print("val_bad:", bad.ok, len(bad.errors))
+
+// Router middleware use() + route groups group() + text/html responses
+let app = router()
+use(app, fn(req, next) {
+  let res = next(req)
+  let h = res.headers ?? {}
+  h["x-mw"] = "global"
+  res.headers = h
+  return res
+})
+
+route(app, "GET", "/ping", fn(req) => text_response(200, "pong"))
+route(app, "GET", "/page", fn(req) => html_response(200, "<h1>Kovrent</h1>"))
+
+group(app, "/api/v1", fn(v1) {
+  use(v1, fn(req, next) {
+    if (req?.headers?.["x-key"] ?? "") != "secret" {
+      return json_response(401, { "error": "blocked" })
+    }
+    return next(req)
+  })
+  route(v1, "POST", "/items", fn(req) {
+    let v = validate(req.json ?? {}, { "name": { "type": "str", "required": true, "min_len": 2 } })
+    if not v.ok { return json_response(422, { "errors": v.errors }) }
+    return json_response(201, { "saved": req.json.name })
+  })
+})
+
+let r_ping = dispatch(app, "GET", "/ping")
+let r_html = dispatch(app, "GET", "/page")
+let r_401 = dispatch(app, "POST", "/api/v1/items")
+let r_422 = dispatch(app, "POST", "/api/v1/items", { "headers": { "x-key": "secret" }, "body": "{\\"name\\":\\"a\\"}" })
+let r_201 = dispatch(app, "POST", "/api/v1/items", { "headers": { "x-key": "secret" }, "body": "{\\"name\\":\\"gateway\\"}" })
+
+print("ping:", r_ping.status, r_ping.body, r_ping.headers["x-mw"])
+print("html:", r_html.status, r_html.type, r_html.body)
+print("v1_401:", r_401.status, r_401.json.error, r_401.headers["x-mw"])
+print("v1_422:", r_422.status)
+print("v1_201:", r_201.status, r_201.json.saved)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'enc: hello%20world%20%26%20kovrent%3D3.5 | dec: hello world & kovrent=3.5',
+    'qp: 2 "api"',
+    'qs: page=3&q=rest+api',
+    'val_ok: true 0',
+    'val_bad: false 4',
+    'ping: 200 pong global',
+    'html: 200 text/html; charset=utf-8 <h1>Kovrent</h1>',
+    'v1_401: 401 blocked global',
+    'v1_422: 422',
+    'v1_201: 201 gateway',
+  ]);
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v35-web-'));
+  try {
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'web.kvt');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    // Live HTTP serve() with use() middleware + group()
+    const freePort: number = await new Promise((resolve, reject) => {
+      const s = net.createServer();
+      s.listen(0, '127.0.0.1', () => {
+        const addr = s.address() as net.AddressInfo;
+        const p = addr.port;
+        s.close((err) => (err ? reject(err) : resolve(p)));
+      });
+      s.on('error', reject);
+    });
+
+    const srvPath = path.join(tmpDir, 'live_mw_srv.kvt');
+    fs.writeFileSync(
+      srvPath,
+      `
+let app = router()
+use(app, fn(req, next) {
+  let res = next(req)
+  let h = res.headers ?? {}
+  h["x-kovrent-mw"] = "active"
+  res.headers = h
+  return res
+})
+group(app, "/v1", fn(g) {
+  use(g, fn(req, next) {
+    if (req?.headers?.["x-token"] ?? "") != "ok" {
+      return json_response(401, { "denied": true })
+    }
+    return next(req)
+  })
+  route(g, "GET", "/ping", fn(req) => text_response(200, "v1-pong"))
+})
+serve(${freePort}, app)
+`,
+      'utf8'
+    );
+
+    const child = spawn(process.execPath, [cliPath, srvPath], { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('HTTP middleware server timed out')), 4000);
+        child.stdout.on('data', (chunk: Buffer) => {
+          if (chunk.toString().includes('listening')) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          clearTimeout(timer);
+          reject(new Error(chunk.toString()));
+        });
+      });
+
+      const denied = await fetch(`http://127.0.0.1:${freePort}/v1/ping`);
+      assert.equal(denied.status, 401);
+      assert.equal(denied.headers.get('x-kovrent-mw'), 'active');
+
+      const allowed = await fetch(`http://127.0.0.1:${freePort}/v1/ping`, {
+        headers: { 'x-token': 'ok' },
+      });
+      assert.equal(allowed.status, 200);
+      assert.equal(await allowed.text(), 'v1-pong');
+      assert.equal(allowed.headers.get('x-kovrent-mw'), 'active');
+    } finally {
+      child.kill('SIGTERM');
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 
 

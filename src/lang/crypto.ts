@@ -252,11 +252,43 @@ function __jsonResponse(status, data, extraHeaders) {
   const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
   return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
 }
-function __createRouter() { return { __kovrent_router: true, routes: [] }; }
+function __textResponse(status, text, extraHeaders) {
+  const headers = Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+  return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(text ?? ''), json: null };
+}
+function __htmlResponse(status, html, extraHeaders) {
+  const headers = Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+  return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(html ?? ''), json: null };
+}
+function __createRouter() { return { __kovrent_router: true, routes: [], middlewares: [] }; }
+function __joinRoutePrefix(prefix, pattern) {
+  const p = String(prefix || '').split('/').filter(Boolean);
+  const pat = String(pattern || '').split('/').filter(Boolean);
+  return '/' + p.concat(pat).join('/');
+}
 function __addRoute(r, method, pattern, handler) {
-  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+  if (!r || !r.__kovrent_router) throw new Error('route() expects a router created by router().');
+  if (r.__target) return __addRoute(r.__target, method, __joinRoutePrefix(r.__prefix, pattern), handler), r;
   r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
   return r;
+}
+function __addMiddleware(r, handler) {
+  if (!r || !r.__kovrent_router) throw new Error('use() expects a router created by router().');
+  if (r.__target) return __addMiddlewareTarget(r.__target, r.__prefix || '', handler), r;
+  return __addMiddlewareTarget(r, '', handler), r;
+}
+function __addMiddlewareTarget(target, prefix, handler) {
+  if (!Array.isArray(target.middlewares)) target.middlewares = [];
+  target.middlewares.push({ prefix: String(prefix || ''), handler });
+  return target;
+}
+function __createGroup(r, prefix, setupFn, callFn) {
+  if (!r || !r.__kovrent_router) throw new Error('group() expects a router created by router().');
+  const target = r.__target || r;
+  const fullPrefix = r.__prefix ? __joinRoutePrefix(r.__prefix, prefix) : __joinRoutePrefix(prefix, '');
+  const grp = { __kovrent_router: true, __prefix: fullPrefix, __target: target };
+  if (setupFn && callFn) callFn(setupFn, grp);
+  return grp;
 }
 function __matchPath(pattern, actual) {
   const pSegs = pattern.split('/').filter(Boolean);
@@ -270,6 +302,21 @@ function __matchPath(pattern, actual) {
     else if (p !== aSegs[i]) return null;
   }
   return pSegs.length === aSegs.length ? params : null;
+}
+function __normalizeHttpOut(out) {
+  if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
+    const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
+    const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
+    if (!headers['Content-Type']) headers['Content-Type'] = ctype;
+    const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
+    let resJson = out.json !== undefined ? out.json : null;
+    if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
+      try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
+    }
+    return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  }
+  if (out && typeof out === 'object') return __jsonResponse(200, out);
+  return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
 }
 function __dispatchRouter(r, reqInput, callFn) {
   if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
@@ -288,27 +335,90 @@ function __dispatchRouter(r, reqInput, callFn) {
     const trimmed = raw.body.trim();
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) { try { parsedJson = JSON.parse(trimmed); } catch { /* ignore */ } }
   }
-  for (const rt of r.routes) {
-    if (rt.method !== '*' && rt.method !== method) continue;
-    const params = __matchPath(rt.pattern, cleanPath);
-    if (!params) continue;
-    const req = { method, path: cleanPath, url: rawUrl, params, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
-    const out = callFn(rt.handler, req);
-    if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
-      const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
-      const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
-      if (!headers['Content-Type']) headers['Content-Type'] = ctype;
-      const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
-      let resJson = out.json !== undefined ? out.json : null;
-      if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
-        try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
-      }
-      return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  const baseReq = { method, path: cleanPath, url: rawUrl, params: {}, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
+  const runRoutes = (curReq) => {
+    const curPath = String(curReq.path || cleanPath);
+    const curMethod = String(curReq.method || method).toUpperCase();
+    for (const rt of r.routes) {
+      if (rt.method !== '*' && rt.method !== curMethod) continue;
+      const params = __matchPath(rt.pattern, curPath);
+      if (!params) continue;
+      const matchedReq = Object.assign({}, curReq, { params });
+      return __normalizeHttpOut(callFn(rt.handler, matchedReq));
     }
-    if (out && typeof out === 'object') return __jsonResponse(200, out);
-    return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
+    return __jsonResponse(404, { error: 'Not Found', method: curMethod, path: curPath });
+  };
+  const allMws = Array.isArray(r.middlewares) ? r.middlewares : [];
+  const activeMws = allMws.filter((m) => !m.prefix || m.prefix === '/' || cleanPath === m.prefix || cleanPath.startsWith(m.prefix + '/'));
+  const step = (idx, curReq) => {
+    if (idx >= activeMws.length) return runRoutes(curReq);
+    const nextFn = (nextReq) => step(idx + 1, (nextReq && typeof nextReq === 'object' && !Array.isArray(nextReq)) ? nextReq : curReq);
+    return __normalizeHttpOut(callFn(activeMws[idx].handler, curReq, nextFn));
+  };
+  return step(0, baseReq);
+}
+function __urlEncode(text) { return encodeURIComponent(String(text ?? '')); }
+function __urlDecode(text) { return decodeURIComponent(String(text ?? '').split('+').join(' ')); }
+function __queryParse(qs) {
+  const raw = String(qs ?? '').trim();
+  const clean = raw.startsWith('?') ? raw.slice(1) : raw;
+  const out = {};
+  if (!clean) return out;
+  new URLSearchParams(clean).forEach((v, k) => { out[k] = v; });
+  return out;
+}
+function __queryStringify(obj) {
+  const usp = new URLSearchParams();
+  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined && v !== null) usp.set(k, String(v));
+    }
   }
-  return __jsonResponse(404, { error: 'Not Found', method, path: cleanPath });
+  return usp.toString();
+}
+function __validatePayload(data, schema) {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+    throw new Error('validate() expects (dataMap, schemaMap).');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, errors: ['Expected an object payload.'], data: {} };
+  }
+  const errors = [];
+  for (const [field, rawRule] of Object.entries(schema)) {
+    const rule = typeof rawRule === 'string' ? { type: rawRule, required: true } : (rawRule && typeof rawRule === 'object' ? rawRule : {});
+    const val = Object.prototype.hasOwnProperty.call(data, field) ? data[field] : undefined;
+    const missing = val === undefined || val === null || val === '';
+    if (missing) {
+      if (rule.required) errors.push(field + ' is required');
+      continue;
+    }
+    if (rule.type) {
+      let typeOk = true;
+      if (rule.type === 'str') typeOk = typeof val === 'string';
+      else if (rule.type === 'int') typeOk = typeof val === 'number' && Number.isInteger(val);
+      else if (rule.type === 'float' || rule.type === 'num') typeOk = typeof val === 'number' && Number.isFinite(val);
+      else if (rule.type === 'bool') typeOk = typeof val === 'boolean';
+      else if (rule.type === 'list') typeOk = Array.isArray(val);
+      else if (rule.type === 'map') typeOk = Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+      if (!typeOk) { errors.push(field + ' must be ' + rule.type); continue; }
+    }
+    if (typeof val === 'number') {
+      if (rule.min !== undefined && val < Number(rule.min)) errors.push(field + ' must be >= ' + rule.min);
+      if (rule.max !== undefined && val > Number(rule.max)) errors.push(field + ' must be <= ' + rule.max);
+    }
+    if (typeof val === 'string' || Array.isArray(val)) {
+      if (rule.min_len !== undefined && val.length < Number(rule.min_len)) errors.push(field + ' length must be >= ' + rule.min_len);
+      if (rule.max_len !== undefined && val.length > Number(rule.max_len)) errors.push(field + ' length must be <= ' + rule.max_len);
+    }
+    if (typeof val === 'string') {
+      if (rule.contains !== undefined && !val.includes(String(rule.contains))) errors.push(field + ' must contain "' + rule.contains + '"');
+      if (rule.pattern !== undefined && !(new RegExp(String(rule.pattern))).test(val)) errors.push(field + ' format is invalid');
+    }
+    if (Array.isArray(rule.enum) && !rule.enum.includes(val)) {
+      errors.push(field + ' must be one of: ' + rule.enum.join(', '));
+    }
+  }
+  return { ok: errors.length === 0, errors, data };
 }`;
 
 function b64UrlEncBytes(bytes: Uint8Array): string {
@@ -426,26 +536,78 @@ export interface KovrentRoute {
   handler: unknown;
 }
 
+export interface KovrentMiddleware {
+  prefix: string;
+  handler: unknown;
+}
+
 export interface KovrentRouter {
   __kovrent_router: true;
   routes: KovrentRoute[];
+  middlewares?: KovrentMiddleware[];
+  __prefix?: string;
+  __target?: KovrentRouter;
+}
+
+function joinRoutePrefix(prefix: string, pattern: string): string {
+  const p = String(prefix || '').split('/').filter(Boolean);
+  const pat = String(pattern || '').split('/').filter(Boolean);
+  return '/' + p.concat(pat).join('/');
 }
 
 export function createHttpRouter(): KovrentRouter {
-  return { __kovrent_router: true, routes: [] };
+  return { __kovrent_router: true, routes: [], middlewares: [] };
 }
 
 export function registerHttpRoute(r: unknown, method: string, pattern: string, handler: unknown): KovrentRouter {
   const router = r as KovrentRouter | null;
-  if (!router || !router.__kovrent_router || !Array.isArray(router.routes)) {
+  if (!router || !router.__kovrent_router) {
     throw new Error('route() expects a router created by router().');
   }
+  if (router.__target) {
+    registerHttpRoute(router.__target, method, joinRoutePrefix(router.__prefix ?? '', pattern), handler);
+    return router;
+  }
+  if (!Array.isArray(router.routes)) router.routes = [];
   router.routes.push({
     method: String(method || 'GET').toUpperCase(),
     pattern: String(pattern || '/'),
     handler,
   });
   return router;
+}
+
+export function registerHttpMiddleware(r: unknown, handler: unknown): KovrentRouter {
+  const router = r as KovrentRouter | null;
+  if (!router || !router.__kovrent_router) {
+    throw new Error('use() expects a router created by router().');
+  }
+  const target = router.__target ?? router;
+  if (!Array.isArray(target.middlewares)) target.middlewares = [];
+  target.middlewares.push({ prefix: router.__prefix ?? '', handler });
+  return router;
+}
+
+export function createRouteGroup(
+  r: unknown,
+  prefix: string,
+  setupFn?: unknown,
+  callGroup?: (fn: unknown, groupRouter: KovrentRouter) => void
+): KovrentRouter {
+  const router = r as KovrentRouter | null;
+  if (!router || !router.__kovrent_router) {
+    throw new Error('group() expects a router created by router().');
+  }
+  const target = router.__target ?? router;
+  const fullPrefix = router.__prefix ? joinRoutePrefix(router.__prefix, prefix) : joinRoutePrefix(prefix, '');
+  const grp: KovrentRouter = {
+    __kovrent_router: true,
+    routes: target.routes,
+    __prefix: fullPrefix,
+    __target: target,
+  };
+  if (setupFn && callGroup) callGroup(setupFn, grp);
+  return grp;
 }
 
 export function makeJsonResponse(status: number, data: unknown, extraHeaders?: Record<string, unknown>) {
@@ -459,6 +621,34 @@ export function makeJsonResponse(status: number, data: unknown, extraHeaders?: R
     headers,
     body: JSON.stringify(data),
     json: data,
+  };
+}
+
+export function makeTextResponse(status: number, text: unknown, extraHeaders?: Record<string, unknown>) {
+  const headers: Record<string, string> = { 'Content-Type': 'text/plain; charset=utf-8' };
+  if (extraHeaders && typeof extraHeaders === 'object' && !Array.isArray(extraHeaders)) {
+    for (const [k, v] of Object.entries(extraHeaders)) headers[k] = String(v);
+  }
+  return {
+    status: Number(status || 200),
+    type: headers['Content-Type'],
+    headers,
+    body: String(text ?? ''),
+    json: null,
+  };
+}
+
+export function makeHtmlResponse(status: number, html: unknown, extraHeaders?: Record<string, unknown>) {
+  const headers: Record<string, string> = { 'Content-Type': 'text/html; charset=utf-8' };
+  if (extraHeaders && typeof extraHeaders === 'object' && !Array.isArray(extraHeaders)) {
+    for (const [k, v] of Object.entries(extraHeaders)) headers[k] = String(v);
+  }
+  return {
+    status: Number(status || 200),
+    type: headers['Content-Type'],
+    headers,
+    body: String(html ?? ''),
+    json: null,
   };
 }
 
@@ -479,10 +669,38 @@ function matchRoutePath(pattern: string, actual: string): Record<string, string>
   return pSegs.length === aSegs.length ? params : null;
 }
 
+function normalizeHttpOutput(out: unknown) {
+  if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
+    const rec = out as Record<string, unknown>;
+    const headers =
+      rec.headers && typeof rec.headers === 'object' ? { ...(rec.headers as Record<string, string>) } : {};
+    const ctype = String(rec.type || headers['Content-Type'] || 'application/json; charset=utf-8');
+    if (!headers['Content-Type']) headers['Content-Type'] = ctype;
+    const bodyStr = typeof rec.body === 'string' ? rec.body : JSON.stringify(rec.body ?? '');
+    let resJson: unknown = rec.json !== undefined ? rec.json : null;
+    if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
+      try {
+        resJson = JSON.parse(bodyStr);
+      } catch {
+        // ignore
+      }
+    }
+    return { status: Number(rec.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  }
+  if (out && typeof out === 'object') return makeJsonResponse(200, out);
+  return {
+    status: 200,
+    type: 'text/plain; charset=utf-8',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    body: String(out ?? ''),
+    json: null,
+  };
+}
+
 export function dispatchHttpRouter(
   r: unknown,
   reqInput: unknown,
-  callFn: (handler: unknown, req: Record<string, unknown>) => unknown
+  callFn: (handler: unknown, req: Record<string, unknown>, nextFn?: (nextReq?: Record<string, unknown>) => unknown) => unknown
 ) {
   const router = r as KovrentRouter | null;
   if (!router || !router.__kovrent_router || !Array.isArray(router.routes)) {
@@ -518,47 +736,121 @@ export function dispatchHttpRouter(
       }
     }
   }
-  for (const rt of router.routes) {
-    if (rt.method !== '*' && rt.method !== method) continue;
-    const params = matchRoutePath(rt.pattern, cleanPath);
-    if (!params) continue;
-    const req: Record<string, unknown> = {
-      method,
-      path: cleanPath,
-      url: rawUrl,
-      params,
-      query,
-      headers: raw.headers && typeof raw.headers === 'object' ? raw.headers : {},
-      body: raw.body ?? '',
-      json: parsedJson,
-    };
-    const out = callFn(rt.handler, req);
-    if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
-      const rec = out as Record<string, unknown>;
-      const headers =
-        rec.headers && typeof rec.headers === 'object' ? { ...(rec.headers as Record<string, string>) } : {};
-      const ctype = String(rec.type || headers['Content-Type'] || 'application/json; charset=utf-8');
-      if (!headers['Content-Type']) headers['Content-Type'] = ctype;
-      const bodyStr = typeof rec.body === 'string' ? rec.body : JSON.stringify(rec.body ?? '');
-      let resJson: unknown = rec.json !== undefined ? rec.json : null;
-      if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
-        try {
-          resJson = JSON.parse(bodyStr);
-        } catch {
-          // ignore
-        }
-      }
-      return { status: Number(rec.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  const baseReq: Record<string, unknown> = {
+    method,
+    path: cleanPath,
+    url: rawUrl,
+    params: {},
+    query,
+    headers: raw.headers && typeof raw.headers === 'object' ? raw.headers : {},
+    body: raw.body ?? '',
+    json: parsedJson,
+  };
+  const runRoutes = (curReq: Record<string, unknown>) => {
+    const curPath = String(curReq.path || cleanPath);
+    const curMethod = String(curReq.method || method).toUpperCase();
+    for (const rt of router.routes) {
+      if (rt.method !== '*' && rt.method !== curMethod) continue;
+      const params = matchRoutePath(rt.pattern, curPath);
+      if (!params) continue;
+      const matchedReq = { ...curReq, params };
+      return normalizeHttpOutput(callFn(rt.handler, matchedReq));
     }
-    if (out && typeof out === 'object') return makeJsonResponse(200, out);
-    return {
-      status: 200,
-      type: 'text/plain; charset=utf-8',
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      body: String(out ?? ''),
-      json: null,
-    };
+    return makeJsonResponse(404, { error: 'Not Found', method: curMethod, path: curPath });
+  };
+  const allMws = Array.isArray(router.middlewares) ? router.middlewares : [];
+  const activeMws = allMws.filter(
+    (m) => !m.prefix || m.prefix === '/' || cleanPath === m.prefix || cleanPath.startsWith(m.prefix + '/')
+  );
+  const step = (idx: number, curReq: Record<string, unknown>): ReturnType<typeof makeJsonResponse> => {
+    if (idx >= activeMws.length) return runRoutes(curReq);
+    const nextFn = (nextReq?: Record<string, unknown>) =>
+      step(idx + 1, nextReq && typeof nextReq === 'object' && !Array.isArray(nextReq) ? nextReq : curReq);
+    return normalizeHttpOutput(callFn(activeMws[idx].handler, curReq, nextFn));
+  };
+  return step(0, baseReq);
+}
+
+export function urlEncodeStr(text: unknown): string {
+  return encodeURIComponent(String(text ?? ''));
+}
+
+export function urlDecodeStr(text: unknown): string {
+  return decodeURIComponent(String(text ?? '').replace(/\+/g, ' '));
+}
+
+export function queryParseMap(qs: unknown): Record<string, string> {
+  const raw = String(qs ?? '').trim();
+  const clean = raw.startsWith('?') ? raw.slice(1) : raw;
+  const out: Record<string, string> = {};
+  if (!clean) return out;
+  new URLSearchParams(clean).forEach((v, k) => {
+    out[k] = v;
+  });
+  return out;
+}
+
+export function queryStringifyMap(obj: unknown): string {
+  const usp = new URLSearchParams();
+  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+      if (v !== undefined && v !== null) usp.set(k, String(v));
+    }
   }
-  return makeJsonResponse(404, { error: 'Not Found', method, path: cleanPath });
+  return usp.toString();
+}
+
+export function validatePayload(data: unknown, schema: unknown) {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+    throw new Error('validate() expects (dataMap, schemaMap).');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, errors: ['Expected an object payload.'], data: {} };
+  }
+  const rec = data as Record<string, unknown>;
+  const errors: string[] = [];
+  for (const [field, rawRule] of Object.entries(schema as Record<string, unknown>)) {
+    const rule: Record<string, unknown> =
+      typeof rawRule === 'string'
+        ? { type: rawRule, required: true }
+        : rawRule && typeof rawRule === 'object'
+        ? (rawRule as Record<string, unknown>)
+        : {};
+    const val = Object.prototype.hasOwnProperty.call(rec, field) ? rec[field] : undefined;
+    const missing = val === undefined || val === null || val === '';
+    if (missing) {
+      if (rule.required) errors.push(`${field} is required`);
+      continue;
+    }
+    if (rule.type) {
+      let typeOk = true;
+      if (rule.type === 'str') typeOk = typeof val === 'string';
+      else if (rule.type === 'int') typeOk = typeof val === 'number' && Number.isInteger(val);
+      else if (rule.type === 'float' || rule.type === 'num') typeOk = typeof val === 'number' && Number.isFinite(val);
+      else if (rule.type === 'bool') typeOk = typeof val === 'boolean';
+      else if (rule.type === 'list') typeOk = Array.isArray(val);
+      else if (rule.type === 'map') typeOk = Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+      if (!typeOk) {
+        errors.push(`${field} must be ${rule.type}`);
+        continue;
+      }
+    }
+    if (typeof val === 'number') {
+      if (rule.min !== undefined && val < Number(rule.min)) errors.push(`${field} must be >= ${rule.min}`);
+      if (rule.max !== undefined && val > Number(rule.max)) errors.push(`${field} must be <= ${rule.max}`);
+    }
+    if (typeof val === 'string' || Array.isArray(val)) {
+      if (rule.min_len !== undefined && val.length < Number(rule.min_len)) errors.push(`${field} length must be >= ${rule.min_len}`);
+      if (rule.max_len !== undefined && val.length > Number(rule.max_len)) errors.push(`${field} length must be <= ${rule.max_len}`);
+    }
+    if (typeof val === 'string') {
+      if (rule.contains !== undefined && !val.includes(String(rule.contains))) errors.push(`${field} must contain "${rule.contains}"`);
+      if (rule.pattern !== undefined && !new RegExp(String(rule.pattern)).test(val)) errors.push(`${field} format is invalid`);
+    }
+    if (Array.isArray(rule.enum) && !rule.enum.includes(val)) {
+      errors.push(`${field} must be one of: ${rule.enum.join(', ')}`);
+    }
+  }
+  return { ok: errors.length === 0, errors, data };
 }
 
