@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 120" fill="none" role="img" aria-label="Kestrel">
+  <title>Kestrel</title>
+  <!-- Stylized Kestrel wing emblem -->
+  <g transform="translate(8, 12)">
+    <path d="M12 14 L88 6 L54 44 L94 40 L42 96 L52 58 L16 62 Z" fill="#2563EB"/>
+    <path d="M54 44 L88 6 L72 38 Z" fill="#60A5FA"/>
+    <path d="M16 62 L52 58 L42 96 Z" fill="#1D4ED8"/>
+  </g>
+  <!-- Bold geometric wordmark readable in both light and dark GitHub themes -->
+  <text
+    x="122"
+    y="82"
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-size="68"
+    font-weight="800"
+    letter-spacing="-2.5"
+    fill="#2563EB"
+  >KESTREL</text>
+  <rect x="448" y="34" width="96" height="32" rx="6" fill="#2563EB" fill-opacity="0.14" stroke="#3B82F6" stroke-width="1.5"/>
+  <text
+    x="496"
+    y="56"
+    text-anchor="middle"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="18"
+    font-weight="700"
+    fill="#3B82F6"
+  >v3.4.0</text>
+</svg>

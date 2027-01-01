@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Playground & Language Reference
+    url: https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app
+    about: Try reproducing the issue directly in the live browser Playground first.

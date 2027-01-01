@@ -1,91 +1,168 @@
-# Kestrel v3.4 (`.kst`)
+<div align="center">
+  <img src="docs/assets/kestrel.svg" alt="Kestrel" width="360">
 
-A readable programming language that compiles to ES2022 JavaScript and WebAssembly, with a **zero-dependency CLI**, **effect & contract checks**, a **built-in test & property-test runner**, an **LSP server**, and a **browser Playground with time-travel debugging**.
+  **A readable coding language that compiles straight to JavaScript and WebAssembly.**
 
-**[Try it live in the Browser Playground](https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app)** — no install required.
+  [Playground](https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app) · [Get started](#get-started) · [Docs](docs/README.md) · [Examples](#examples)
+</div>
 
----
+<p align="center">
+  <a href="public/kestrel_intro_video.mp4">Watch Intro Video (2:04 MP4)</a> ·
+  <a href="https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app/kestrel_intro_video.mp4">Stream in Browser</a> ·
+  <a href="kestrel/LANGUAGE_SPEC.md">Language Spec</a>
+</p>
 
-## Why Kestrel v3.4?
+> [!NOTE]
+> **Kestrel v3.4 (`3.4.0`) is an open-source, batteries-included language for scripts, CLIs, prototyping, and small web apps.**
+> Runs with zero external dependencies on Node.js 18+, compiles to readable ES2022 JavaScript or standalone WebAssembly 1.0, and executes live in the browser Playground. *(GitHub tip: drag `public/kestrel_intro_video.mp4` into GitHub's README editor to render an inline autoplay video card at the top of the page.)*
 
-Most small languages make you bolt on a debugger, test runner, formatter, and editor tooling later. Kestrel bundles them out of the box:
+Kestrel blends Python-style clarity with modern expression ergonomics, static effect & contract checking, and zero-config developer tooling out of the box.
 
-- **Modern readable syntax (v3.4)** with curly braces, `1..5` / `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, string interpolation (`"Hello, {name}"`), and optional runtime type checks (`: int`, `: str`, `-> returnType`)
-- **Pure effects & contracts** (`needs pure`, `requires`, `ensures`) plus deterministic record/replay (`--record` / `--replay`) and `with_mock()` sandboxing
-- **Time-travel Debugger** in the browser Playground — step backward/forward through execution with live line highlighting and variable snapshots
-- **Zero-config test & property runner** (`expect()`, `test_case()`, `prop_test()`, and `kestrel test`)
-- **Transpiles to ES2022 JS & WebAssembly** (`kestrel --compile`, `kestrel build`, `kestrel --wasm`, `kestrel --bench`)
-- **107 built-in standard library functions** covering core, math, strings (`pad_start`, `pad_end`), collections (`entries`, `from_entries`, `deep_merge`, `zip`, `flatten`), CSV/regex/Base64/SHA-256/HMAC, persistent KV store (`.kestrel-db/`), stats/AI helpers (`cosine_sim`, `linear_regression`), worker-thread `parallel_map()`, reliability (`retry`), file I/O, and HTTP (`http_get`, `http_post`, `parallel_get`)
-- **Interactive `input()`** in both the browser Playground and CLI (try the playable `tic_tac_toe.kst` example)
-- **Built-in package manager & npm interop** (`kestrel init`, `kestrel add <pkg>`, `use_npm()`)
-- **Zero-dependency stdio LSP server** (`kestrel lsp`) + included VS Code extension (`editors/vscode/`)
+- **Readable modern syntax (v3.4).** Curly braces, `1..5` and `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, and `"Hello, {name}"` string interpolation.
+- **Easy to test & mock.** Annotate functions with `needs pure`, `requires`, and `ensures`. Replace file system, HTTP, clock, random, and DB services cleanly using `with_mock()` without touching real state.
+  - **Property-based testing** runs generated inputs with `prop_test()` and shrinks failures automatically to minimal examples.
+  - **Deterministic replay** captures external effects with `--record` and reproduces runs offline with `--replay`.
+- **Optional static types & helpful diagnostics.** Prototype dynamically, add `: int`, `: str`, `: list`, or `-> returnType` annotations as your code grows, and get exact `Line, Col` carets with plain-English fix hints.
+- **Time-travel debugging.** Step backward and forward through execution in the browser Playground with live line highlighting, AST/token inspection, and variable snapshots.
+- **Fast JavaScript & WebAssembly targets.** Transpile to readable ES2022 JS (`kestrel --compile`), bundle multi-file programs into one executable (`kestrel build`), benchmark interpreted vs V8 speed (`kestrel --bench`), or compile pure numeric functions directly to `.wasm` (`kestrel --wasm`).
+- **Batteries included.** Ships with **107 built-in standard library functions** covering collections, persistent KV storage (`.kestrel-db/`), SHA-256/HMAC, multi-core `parallel_map()` worker threads, HTTP servers, CSV/regex, and stats/AI helpers.
 
----
+## Get started
 
-## Quick Start
+Requires **Node.js 18+**. Run directly from the repository with zero external dependencies:
 
+```sh
+git clone https://github.com/YOUR_USERNAME/kestrel.git
+cd kestrel
 
-
-```kst
-// v3.4 Modern Syntax
-let nums = 1..=6
-let cfg = deep_merge({ "port": 3000 }, { "host": "localhost" })
-let port = cfg?.server?.port ?? 4000
-let label = len(nums) == 6 ? "inclusive" : "partial"
-print("Range ({label}):", nums, "Port:", port)
+node ./kestrel/bin/kestrel.mjs kestrel/examples/modern_v34.kst
+node ./kestrel/bin/kestrel.mjs kestrel/examples/tic_tac_toe.kst
 ```
 
-```kst
-fn add(a, b) {
-  return a + b
-}
+Or run the standalone package tests and REPL from `kestrel/`:
 
-fn test_addition() {
-  expect(add(2, 3), 5, "2 + 3 should equal 5")
-  expect(add(-4, 4), 0, "opposites cancel out")
-}
-
-test_case("addition works", test_addition)
+```sh
+cd kestrel
+npm test
+node ./bin/kestrel.mjs        # opens the interactive kestrel> shell
 ```
 
-```bash
-node ./bin/kestrel.mjs test examples/unit_tests.kst
-```
-
-## CLI Commands
-
-| Command | What it does |
-| --- | --- |
-| `kestrel` | Start the interactive `kestrel>` REPL |
-| `kestrel <file.kst>` | Run a `.kst` program |
-| `kestrel test [file.kst]` | Run a test file or auto-discover `*_test.kst` / `test_*.kst` |
-| `kestrel --bench <file.kst>` | Compare interpreted Kestrel vs compiled ES2022 JS on V8 |
-| `kestrel --compile <file.kst>` | Transpile to readable ES2022 JavaScript |
-| `kestrel --wasm <file.kst> -o out.wasm` | Compile pure numeric functions to WebAssembly |
-| `kestrel build <file.kst> -o app.mjs` | Bundle multi-file modules into one standalone JS executable |
-| `kestrel --check <file.kst>` | Syntax, effect, and contract check without running |
-| `kestrel --eval "<code>"` | Evaluate a one-liner |
-| `kestrel lsp` | Start the stdio Language Server (completion, hover, diagnostics, symbols) |
-| `kestrel init / add / install / list` | Manage `kestrel.json` and npm dependencies |
-
-Sample benchmark (`examples/fibonacci.kst`):
+Or paste this prompt into your coding agent:
 
 ```text
-Interpreted: 11.99 ms | Compiled JS (V8): 0.06 ms | Speedup: 210.5x
+Read kestrel/AGENTS.md and set up Kestrel v3.4 from this repository.
 ```
 
-## VS Code Extension
+| Environment | Requirements | Notes |
+| --- | --- | --- |
+| **CLI & Bundler** | Node.js 18+ (macOS, Linux, Windows) | Zero npm dependencies required at runtime |
+| **Browser Playground** | Any modern browser | Runs locally with time-travel trace & live REPL |
+| **VS Code Extension** | VS Code 1.80+ | Bundled in `kestrel/editors/vscode/` backed by `kestrel lsp` |
 
-An extension lives in `editors/vscode/` with syntax highlighting, language configuration, and LSP integration backed by `kestrel lsp`.
+See [`docs/targets.md`](docs/targets.md) for details on the Interpreter, ES2022 JS compiler, single-file `build` bundler, and `.wasm` compiler.
 
-## Included Examples
+## Examples
 
-`modern_v34.kst`, `replay_mocks.kst`, `ecosystem_threads.kst`, `hello.kst`, `fibonacci.kst`, `pipeline.kst`, `checklist.kst`, `tic_tac_toe.kst`, `unit_tests.kst`, `effects_and_props.kst`, `data_ai.kst`, `errors_and_types.kst`, `modules_demo.kst`, `math_utils.kst`, `server.kst`
+Paste any snippet into a `.kst` file and run `node ./kestrel/bin/kestrel.mjs <file.kst>`, or try it in the Playground.
 
-Honest Scope
+### Replace external services in a test
 
-Kestrel is a young, readable language for learning, prototyping, and small scripts/CLIs—not a replacement for Rust on systems performance or Python's ecosystem in production ML. Feedback, bug reports, and small PRs are very welcome!
+`with_mock()` swaps out database, HTTP, clock, and random values inside a sandboxed run while enforcing `requires` and `ensures` contracts:
 
-Contributing
+```kst
+fn checkout_total(amount: num) requires amount >= 0 ensures result >= 0 {
+  let coupon = http_get("https://api.example.com/discount")
+  let pct = coupon?.pct ?? 0
+  return round(amount * (1 - pct / 100), 2)
+}
 
-See LANGUAGE_SPEC.md and PUBLISHING_GUIDE.md for grammar and release instructions. Open an issue if you hit a parser quirk, error message gap, or missing stdlib helper.
+let mocks = {
+  "net": { "https://api.example.com/discount": { "pct": 25 } }
+}
+
+with_mock(mocks, fn() {
+  print("Discounted total:", checkout_total(80))
+})
+```
+
+### Find edge cases with shrinking property tests
+
+`prop_test()` generates inputs and automatically shrinks failures down to the smallest counterexample:
+
+```kst
+fn fits_on_pages(rows: int) -> bool {
+  let pages = floor(rows / 25)
+  return pages * 25 >= rows
+}
+
+prop_test("all rows fit cleanly", "nat", fits_on_pages, 100)
+```
+
+### Ranges, null-safety, retries, and pipelines
+
+v3.4 adds `1..=6` inclusive ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `deep_merge`, and `retry()`:
+
+```kst
+let nums = 1..=6
+let tier = len(nums) == 6 ? "full" : "partial"
+let cfg = deep_merge({ "app": "Kestrel" }, { "server": { "port": 8080 } })
+let port = cfg?.server?.port ?? 4000
+
+fn connect(try_num) {
+  if try_num < 3 { throw "transient timeout" }
+  return "connected on attempt " + str(try_num)
+}
+
+print("Range ({tier}):", json_stringify(nums), "| Port:", port)
+print("Status:", retry(3, connect))
+```
+
+## Batteries included
+
+Kestrel includes the compiler, standard library, test runner, profiler/benchmark tool, bundler, and browser Playground in one repository.
+
+<img src="docs/assets/playground.png" alt="Kestrel v3.4 Playground running modern_v34.kst with live output" width="760">
+
+This interactive session in [`kestrel/examples/modern_v34.kst`](kestrel/examples/modern_v34.kst) runs both in the browser IDE and on Node.js via `node ./kestrel/bin/kestrel.mjs kestrel/examples/modern_v34.kst`:
+
+```kst
+fn work_item(n) needs pure {
+  let total = 0
+  for i in 1..=n { total += i * i }
+  return total
+}
+
+let results = parallel_map([10, 20, 30, 40], work_item)
+print("Worker squares:", json_stringify(results))
+print("SHA-256 prefix:", slice(sha256("kestrel-v3.4"), 0, 12))
+```
+
+### Standard library & tools
+
+| Area | Built-ins & capabilities |
+| --- | --- |
+| **Core & Reliability** | `print`, `input`, `type`, `len`, `str`, `int`, `float`, `retry`, `with_mock`, `sleep` |
+| **Collections & Maps** | `map`, `filter`, `reduce`, `zip`, `flatten`, `group_by`, `sort_by`, `entries`, `from_entries`, `deep_merge` |
+| **Strings & Text** | `split`, `join`, `replace`, `trim`, `pad_start`, `pad_end`, `regex_match`, `regex_replace` |
+| **Data & Persistence** | `json_parse`, `json_stringify`, `csv_parse`, `base64_encode`, `db_open`, `db_set`, `db_get`, `db_keys` |
+| **Crypto & Hashing** | `sha256`, `hmac_sha256`, `hash`, `uuid` |
+| **Concurrency & HTTP** | `parallel_map` (`worker_threads`), `cpu_count`, `http_get`, `http_post`, `parallel_get`, `serve` |
+| **AI & Statistics** | `mean`, `median`, `std_dev`, `cosine_sim`, `linear_regression`, `dot_product`, `softmax` |
+| **CLI & Editor Tools** | `--compile`, `build`, `--wasm`, `--run-wasm`, `--bench`, `--check --json`, `--effects`, `--record`, `--replay`, `test`, `lsp` |
+
+## Repository
+
+| Directory | Contents |
+| --- | --- |
+| [`src/`](src/) | TypeScript compiler, lexer/parser/interpreter, ES2022 JS & WebAssembly 1.0 emitters, and Playground web app |
+| [`kestrel/`](kestrel/) | Zero-dependency standalone Node.js CLI, bundler (`kestrel build`), examples, spec, and npm package |
+| [`kestrel/editors/vscode/`](kestrel/editors/vscode/) | VS Code extension wired to `kestrel lsp` |
+| [`docs/`](docs/README.md) | Language style guide, compilation targets reference, and visual assets |
+| [`public/`](public/) | Video walkthrough ([`kestrel_intro_video.mp4`](public/kestrel_intro_video.mp4)) |
+| [`.github/`](.github/) | CI workflow, security policy, and issue/PR templates |
+
+## Issues and license
+
+Bug reports and feature suggestions are welcome in [issues](../../issues). See [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a PR, and report security issues privately per [`.github/SECURITY.md`](.github/SECURITY.md).
+
+Kestrel is [MIT licensed](LICENSE).

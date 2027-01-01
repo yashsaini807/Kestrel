@@ -1978,59 +1978,56 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
   const hello = buildHelloExample(config);
-  const fib = buildFibonacciExample(config);
+  const v34 = buildModernV34Example(config);
 
-  return `# ${config.name}
+  return `# ${config.name} v${config.version}
 
 > ${positioning.pitch || config.tagline}
 
 Built for **${positioning.audience}**. ${positioning.differentiator}
 
-## Install
+- **Modern readable syntax:** Curly braces, \`1..5\` / \`1..=5\` ranges, \`?.\` optional chaining, \`??\` null-coalescing, \`? :\` ternary expressions, \`fn(x) => expr\` arrows, and \`|>\` pipelines.
+- **Effects & contracts:** \`needs pure\`, \`requires\`, \`ensures\`, capability mocking via \`with_mock()\`, and deterministic \`--record\` / \`--replay\`.
+- **Fast JS & WebAssembly:** Transpile to ES2022 JS (\`--compile\`), bundle standalone scripts (\`build\`), benchmark (\`--bench\`), or compile pure math to \`.wasm\` (\`--wasm\`).
+- **${STDLIB_ENTRIES.length} built-ins & LSP:** Collections, SHA-256/HMAC, persistent KV store, \`worker_threads\` parallelism, HTTP, and stdio LSP (\`${cli} lsp\`).
+
+## Get started
+
+Requires **Node.js 18+** with zero external dependencies:
 
 \`\`\`bash
 npm install -g ${cli}
+# or run directly from this folder:
+node ./bin/${cli}.mjs examples/modern_v34.${ext}
+node ./bin/${cli}.mjs examples/tic_tac_toe.${ext}
+npm test
 \`\`\`
 
-Or run directly from this repository without installing globally:
+## Quick Example (\`modern_v34.${ext}\`)
 
-\`\`\`bash
-node ./bin/${cli}.mjs examples/hello.${ext}
+\`\`\`${ext}
+${v34}
 \`\`\`
 
-## Quick Example
-
-Save as \`hello.${ext}\`:
+## Hello World (\`hello.${ext}\`)
 
 \`\`\`${ext}
 ${hello}
 \`\`\`
 
-Run it:
+## CLI Commands
 
-\`\`\`bash
-${cli} hello.${ext}
-\`\`\`
-
-## Recursion & Lists
-
-\`\`\`${ext}
-${fib}
-\`\`\`
-
-## Why ${config.name}?
-
-- **Readable syntax:** Designed around ${config.blockStyle === 'indent' ? 'indentation blocks' : config.blockStyle === 'braces' ? 'clean curly-brace blocks' : `prose-friendly \`${config.keywords.end}\` blocks`} and ${config.commentStyle === 'hash' ? '`#`' : '`//`'} comments.
-- **Zero-dependency CLI:** Runs anywhere Node 18+ is installed.
-- **JavaScript target:** Transpiles cleanly to readable ES2022 JavaScript.
-- **Helpful errors:** Clear line/column diagnostics with plain-English fix hints.
-
-## Publishing to npm
-
-\`\`\`bash
-npm login
-npm publish --access public
-\`\`\`
+| Command | Purpose |
+| --- | --- |
+| \`${cli}\` | Start interactive \`${cli}>\` REPL |
+| \`${cli} <file.${ext}>\` | Run a \`.${ext}\` program |
+| \`${cli} test [file.${ext}]\` | Run unit & property tests |
+| \`${cli} --compile <file.${ext}>\` | Emit ES2022 JavaScript |
+| \`${cli} build <file.${ext}> -o app.mjs\` | Bundle multi-file modules into one JS file |
+| \`${cli} --wasm <file.${ext}> -o out.wasm\` | Compile pure numeric functions to WebAssembly |
+| \`${cli} --check --json <file.${ext}>\` | Machine-readable syntax, effect, and contract check |
+| \`${cli} --bench <file.${ext}>\` | Benchmark interpreted vs V8 speed |
+| \`${cli} lsp\` | Start stdio Language Server |
 
 ## License
 
