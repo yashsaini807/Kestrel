@@ -13,8 +13,8 @@
 </div>
 
 <p align="center">
-  <a href="public/kestrel_intro_video.mp4">Watch Intro Video (2:04 MP4)</a> ·
-  <a href="https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app/kestrel_intro_video.mp4">Stream in Browser</a> ·
+  <a href="public/kovrent-launch.mp4">Watch Launch Trailer (2:00 MP4, 6.2 MB)</a> ·
+  <a href="https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app/kovrent-launch.mp4">Stream in Browser</a> ·
   <a href="kovrent/LANGUAGE_SPEC.md">Language Spec</a>
 </p>
 
@@ -159,7 +159,7 @@ Kovrent includes its compiler, HTTP router, auth crypto, KV persistence, test/pr
 | [`kovrent/`](kovrent/) | Zero-dependency standalone Node.js CLI, bundler (`kovrent build`), examples, spec, and npm package |
 | [`kovrent/editors/vscode/`](kovrent/editors/vscode/) | VS Code extension wired to `kovrent lsp` |
 | [`docs/`](docs/README.md) | Language style guide, compilation targets reference, and visual assets |
-| [`public/`](public/) | Video walkthrough ([`kestrel_intro_video.mp4`](public/kestrel_intro_video.mp4)) |
+| [`public/`](public/) | Launch trailer ([`kovrent-launch.mp4`](public/kovrent-launch.mp4), 2:00, 6.2 MB) |
 | [`.github/`](.github/) | CI workflow, security policy, and issue/PR templates |
 
 ## Issues and license
