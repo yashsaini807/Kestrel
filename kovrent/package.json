@@ -1,10 +1,10 @@
 {
-  "name": "kestrel",
+  "name": "kovrent",
   "version": "3.4.0",
   "description": "A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.",
   "type": "module",
   "bin": {
-    "kestrel": "./bin/kestrel.mjs"
+    "kovrent": "./bin/kovrent.mjs"
   },
   "files": [
     "bin",
@@ -14,21 +14,21 @@
     "PUBLISHING_GUIDE.md"
   ],
   "scripts": {
-    "test": "node ./bin/kestrel.mjs examples/hello.kst && node ./bin/kestrel.mjs examples/errors_and_types.kst && node ./bin/kestrel.mjs examples/modules_demo.kst",
-    "check": "node ./bin/kestrel.mjs --check examples/tic_tac_toe.kst"
+    "test": "node ./bin/kovrent.mjs examples/hello.kvt && node ./bin/kovrent.mjs examples/errors_and_types.kvt && node ./bin/kovrent.mjs examples/modules_demo.kvt",
+    "check": "node ./bin/kovrent.mjs --check examples/tic_tac_toe.kvt"
   },
   "keywords": [
     "programming-language",
     "compiler",
     "interpreter",
-    "kestrel",
-    "kst"
+    "kovrent",
+    "kvt"
   ],
-  "author": "Kestrel Contributors",
+  "author": "Kovrent Contributors",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-org/kestrel"
+    "url": "https://github.com/your-org/kovrent"
   },
   "engines": {
     "node": ">=18"

@@ -231,7 +231,7 @@ export default function App() {
           onClick={() => setView('overview')}
           className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
         >
-          Kestrel
+          {config.name || 'Kovrent'}
         </button>
 
         {/* Zone 2: 5 concise single-line nav links (desktop) */}

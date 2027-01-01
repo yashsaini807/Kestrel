@@ -1,10 +1,10 @@
-// Backend REST API, HS256 JWT Auth & CLI flags in Kestrel
+// Backend REST API, HS256 JWT Auth & CLI flags in Kovrent
 let cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })
 print("CLI cmd:", cli.command, "port:", cli.flags.port)
 
 let app = router()
 fn on_health(req) {
-  return json_response(200, { "service": "Kestrel", "version": "3.4.0", "ok": true })
+  return json_response(200, { "service": "Kovrent", "version": "3.4.0", "ok": true })
 }
 fn on_user(req) {
   let token = req?.headers?.authorization ?? ""

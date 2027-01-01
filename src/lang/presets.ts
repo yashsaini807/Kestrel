@@ -31,15 +31,15 @@ export const KEYWORD_META: { key: KeywordKey; label: string; group: 'Bindings' |
 
 export const LANGUAGE_PRESETS: LanguageConfig[] = [
   {
-    id: 'kestrel',
-    name: 'Kestrel',
-    extension: 'kst',
-    cliCommand: 'kestrel',
+    id: 'kovrent',
+    name: 'Kovrent',
+    extension: 'kvt',
+    cliCommand: 'kovrent',
     version: '3.4.0',
-    author: 'Kestrel Contributors',
+    author: 'Kovrent Contributors',
     license: 'MIT',
     tagline: 'A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.',
-    repoUrl: 'https://github.com/your-org/kestrel',
+    repoUrl: 'https://github.com/your-org/kovrent',
     blockStyle: 'braces',
     commentStyle: 'slash',
     requireSemicolons: false,
@@ -843,9 +843,9 @@ export function buildDataAndAiExample(cfg: LanguageConfig): string {
     `${k.let} rows = csv_parse(raw_csv)${s}`,
     `${k.print}("Parsed rows:", len(rows), "Header:", join(rows[0], " | "))${s}`,
     `${k.print}("Versions found:", join(regex_match("Release v1.1 and v2.0", "v\\\\d+\\\\.\\\\d+"), ", "))${s}`,
-    `${k.print}("Digest:", hash("kestrel"), "Base64:", base64_encode("hi"))${s}`,
+    `${k.print}("Digest:", hash("kovrent"), "Base64:", base64_encode("hi"))${s}`,
     '',
-    cmt(cfg, 'Persistent key-value store (localStorage in browser, .kestrel-db/ in CLI)'),
+    cmt(cfg, `Persistent key-value store (localStorage in browser, .${sanitizeCli(cfg.cliCommand)}-db/ in CLI)`),
     `${k.let} db = db_open("demo_app")${s}`,
     `db_set(db, "latest_release", "1.1.0")${s}`,
     `db_set(db, "stars", 42)${s}`,
@@ -989,7 +989,7 @@ export function buildEcosystemThreadsExample(cfg: LanguageConfig): string {
 
   return [
     cmt(cfg, `Crypto, Multi-Core Worker Threads & Single-File Bundling in ${cfg.name}`),
-    cmt(cfg, `CLI: kestrel build app.${sanitizeExtension(cfg.extension)} -o app.mjs  |  use_npm("node:path")`),
+    cmt(cfg, `CLI: ${sanitizeCli(cfg.cliCommand)} build app.${sanitizeExtension(cfg.extension)} -o app.mjs  |  use_npm("node:path")`),
     ...squareFn,
     '',
     ...isLargeFn,
@@ -1018,7 +1018,7 @@ export function buildModernV34Example(cfg: LanguageConfig): string {
   ]);
 
   return [
-    cmt(cfg, `Kestrel v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers`),
+    cmt(cfg, `${cfg.name} v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers`),
     `${k.let} nums = 1..=6${s}`,
     `${k.let} label = len(nums) == 6 ? "inclusive" : "partial"${s}`,
     `${k.print}("Range 1..=6 (" + label + "):", json_stringify(nums))${s}`,

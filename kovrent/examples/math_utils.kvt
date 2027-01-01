@@ -1,4 +1,4 @@
-// Reusable math module — import with import "./math_utils.kst"
+// Reusable math module — import with import "./math_utils.kvt"
 fn square(n: int) -> int {
   return n * n
 }

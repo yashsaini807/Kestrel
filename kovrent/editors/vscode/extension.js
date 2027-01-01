@@ -1,4 +1,4 @@
-// Zero-dependency VS Code extension wired to "kestrel lsp"
+// Zero-dependency VS Code extension wired to "kovrent lsp"
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const vscode = require('vscode');
@@ -24,8 +24,8 @@ function request(method, params) {
 }
 
 function activate(context) {
-  const diags = vscode.languages.createDiagnosticCollection('kestrel');
-  const binPath = path.resolve(__dirname, '../../bin/kestrel.mjs');
+  const diags = vscode.languages.createDiagnosticCollection('kovrent');
+  const binPath = path.resolve(__dirname, '../../bin/kovrent.mjs');
   lspProc = spawn(process.execPath, [binPath, 'lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
 
   lspProc.stdout.on('data', (chunk) => {
@@ -58,12 +58,12 @@ function activate(context) {
   context.subscriptions.push(
     diags,
     vscode.workspace.onDidOpenTextDocument((doc) => {
-      if (doc.languageId === 'kestrel') send({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: doc.uri.toString(), languageId: 'kestrel', version: doc.version, text: doc.getText() } } });
+      if (doc.languageId === 'kovrent') send({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: doc.uri.toString(), languageId: 'kovrent', version: doc.version, text: doc.getText() } } });
     }),
     vscode.workspace.onDidChangeTextDocument((ev) => {
-      if (ev.document.languageId === 'kestrel') send({ jsonrpc: '2.0', method: 'textDocument/didChange', params: { textDocument: { uri: ev.document.uri.toString(), version: ev.document.version }, contentChanges: [{ text: ev.document.getText() }] } });
+      if (ev.document.languageId === 'kovrent') send({ jsonrpc: '2.0', method: 'textDocument/didChange', params: { textDocument: { uri: ev.document.uri.toString(), version: ev.document.version }, contentChanges: [{ text: ev.document.getText() }] } });
     }),
-    vscode.languages.registerCompletionItemProvider('kestrel', {
+    vscode.languages.registerCompletionItemProvider('kovrent', {
       async provideCompletionItems(doc, pos) {
         const res = await request('textDocument/completion', { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } });
         return (res || []).map((it) => {
@@ -74,7 +74,7 @@ function activate(context) {
         });
       },
     }),
-    vscode.languages.registerHoverProvider('kestrel', {
+    vscode.languages.registerHoverProvider('kovrent', {
       async provideHover(doc, pos) {
         const res = await request('textDocument/hover', { textDocument: { uri: doc.uri.toString() }, position: { line: pos.line, character: pos.character } });
         return res ? new vscode.Hover(new vscode.MarkdownString(res.contents.value)) : null;

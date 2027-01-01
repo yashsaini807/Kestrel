@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Kestrel v3.4.0 — Standalone Compiler & Runtime
+ * Kovrent v3.4.0 — Standalone Compiler & Runtime
  * Zero external dependencies.
  * Usage:
- *   node ./bin/kestrel.mjs hello.kst
- *   node ./bin/kestrel.mjs --compile hello.kst
- *   node ./bin/kestrel.mjs --eval 'print("Hello")'
+ *   node ./bin/kovrent.mjs hello.kvt
+ *   node ./bin/kovrent.mjs --compile hello.kvt
+ *   node ./bin/kovrent.mjs --eval 'print("Hello")'
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,15 +17,15 @@ import readline from 'node:readline';
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 
 const CONFIG = {
-  "id": "kestrel",
-  "name": "Kestrel",
-  "extension": "kst",
-  "cliCommand": "kestrel",
+  "id": "kovrent",
+  "name": "Kovrent",
+  "extension": "kvt",
+  "cliCommand": "kovrent",
   "version": "3.4.0",
-  "author": "Kestrel Contributors",
+  "author": "Kovrent Contributors",
   "license": "MIT",
   "tagline": "A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.",
-  "repoUrl": "https://github.com/your-org/kestrel",
+  "repoUrl": "https://github.com/your-org/kovrent",
   "blockStyle": "braces",
   "commentStyle": "slash",
   "requireSemicolons": false,
@@ -61,7 +61,7 @@ const CONFIG = {
     "import": "import"
   }
 };
-const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kestrel map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kestrel value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through an HTTP router in-memory (great for serverless handlers and unit tests)."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."}];
+const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kovrent map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kovrent value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through an HTTP router in-memory (great for serverless handlers and unit tests)."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."}];
 
 function buildKwMap() {
   const m = new Map();
@@ -341,8 +341,8 @@ function createRuntime() {
     return (h >>> 0).toString(16).padStart(8, '0');
   });
 
-  // Persistent JSON key-value store on disk (.kestrel-db/<name>.json)
-  const dbDir = path.resolve(process.cwd(), '.kestrel-db');
+  // Persistent JSON key-value store on disk (.kovrent-db/<name>.json)
+  const dbDir = path.resolve(process.cwd(), '.kovrent-db');
   const safeDb = (raw) => String(raw ?? 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
   const dbFile = (name) => path.join(dbDir, safeDb(name) + '.json');
   const loadDb = (name) => {
@@ -440,7 +440,7 @@ function createRuntime() {
         try {
           const url = new URL(req.url || '/', `http://localhost:${port}`);
           const reqObj = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body };
-          const out = handler && handler.__kestrel_router
+          const out = handler && handler.__kovrent_router
             ? __dispatchRouter(handler, reqObj, (fn, rq) => fn(rq))
             : handler(reqObj);
           if (out && typeof out === 'object' && !Array.isArray(out)) {
@@ -899,9 +899,9 @@ function createRuntime() {
     const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
     return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
   }
-  function __createRouter() { return { __kestrel_router: true, routes: [] }; }
+  function __createRouter() { return { __kovrent_router: true, routes: [] }; }
   function __addRoute(r, method, pattern, handler) {
-    if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+    if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
     r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
     return r;
   }
@@ -919,7 +919,7 @@ function createRuntime() {
     return pSegs.length === aSegs.length ? params : null;
   }
   function __dispatchRouter(r, reqInput, callFn) {
-    if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
+    if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
     const raw = typeof reqInput === 'string' ? { method: 'GET', path: reqInput } : (reqInput && typeof reqInput === 'object' ? { ...reqInput } : { method: 'GET', path: '/' });
     const rawUrl = String(raw.url || raw.path || '/');
     const qIdx = rawUrl.indexOf('?');
@@ -989,7 +989,7 @@ function createRuntime() {
   env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
   env.set('parallel_map', (list, fn) => {
     if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('parallel_map() expects (list, fn).');
-    if (list.length <= 1 || !fn.__kestrelJsSource) return list.map((it, idx) => fn(it, idx));
+    if (list.length <= 1 || !fn.__kovrentJsSource) return list.map((it, idx) => fn(it, idx));
     const maxWorkers = Math.min(list.length, Math.max(1, Math.min((os.cpus() || []).length || 2, 8)));
     const chunks = Array.from({ length: maxWorkers }, () => []);
     list.forEach((item, idx) => chunks[idx % maxWorkers].push({ item, idx }));
@@ -1016,7 +1016,7 @@ function createRuntime() {
       ports.push(port1);
       const worker = new Worker(workerSrc, {
         eval: true,
-        workerData: { fnSrc: fn.__kestrelJsSource, chunk: chunks[w], port: port2, done },
+        workerData: { fnSrc: fn.__kovrentJsSource, chunk: chunks[w], port: port2, done },
         transferList: [port2],
       });
       workers.push(worker);
@@ -1448,7 +1448,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
       try {
         const ps = (s.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kestrelJsSource = `function (${ps}) {\n${transpile(s.body, 1)}\n}`;
+        fn.__kovrentJsSource = `function (${ps}) {\n${transpile(s.body, 1)}\n}`;
       } catch { /* non-transpilable closure */ }
       env.set(s.name, fn);
       return fn;
@@ -1552,7 +1552,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(e.params, e.body, env);
       try {
         const ps = (e.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kestrelJsSource = `function (${ps}) {\n${transpile(e.body, 1)}\n}`;
+        fn.__kovrentJsSource = `function (${ps}) {\n${transpile(e.body, 1)}\n}`;
       } catch { /* non-transpilable closure */ }
       return fn;
     }
@@ -1830,11 +1830,11 @@ function analyzeEffectsCli(stmts) {
   };
 }
 
-// --- Built-in Package Manager (kestrel.json) ---
+// --- Built-in Package Manager (kovrent.json) ---
 const SAFE_PKG_SPEC = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+(@[a-z0-9._^~-]+)?$/;
-const manifestPath = path.resolve(process.cwd(), 'kestrel.json');
+const manifestPath = path.resolve(process.cwd(), 'kovrent.json');
 function readManifest() {
-  if (!fs.existsSync(manifestPath)) throw new Error('No kestrel.json found. Run "kestrel init" first.');
+  if (!fs.existsSync(manifestPath)) throw new Error('No kovrent.json found. Run "kovrent init" first.');
   return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 }
 
@@ -1847,25 +1847,25 @@ if (args[0] === '--version' || args[0] === '-v') {
   const pkg = {
     name: path.basename(process.cwd()).toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'my-app',
     version: '0.1.0',
-    main: 'main.kst',
+    main: 'main.kvt',
     dependencies: {},
   };
   if (!fs.existsSync(manifestPath)) fs.writeFileSync(manifestPath, JSON.stringify(pkg, null, 2), 'utf8');
-  const mainPath = path.resolve(process.cwd(), 'main.kst');
+  const mainPath = path.resolve(process.cwd(), 'main.kvt');
   if (!fs.existsSync(mainPath)) fs.writeFileSync(mainPath, `print("Hello from ${pkg.name}!")\n`, 'utf8');
-  console.log(`Initialized ${pkg.name} (kestrel.json + main.kst).`);
+  console.log(`Initialized ${pkg.name} (kovrent.json + main.kvt).`);
 } else if (args[0] === 'add') {
   const spec = args[1];
   if (!spec || !SAFE_PKG_SPEC.test(spec)) {
-    console.error('Usage: kestrel add <package-name[@version]>');
+    console.error('Usage: kovrent add <package-name[@version]>');
     process.exit(1);
   }
-  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { name: path.basename(process.cwd()), version: '0.1.0', main: 'main.kst', dependencies: {} };
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { name: path.basename(process.cwd()), version: '0.1.0', main: 'main.kvt', dependencies: {} };
   execFileSync('npm', ['install', '--no-audit', '--no-fund', spec], { stdio: 'inherit', cwd: process.cwd() });
   manifest.dependencies = manifest.dependencies || {};
   manifest.dependencies[spec.replace(/(?!^)@.+$/, '')] = spec.includes('@') && !spec.startsWith('@') ? spec.split('@')[1] : 'latest';
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-  console.log(`Added ${spec} to kestrel.json. Import it with: import "npm:${spec.replace(/(?!^)@.+$/, '')}"`);
+  console.log(`Added ${spec} to kovrent.json. Import it with: import "npm:${spec.replace(/(?!^)@.+$/, '')}"`);
 } else if (args[0] === 'install') {
   const manifest = readManifest();
   const deps = Object.entries(manifest.dependencies || {});
@@ -1888,9 +1888,9 @@ if (args[0] === '--version' || args[0] === '-v') {
   const targets = args[1]
     ? [path.resolve(process.cwd(), args[1])]
     : fs.readdirSync(process.cwd())
-        .filter((f) => (f.endsWith('_test.kst') || f.startsWith('test_')) && f.endsWith('.kst'))
+        .filter((f) => (f.endsWith('_test.kvt') || f.startsWith('test_')) && f.endsWith('.kvt'))
         .map((f) => path.resolve(process.cwd(), f));
-  if (targets.length === 0) { console.log('No test files (*_test.kst or test_*.kst) found.'); process.exit(0); }
+  if (targets.length === 0) { console.log('No test files (*_test.kvt or test_*.kvt) found.'); process.exit(0); }
   let totalPass = 0, totalFail = 0;
   for (const fp of targets) {
     console.log('\nRunning ' + path.basename(fp) + '...');
@@ -1907,7 +1907,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   console.log(`\nSummary: ${totalPass} passed, ${totalFail} failed`);
   if (totalFail > 0) process.exit(1);
 } else if (args[0] === '--bench') {
-  if (!args[1]) { console.error('Usage: kestrel --bench <file.kst>'); process.exit(1); }
+  if (!args[1]) { console.error('Usage: kovrent --bench <file.kvt>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), args[1]);
   const src = fs.readFileSync(fullPath, 'utf8');
   const origLog = console.log;
@@ -1932,7 +1932,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   }
   console.log(`Interpreted: ${interpMs.toFixed(2)} ms | Compiled JS (V8): ${jsMs.toFixed(2)} ms | Speedup: ${(interpMs / Math.max(0.001, jsMs)).toFixed(1)}x`);
 } else if (args[0] === '--effects') {
-  if (!args[1]) { console.error('Usage: kestrel --effects <file.kst>'); process.exit(1); }
+  if (!args[1]) { console.error('Usage: kovrent --effects <file.kvt>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), args[1]);
   const stmts = parseProgram(fs.readFileSync(fullPath, 'utf8'));
   const report = analyzeEffectsCli(stmts);
@@ -1946,7 +1946,7 @@ if (args[0] === '--version' || args[0] === '-v') {
 } else if (args[0] === '--check') {
   const jsonMode = args.includes('--json');
   const fileArg = args.slice(1).find((a) => !a.startsWith('-'));
-  if (!fileArg) { console.error('Usage: kestrel --check [--json] <file.kst>'); process.exit(1); }
+  if (!fileArg) { console.error('Usage: kovrent --check [--json] <file.kvt>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), fileArg);
   try {
     const stmts = parseProgram(fs.readFileSync(fullPath, 'utf8'));
@@ -1973,7 +1973,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   }
 } else if (args[0] === '--record') {
   const outArg = args[1], fileArg = args[2];
-  if (!outArg || !fileArg) { console.error('Usage: kestrel --record <out.replay.json> <file.kst>'); process.exit(1); }
+  if (!outArg || !fileArg) { console.error('Usage: kovrent --record <out.replay.json> <file.kvt>'); process.exit(1); }
   const fullPath = path.resolve(process.cwd(), fileArg);
   const rt = createRuntime();
   let ok = true, errMsg = null;
@@ -1990,7 +1990,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   if (!ok) process.exit(1);
 } else if (args[0] === '--replay') {
   const repArg = args[1], fileArg = args[2];
-  if (!repArg || !fileArg) { console.error('Usage: kestrel --replay <capsule.replay.json> <file.kst>'); process.exit(1); }
+  if (!repArg || !fileArg) { console.error('Usage: kovrent --replay <capsule.replay.json> <file.kvt>'); process.exit(1); }
   const capsule = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), repArg), 'utf8'));
   const fullPath = path.resolve(process.cwd(), fileArg);
   const rt = createRuntime();
@@ -2005,7 +2005,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   const fileArg = args[1];
   const oIdx = args.indexOf('-o');
   const outArg = oIdx > -1 && args[oIdx + 1] ? args[oIdx + 1] : (fileArg ? fileArg.replace(/\.[^.]+$/, '') + '.wasm' : 'out.wasm');
-  if (!fileArg) { console.error('Usage: kestrel --wasm <file.kst> [-o out.wasm]'); process.exit(1); }
+  if (!fileArg) { console.error('Usage: kovrent --wasm <file.kvt> [-o out.wasm]'); process.exit(1); }
   const { compileCliAstToWasm } = await import('./wasm-compiler.mjs');
   const stmts = parseProgram(fs.readFileSync(path.resolve(process.cwd(), fileArg), 'utf8'));
   const res = compileCliAstToWasm(stmts);
@@ -2013,7 +2013,7 @@ if (args[0] === '--version' || args[0] === '-v') {
   console.log(`Compiled ${outArg} (${res.bytes.length} bytes) — exports: ${res.exports.join(', ')}`);
 } else if (args[0] === '--run-wasm') {
   const wasmArg = args[1], fnName = args[2], numArgs = args.slice(3).map(Number);
-  if (!wasmArg) { console.error('Usage: kestrel --run-wasm <file.wasm> [fn] [args...]'); process.exit(1); }
+  if (!wasmArg) { console.error('Usage: kovrent --run-wasm <file.wasm> [fn] [args...]'); process.exit(1); }
   const bytes = fs.readFileSync(path.resolve(process.cwd(), wasmArg));
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const exports = instance.exports;
@@ -2021,14 +2021,14 @@ if (args[0] === '--version' || args[0] === '-v') {
   if (!target || typeof exports[target] !== 'function') { console.error('No exported function found in WASM module.'); process.exit(1); }
   console.log(exports[target](...numArgs));
 } else if (args[0] === '--compile' || args[0] === '-c') {
-  if (!args[1]) { console.error('Usage: kestrel --compile <file.kst>'); process.exit(1); }
+  if (!args[1]) { console.error('Usage: kovrent --compile <file.kvt>'); process.exit(1); }
   const src = fs.readFileSync(path.resolve(process.cwd(), args[1]), 'utf8');
   console.log(`// Compiled from ${CONFIG.name} v${CONFIG.version}\n` + transpile(parseProgram(src)));
 } else if (args[0] === 'build' || args[0] === '--build') {
   const fileArg = args[1];
   const oIdx = args.indexOf('-o');
   const outArg = oIdx > -1 && args[oIdx + 1] ? args[oIdx + 1] : (fileArg ? fileArg.replace(/\.[^.]+$/, '') + '.mjs' : 'bundle.mjs');
-  if (!fileArg) { console.error('Usage: kestrel build <file.kst> [-o out.mjs]'); process.exit(1); }
+  if (!fileArg) { console.error('Usage: kovrent build <file.kvt> [-o out.mjs]'); process.exit(1); }
   const visited = new Set();
   const chunks = [];
   const bundleFile = (fp) => {
@@ -2205,9 +2205,9 @@ function __jsonResponse(status, data, extraHeaders) {
   const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
   return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
 }
-function __createRouter() { return { __kestrel_router: true, routes: [] }; }
+function __createRouter() { return { __kovrent_router: true, routes: [] }; }
 function __addRoute(r, method, pattern, handler) {
-  if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
   r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
   return r;
 }
@@ -2225,7 +2225,7 @@ function __matchPath(pattern, actual) {
   return pSegs.length === aSegs.length ? params : null;
 }
 function __dispatchRouter(r, reqInput, callFn) {
-  if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
+  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
   const raw = typeof reqInput === 'string' ? { method: 'GET', path: reqInput } : (reqInput && typeof reqInput === 'object' ? { ...reqInput } : { method: 'GET', path: '/' });
   const rawUrl = String(raw.url || raw.path || '/');
   const qIdx = rawUrl.indexOf('?');
@@ -2302,7 +2302,7 @@ const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.
 const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
 const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
 const parse_args = (a, d) => Array.isArray(a) ? __parseArgs(a, d) : __parseArgs(process.argv.slice(2), a);
-const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kestrel_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
+const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
 const cpu_count = () => Math.max(1, (os.cpus() || []).length);
 const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
 const parallel_map = (list, fn) => {
@@ -2348,7 +2348,7 @@ const parallel_map = (list, fn) => {
 } else {
   const env = createRuntime();
   console.log(`${CONFIG.name} ${CONFIG.version} interactive shell (type "exit" to quit)`);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: 'kestrel> ' });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: 'kovrent> ' });
   rl.prompt();
   rl.on('line', (line) => {
     if (line.trim() === 'exit') { rl.close(); return; }

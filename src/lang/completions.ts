@@ -35,7 +35,7 @@ const KEYWORD_DOCS: Record<string, string> = {
   catch: 'Handle errors thrown inside a try block.',
   finally: 'Run cleanup code after try/catch completes.',
   throw: 'Raise a custom error value.',
-  import: 'Import a local module (.kst) or npm package (npm:<name>).',
+  import: 'Import a local module (.kvt) or npm package (npm:<name>).',
 };
 
 export function extractDocumentSymbols(source: string, config: LanguageConfig): CompletionItem[] {

@@ -1,11 +1,11 @@
-// Built-in CSV, regex, persistent KV database, and AI/stats math in Kestrel
+// Built-in CSV, regex, persistent KV database, and AI/stats math in Kovrent
 let raw_csv = "city,temp,sales\nAustin,24,120\nSeattle,14,85\nMiami,30,155"
 let rows = csv_parse(raw_csv)
 print("Parsed rows:", len(rows), "Header:", join(rows[0], " | "))
 print("Versions found:", join(regex_match("Release v1.1 and v2.0", "v\\d+\\.\\d+"), ", "))
-print("Digest:", hash("kestrel"), "Base64:", base64_encode("hi"))
+print("Digest:", hash("kovrent"), "Base64:", base64_encode("hi"))
 
-// Persistent key-value store (localStorage in browser, .kestrel-db/ in CLI)
+// Persistent key-value store (localStorage in browser, .kovrent-db/ in CLI)
 let db = db_open("demo_app")
 db_set(db, "latest_release", "1.1.0")
 db_set(db, "stars", 42)

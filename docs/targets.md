@@ -1,13 +1,13 @@
-# Kestrel Compilation & Execution Targets
+# Kovrent Compilation & Execution Targets
 
-Kestrel v3.4 (`3.4.0`) supports five execution and compilation targets with identical core semantics:
+Kovrent v3.4 (`3.4.0`) supports five execution and compilation targets with identical core semantics:
 
 | Target | Command | Output | Best for |
 | --- | --- | --- | --- |
-| **Standalone CLI Interpreter** | `node ./bin/kestrel.mjs app.kst` | Direct execution + REPL | Scripts, CLIs, file I/O, HTTP servers, `.kestrel-db` KV store |
-| **ES2022 JavaScript Compiler** | `node ./bin/kestrel.mjs --compile app.kst` | Readable `.js` | Running on V8 / Bun / browsers (~100–200x faster loops than tree-walking) |
-| **Single-File Bundler** | `node ./bin/kestrel.mjs build app.kst -o app.mjs` | Self-contained `.mjs` | Distributing multi-file `.kst` programs with zero Kestrel runtime dependency |
-| **WebAssembly 1.0 Compiler** | `node ./bin/kestrel.mjs --wasm math.kst -o math.wasm` | Spec `.wasm` binary | Pure numeric functions (`f64`), recursion, loops, and `? :` ternary expressions |
+| **Standalone CLI Interpreter** | `node ./bin/kovrent.mjs app.kvt` | Direct execution + REPL | Scripts, CLIs, file I/O, HTTP servers, `.kovrent-db` KV store |
+| **ES2022 JavaScript Compiler** | `node ./bin/kovrent.mjs --compile app.kvt` | Readable `.js` | Running on V8 / Bun / browsers (~100–200x faster loops than tree-walking) |
+| **Single-File Bundler** | `node ./bin/kovrent.mjs build app.kvt -o app.mjs` | Self-contained `.mjs` | Distributing multi-file `.kvt` programs with zero Kovrent runtime dependency |
+| **WebAssembly 1.0 Compiler** | `node ./bin/kovrent.mjs --wasm math.kvt -o math.wasm` | Spec `.wasm` binary | Pure numeric functions (`f64`), recursion, loops, and `? :` ternary expressions |
 | **Browser Playground** | Web UI (`Playground`) | Live output + trace | Interactive learning, time-travel debugging, AST/Token inspection |
 
 ## Notes & Boundaries

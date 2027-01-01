@@ -11,7 +11,7 @@ interface OverviewViewProps {
   onNavigate: (view: 'docs' | 'install') => void;
 }
 
-const HERO_SNIPPET = `// Kestrel: backend API router, HS256 auth & pipelines
+const HERO_SNIPPET = `// Kovrent: backend API router, HS256 auth & pipelines
 let app = router()
 
 fn health(req) => json_response(200, { "status": "ok", "ver": "3.4" })
@@ -32,14 +32,14 @@ const COMPARISONS: Record<
   CompareTopic,
   {
     label: string;
-    kestrel: string;
+    kovrent: string;
     go: string;
     python: string;
   }
 > = {
   api: {
     label: 'REST Endpoint',
-    kestrel: `let app = router()
+    kovrent: `let app = router()
 
 fn get_user(req) {
   let page = req?.query?.page ?? "1"
@@ -71,7 +71,7 @@ def get_user(user_id: str, page: str = "1"):
   },
   workers: {
     label: 'Worker Pool',
-    kestrel: `fn hash_job(id) needs pure {
+    kovrent: `fn hash_job(id) needs pure {
   return slice(sha256("job-" + str(id)), 0, 12)
 }
 
@@ -101,7 +101,7 @@ with ProcessPoolExecutor() as pool:
   },
   testing: {
     label: 'Mocked Service Test',
-    kestrel: `fn charge(amount: num) requires amount >= 0 {
+    kovrent: `fn charge(amount: num) requires amount >= 0 {
   let rate = http_get("https://api.fx/usd")
   return round(amount * (rate?.mult ?? 1), 2)
 }
@@ -135,7 +135,7 @@ const PILLARS = [
   {
     num: '01.',
     title: 'Built-in HTTP router, JWT auth & KV store',
-    body: 'Define REST endpoints with router(), route(), and json_response(), verify HS256 JWTs and webhook HMACs, and persist state cleanly in .kestrel-db/ with zero external packages.',
+    body: 'Define REST endpoints with router(), route(), and json_response(), verify HS256 JWTs and webhook HMACs, and persist state cleanly in .kovrent-db/ with zero external packages.',
   },
   {
     num: '02.',
@@ -174,7 +174,7 @@ export function OverviewView({
 
   const handleCopyCmd = async () => {
     try {
-      await navigator.clipboard.writeText('node ./bin/kestrel.mjs examples/backend_api.kst');
+      await navigator.clipboard.writeText('node ./bin/kovrent.mjs examples/backend_api.kvt');
       setCopiedCmd(true);
       setTimeout(() => setCopiedCmd(false), 1600);
     } catch {
@@ -190,7 +190,7 @@ export function OverviewView({
           <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
             <div className="space-y-4">
               <div className="text-xs font-medium text-slate-500">
-                Kestrel {config.version} · Backend Services &amp; Concurrent CLIs · .kst
+                Kovrent {config.version} · Backend Services &amp; Concurrent CLIs · .kvt
               </div>
               <h1 className="text-[clamp(2.25rem,4.2vw,3.4rem)] leading-[1.08] font-bold tracking-tight text-slate-900">
                 A Go-inspired language for backend services and CLIs.
@@ -223,7 +223,7 @@ export function OverviewView({
             <div className="pt-2 flex items-center gap-2 max-w-md rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
               <Terminal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <code className="font-mono text-xs text-slate-800 truncate flex-1">
-                node ./bin/kestrel.mjs examples/backend_api.kst
+                node ./bin/kovrent.mjs examples/backend_api.kvt
               </code>
               <button
                 type="button"
@@ -240,7 +240,7 @@ export function OverviewView({
           <div className="lg:col-span-6 flex flex-col rounded-lg border border-slate-200 bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-950 border-b border-slate-800">
               <div className="flex items-center gap-2 text-xs text-slate-300 font-mono">
-                <span>api.kst</span>
+                <span>api.kvt</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-slate-800">
@@ -311,7 +311,7 @@ export function OverviewView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
-              How Kestrel compares
+              How Kovrent compares
             </h2>
             <p className="text-sm text-slate-600">
               Real backend endpoints, concurrent workers, and mocked service tests vs. Go and Python.
@@ -336,11 +336,11 @@ export function OverviewView({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
           <div className="flex flex-col rounded-lg border border-blue-700 bg-white overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-blue-50/40">
-              <span className="text-xs font-semibold text-blue-900">Kestrel</span>
-              <span className="font-mono text-[11px] text-blue-700">.kst</span>
+              <span className="text-xs font-semibold text-blue-900">Kovrent</span>
+              <span className="font-mono text-[11px] text-blue-700">.kvt</span>
             </div>
             <HighlightedCodeBlock
-              code={activeComp.kestrel}
+              code={activeComp.kovrent}
               config={config}
               className="!rounded-none !text-[12px] !leading-[1.6] !p-4 flex-1"
             />
@@ -424,7 +424,7 @@ export function OverviewView({
               </div>
             )}
             <div className="text-xs text-slate-500">
-              Included in both the browser runtime and standalone <code className="font-mono text-slate-800">kestrel</code> CLI.
+              Included in both the browser runtime and standalone <code className="font-mono text-slate-800">kovrent</code> CLI.
             </div>
           </div>
         </div>
@@ -433,7 +433,7 @@ export function OverviewView({
       {/* Quiet Footer */}
       <footer className="max-w-6xl mx-auto px-6 py-10 mt-6 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-500">
         <div>
-          <span className="font-semibold text-slate-900">Kestrel</span> v{config.version} · {config.license} License
+          <span className="font-semibold text-slate-900">Kovrent</span> v{config.version} · {config.license} License
         </div>
         <div className="flex flex-wrap items-center gap-5">
           <button type="button" onClick={() => onOpenPlayground()} className="hover:text-slate-900">

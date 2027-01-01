@@ -5,7 +5,7 @@ https://github.com/user-attachments/assets/6a5da27a-f3e4-48e0-b713-37b619c805c8
 
 
 <div align="center">
-  <img src="docs/assets/kestrel.svg" alt="Kestrel" width="360">
+  <img src="docs/assets/kovrent.svg" alt="Kovrent" width="360">
 
   **A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.**
 
@@ -15,65 +15,65 @@ https://github.com/user-attachments/assets/6a5da27a-f3e4-48e0-b713-37b619c805c8
 <p align="center">
   <a href="public/kestrel_intro_video.mp4">Watch Intro Video (2:04 MP4)</a> ·
   <a href="https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app/kestrel_intro_video.mp4">Stream in Browser</a> ·
-  <a href="kestrel/LANGUAGE_SPEC.md">Language Spec</a>
+  <a href="kovrent/LANGUAGE_SPEC.md">Language Spec</a>
 </p>
 
 > [!NOTE]
-> **Kestrel v3.4 (`3.4.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
-> Compiles straight to readable ES2022 JavaScript (`kestrel build` single-file executables) and WebAssembly 1.0, running with zero external dependencies on Node.js 18+.
+> **Kovrent v3.4 (`3.4.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
+> Compiles straight to readable ES2022 JavaScript (`kovrent build` single-file executables) and WebAssembly 1.0, running with zero external dependencies on Node.js 18+.
 
-Like Go for the JavaScript/WebAssembly runtime, Kestrel focuses on readable services, fast iteration, predictable effects, and batteries-included tooling instead of framework boilerplate.
+Like Go for the JavaScript/WebAssembly runtime, Kovrent focuses on readable services, fast iteration, predictable effects, and batteries-included tooling instead of framework boilerplate.
 
 - **Built-in HTTP router & Auth.** Define REST routes with `router()`, `route(app, "GET", "/users/:id", fn)`, and `json_response()`, verify HS256 JWTs (`jwt_sign` / `jwt_verify`) and webhook HMACs (`hmac_verify`), test endpoints in-memory with `dispatch()`, or serve live HTTP traffic via `serve(port, app)`.
-- **Multi-core concurrency & single-file CLI binaries.** Fan out CPU jobs across real Node.js `worker_threads` with `parallel_map()`, parse flags with `parse_args()`, and bundle multi-file services into one executable via `kestrel build app.kst -o service.mjs`.
+- **Multi-core concurrency & single-file CLI binaries.** Fan out CPU jobs across real Node.js `worker_threads` with `parallel_map()`, parse flags with `parse_args()`, and bundle multi-file services into one executable via `kovrent build app.kvt -o service.mjs`.
 - **Easy to mock & verify.** Mark pure business logic with `needs pure`, guard invariants with `requires` / `ensures`, swap out HTTP/DB/Clock/Random with `with_mock()`, shrink bugs via `prop_test()`, and replay production failures deterministically (`--record` / `--replay`).
 - **Modern readable syntax (v3.4).** Curly braces `{ }`, `1..5` / `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, and optional runtime types (`: int`, `: str`, `-> returnType`).
-- **115 built-ins, KV persistence & WebAssembly.** Ships with a zero-dependency `.kestrel-db/` KV store, SHA-256/HMAC, CSV/regex, retries (`retry()`), pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP server (`kestrel lsp`).
+- **115 built-ins, KV persistence & WebAssembly.** Ships with a zero-dependency `.kovrent-db/` KV store, SHA-256/HMAC, CSV/regex, retries (`retry()`), pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP server (`kovrent lsp`).
 
 ## Get started
 
 Requires **Node.js 18+**. Run directly from the repository with zero dependencies:
 
 ```sh
-git clone https://github.com/YOUR_USERNAME/kestrel.git
-cd kestrel
+git clone https://github.com/YOUR_USERNAME/kovrent.git
+cd kovrent
 
-node ./kestrel/bin/kestrel.mjs kestrel/examples/backend_api.kst
-node ./kestrel/bin/kestrel.mjs kestrel/examples/modern_v34.kst
+node ./kovrent/bin/kovrent.mjs kovrent/examples/backend_api.kvt
+node ./kovrent/bin/kovrent.mjs kovrent/examples/modern_v34.kvt
 ```
 
 Build a standalone single-file service or run the package test suite:
 
 ```sh
-cd kestrel
+cd kovrent
 npm test
-node ./bin/kestrel.mjs build examples/backend_api.kst -o dist-api.mjs
+node ./bin/kovrent.mjs build examples/backend_api.kvt -o dist-api.mjs
 node ./dist-api.mjs
 ```
 
 Or paste this prompt into your coding agent:
 
 ```text
-Read kestrel/AGENTS.md and build a backend API or concurrent CLI in Kestrel v3.4.
+Read kovrent/AGENTS.md and build a backend API or concurrent CLI in Kovrent v3.4.
 ```
 
 | Environment | Requirements | Notes |
 | --- | --- | --- |
 | **Backend Services & CLIs** | Node.js 18+ (macOS, Linux, Windows) | Zero npm dependencies required; optional `use_npm()` interop |
 | **Browser Playground** | Any modern browser | Tests routes (`dispatch()`), auth, and logic with time-travel debugging |
-| **VS Code Extension** | VS Code 1.80+ | Bundled in `kestrel/editors/vscode/` backed by `kestrel lsp` |
+| **VS Code Extension** | VS Code 1.80+ | Bundled in `kovrent/editors/vscode/` backed by `kovrent lsp` |
 
-See [`docs/targets.md`](docs/targets.md) for details on the CLI Interpreter, ES2022 JS Compiler, `kestrel build` Bundler, and WebAssembly 1.0 Compiler.
+See [`docs/targets.md`](docs/targets.md) for details on the CLI Interpreter, ES2022 JS Compiler, `kovrent build` Bundler, and WebAssembly 1.0 Compiler.
 
 ## Examples
 
-Run any example in the Playground or via `node ./kestrel/bin/kestrel.mjs <file.kst>`.
+Run any example in the Playground or via `node ./kovrent/bin/kovrent.mjs <file.kvt>`.
 
 ### REST API with HS256 JWT Auth & In-Memory Route Testing
 
 `router()`, `route()`, `jwt_sign()`, `jwt_verify()`, and `dispatch()` let you write and test real HTTP endpoints without boilerplate or network sockets, then pass `app` straight to `serve(port, app)`:
 
-```kst
+```kvt
 let app = router()
 
 route(app, "GET", "/users/:id", fn(req) {
@@ -96,7 +96,7 @@ print(res.status, res.body)
 
 `with_mock()` replaces external HTTP/DB calls cleanly during tests while enforcing `requires` and `ensures` contracts:
 
-```kst
+```kvt
 fn quote_total(amount: num) requires amount >= 0 ensures result >= 0 {
   let fx = http_get("https://api.fx.internal/rate")
   let mult = fx?.usd_eur ?? 1
@@ -112,7 +112,7 @@ with_mock({ "net": { "https://api.fx.internal/rate": { "usd_eur": 0.92 } } }, fn
 
 `parallel_map()` executes pure workers across real Node.js `worker_threads`, and `parse_args()` handles subcommands and `--flag=value` options out of the box:
 
-```kst
+```kvt
 let cli = parse_args(["hash", "--workers=4"], { "workers": 2 })
 
 fn digest_job(id) needs pure {
@@ -125,9 +125,9 @@ print("Command:", cli.command, "| Digests:", json_stringify(out))
 
 ## Batteries included
 
-Kestrel includes its compiler, HTTP router, auth crypto, KV persistence, test/property runner, bundler, and browser Playground in one repository.
+Kovrent includes its compiler, HTTP router, auth crypto, KV persistence, test/property runner, bundler, and browser Playground in one repository.
 
-<img src="docs/assets/playground.png" alt="Kestrel v3.4 Playground running backend code" width="760">
+<img src="docs/assets/playground.png" alt="Kovrent v3.4 Playground running backend code" width="760">
 
 ### Backend & CLI standard library (`115` built-ins)
 
@@ -146,8 +146,8 @@ Kestrel includes its compiler, HTTP router, auth crypto, KV persistence, test/pr
 | Directory | Contents |
 | --- | --- |
 | [`src/`](src/) | TypeScript compiler, engine, ES2022 JS & WebAssembly 1.0 emitters, backend runtime, and Playground web app |
-| [`kestrel/`](kestrel/) | Zero-dependency standalone Node.js CLI, bundler (`kestrel build`), examples, spec, and npm package |
-| [`kestrel/editors/vscode/`](kestrel/editors/vscode/) | VS Code extension wired to `kestrel lsp` |
+| [`kovrent/`](kovrent/) | Zero-dependency standalone Node.js CLI, bundler (`kovrent build`), examples, spec, and npm package |
+| [`kovrent/editors/vscode/`](kovrent/editors/vscode/) | VS Code extension wired to `kovrent lsp` |
 | [`docs/`](docs/README.md) | Language style guide, compilation targets reference, and visual assets |
 | [`public/`](public/) | Video walkthrough ([`kestrel_intro_video.mp4`](public/kestrel_intro_video.mp4)) |
 | [`.github/`](.github/) | CI workflow, security policy, and issue/PR templates |
@@ -156,4 +156,4 @@ Kestrel includes its compiler, HTTP router, auth crypto, KV persistence, test/pr
 
 Bug reports and feature suggestions are welcome in [issues](../../issues). See [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a PR, and report security issues privately per [`.github/SECURITY.md`](.github/SECURITY.md).
 
-Kestrel is [MIT licensed](LICENSE).
+Kovrent is [MIT licensed](LICENSE).

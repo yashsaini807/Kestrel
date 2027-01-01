@@ -1,7 +1,7 @@
 {
-  "name": "kestrel-vscode",
-  "displayName": "Kestrel",
-  "description": "Syntax highlighting, autocomplete, hover docs, and diagnostics for Kestrel (.kst)",
+  "name": "kovrent-vscode",
+  "displayName": "Kovrent",
+  "description": "Syntax highlighting, autocomplete, hover docs, and diagnostics for Kovrent (.kvt)",
   "version": "3.4.0",
   "engines": {
     "vscode": "^1.80.0"
@@ -11,27 +11,27 @@
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:kestrel"
+    "onLanguage:kovrent"
   ],
   "contributes": {
     "languages": [
       {
-        "id": "kestrel",
+        "id": "kovrent",
         "aliases": [
-          "Kestrel",
-          "kestrel"
+          "Kovrent",
+          "kovrent"
         ],
         "extensions": [
-          ".kst"
+          ".kvt"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "kestrel",
-        "scopeName": "source.kst",
-        "path": "./syntaxes/kestrel.tmLanguage.json"
+        "language": "kovrent",
+        "scopeName": "source.kvt",
+        "path": "./syntaxes/kovrent.tmLanguage.json"
       }
     ]
   }

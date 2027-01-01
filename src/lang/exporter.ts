@@ -360,8 +360,8 @@ function createRuntime() {
     return (h >>> 0).toString(16).padStart(8, '0');
   });
 
-  // Persistent JSON key-value store on disk (.kestrel-db/<name>.json)
-  const dbDir = path.resolve(process.cwd(), '.kestrel-db');
+  // Persistent JSON key-value store on disk (.${cli}-db/<name>.json)
+  const dbDir = path.resolve(process.cwd(), '.${cli}-db');
   const safeDb = (raw) => String(raw ?? 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
   const dbFile = (name) => path.join(dbDir, safeDb(name) + '.json');
   const loadDb = (name) => {
@@ -459,7 +459,7 @@ function createRuntime() {
         try {
           const url = new URL(req.url || '/', \`http://localhost:\${port}\`);
           const reqObj = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body };
-          const out = handler && handler.__kestrel_router
+          const out = handler && handler.__kovrent_router
             ? __dispatchRouter(handler, reqObj, (fn, rq) => fn(rq))
             : handler(reqObj);
           if (out && typeof out === 'object' && !Array.isArray(out)) {
@@ -801,7 +801,7 @@ function createRuntime() {
   env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
   env.set('parallel_map', (list, fn) => {
     if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('parallel_map() expects (list, fn).');
-    if (list.length <= 1 || !fn.__kestrelJsSource) return list.map((it, idx) => fn(it, idx));
+    if (list.length <= 1 || !fn.__kovrentJsSource) return list.map((it, idx) => fn(it, idx));
     const maxWorkers = Math.min(list.length, Math.max(1, Math.min((os.cpus() || []).length || 2, 8)));
     const chunks = Array.from({ length: maxWorkers }, () => []);
     list.forEach((item, idx) => chunks[idx % maxWorkers].push({ item, idx }));
@@ -828,7 +828,7 @@ function createRuntime() {
       ports.push(port1);
       const worker = new Worker(workerSrc, {
         eval: true,
-        workerData: { fnSrc: fn.__kestrelJsSource, chunk: chunks[w], port: port2, done },
+        workerData: { fnSrc: fn.__kovrentJsSource, chunk: chunks[w], port: port2, done },
         transferList: [port2],
       });
       workers.push(worker);
@@ -1260,7 +1260,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
       try {
         const ps = (s.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kestrelJsSource = \`function (\${ps}) {\\n\${transpile(s.body, 1)}\\n}\`;
+        fn.__kovrentJsSource = \`function (\${ps}) {\\n\${transpile(s.body, 1)}\\n}\`;
       } catch { /* non-transpilable closure */ }
       env.set(s.name, fn);
       return fn;
@@ -1364,7 +1364,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(e.params, e.body, env);
       try {
         const ps = (e.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kestrelJsSource = \`function (\${ps}) {\\n\${transpile(e.body, 1)}\\n}\`;
+        fn.__kovrentJsSource = \`function (\${ps}) {\\n\${transpile(e.body, 1)}\\n}\`;
       } catch { /* non-transpilable closure */ }
       return fn;
     }
@@ -1907,7 +1907,7 @@ const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.
 const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
 const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
 const parse_args = (a, d) => Array.isArray(a) ? __parseArgs(a, d) : __parseArgs(process.argv.slice(2), a);
-const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kestrel_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
+const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
 const cpu_count = () => Math.max(1, (os.cpus() || []).length);
 const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
 const parallel_map = (list, fn) => {

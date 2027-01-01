@@ -1,4 +1,4 @@
-// Kestrel v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers
+// Kovrent v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers
 let nums = 1..=6
 let label = len(nums) == 6 ? "inclusive" : "partial"
 print("Range 1..=6 (" + label + "):", json_stringify(nums))
@@ -8,7 +8,7 @@ fn port_of(cfg) {
 }
 print("Fallback port:", port_of({}), "| Configured:", port_of({ "server": { "port": 8080 } }))
 
-let base_cfg = { "app": "Kestrel", "limits": { "retries": 2, "timeout": 1000 } }
+let base_cfg = { "app": "Kovrent", "limits": { "retries": 2, "timeout": 1000 } }
 let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "3.4.0" })
 print("Merged pairs:", json_stringify(entries(merged["limits"])))
 

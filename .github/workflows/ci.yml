@@ -19,4 +19,4 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npx tsx --test src/lang/engine.test.ts
-      - run: cd kestrel && npm test && npm run check
+      - run: cd kovrent && npm test && npm run check

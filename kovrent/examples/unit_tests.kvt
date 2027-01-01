@@ -1,4 +1,4 @@
-// Built-in unit tests in Kestrel — try clicking the Debug tab to time-travel!
+// Built-in unit tests in Kovrent — try clicking the Debug tab to time-travel!
 fn add(a, b) {
   return a + b
 }

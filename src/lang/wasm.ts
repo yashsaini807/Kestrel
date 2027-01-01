@@ -72,7 +72,7 @@ const OP = {
 } as const;
 
 /**
- * Compiles pure numeric Kestrel functions straight into a spec-compliant
+ * Compiles pure numeric Kovrent functions straight into a spec-compliant
  * WebAssembly 1.0 binary (.wasm) with zero external tools (no LLVM/wat2wasm).
  */
 export function compileToWasm(program: Program): WasmCompileResult {

@@ -1,9 +1,9 @@
-// Welcome to Kestrel — edit any line and press Run
-let language: str = "Kestrel"
+// Welcome to Kovrent — edit any line and press Run
+let language: str = "Kovrent"
 let stars: int = 100
 
 fn greet(name: str) -> str {
-  return "Hello, {name}! Welcome to Kestrel."
+  return "Hello, {name}! Welcome to Kovrent."
 }
 
 print(greet("Builder"))

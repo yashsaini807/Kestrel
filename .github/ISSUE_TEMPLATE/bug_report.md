@@ -1,19 +1,19 @@
 ---
 name: Bug report
-about: Report a parser, runtime, JS/WASM compiler, or CLI bug in Kestrel
+about: Report a parser, runtime, JS/WASM compiler, or CLI bug in Kovrent
 title: "[bug] "
 labels: bug
 ---
 
 ## Environment
 
-- Kestrel version (`node ./bin/kestrel.mjs --version`):
+- Kovrent version (`node ./bin/kovrent.mjs --version`):
 - Node.js version (`node --version`):
 - OS:
 
-## Minimal `.kst` reproduction
+## Minimal `.kvt` reproduction
 
-```kst
+```kvt
 // Paste the smallest program that reproduces the issue
 ```
 

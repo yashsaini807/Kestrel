@@ -2,13 +2,13 @@ import type { LanguageConfig, PositioningState, SavedLanguage, SavedProgram } fr
 import { DEFAULT_LANGUAGE, buildBackendApiExample, buildModernV34Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
 
 const KEYS = {
-  language: 'foundry.language.v1',
-  savedLanguages: 'foundry.saved_languages.v1',
-  programs: 'foundry.programs.v1',
-  activeProgramId: 'foundry.active_program.v1',
-  publishChecks: 'foundry.publish_checks.v1',
-  roadmapChecks: 'foundry.roadmap_checks.v1',
-  positioning: 'foundry.positioning.v1',
+  language: 'foundry.language.v2',
+  savedLanguages: 'foundry.saved_languages.v2',
+  programs: 'foundry.programs.v2',
+  activeProgramId: 'foundry.active_program.v2',
+  publishChecks: 'foundry.publish_checks.v2',
+  roadmapChecks: 'foundry.roadmap_checks.v2',
+  positioning: 'foundry.positioning.v2',
 };
 
 export const DEFAULT_POSITIONING: PositioningState = {

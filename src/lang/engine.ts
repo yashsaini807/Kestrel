@@ -1420,7 +1420,7 @@ class Parser {
           if (this.checkPunct('}')) break;
           const kt = this.peek();
           if (kt.kind !== 'STRING' && kt.kind !== 'IDENT' && kt.kind !== 'KEYWORD') {
-            throw new LangError('parse', `Expected map key, got "${kt.lexeme}".`, kt.line, kt.col, 'Use string keys like { "name": "Kestrel" }.');
+            throw new LangError('parse', `Expected map key, got "${kt.lexeme}".`, kt.line, kt.col, 'Use string keys like { "name": "Kovrent" }.');
           }
           this.advance();
           const key = kt.kind === 'STRING' ? String(kt.value) : kt.lexeme;
@@ -1997,7 +1997,7 @@ export function createStdlibEnv(
   const loadDb = (name: string): Record<string, unknown> => {
     try {
       if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(`kestrel_db_${name}`);
+        const raw = localStorage.getItem(`kovrent_db_${name}`);
         return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       }
     } catch {
@@ -2009,7 +2009,7 @@ export function createStdlibEnv(
     memoryDbs.set(name, data);
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(`kestrel_db_${name}`, JSON.stringify(data));
+        localStorage.setItem(`kovrent_db_${name}`, JSON.stringify(data));
       }
     } catch {
       // ignore quota/storage errors
@@ -2143,7 +2143,7 @@ export function createStdlibEnv(
       `${name}() is available in the standalone Node.js CLI.`,
       line,
       col,
-      `Download the Kestrel CLI from the Install tab and run your .${config.extension} file with Node.js.`
+      `Download the ${config.name} CLI from the Install tab and run your .${config.extension} file with Node.js.`
     );
   };
   def('read_file', cliOnly('read_file'));
@@ -2868,7 +2868,7 @@ export function execute(
         `use_npm("${spec}") runs in the standalone Node.js CLI.`,
         line,
         col,
-        `Run via "kestrel file.kst" to load Node built-ins (like "node:path") or any installed npm package.`
+        `Run via "${config.cliCommand} file.${config.extension}" to load Node built-ins (like "node:path") or any installed npm package.`
       );
     },
   } satisfies Callable);

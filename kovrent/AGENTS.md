@@ -1,16 +1,16 @@
-# AGENTS.md — Writing & Verifying Kestrel (`.kst`) Code
+# AGENTS.md — Writing & Verifying Kovrent (`.kvt`) Code
 
-This guide helps AI coding agents write, check, and verify Kestrel programs quickly with structured feedback.
+This guide helps AI coding agents write, check, and verify Kovrent programs quickly with structured feedback.
 
 ## Fast Verification Loop
-- Syntax + static effects + contracts as JSON: `node ./bin/kestrel.mjs --check --json path/to/file.kst`
-- Inspect pure vs side-effecting functions & definition hashes: `node ./bin/kestrel.mjs --effects path/to/file.kst`
-- Record deterministic capability capsule: `node ./bin/kestrel.mjs --record out.replay.json path/to/file.kst`
-- Replay crash/run offline from capsule: `node ./bin/kestrel.mjs --replay out.replay.json path/to/file.kst`
-- Compile pure numeric functions to WebAssembly binary: `node ./bin/kestrel.mjs --wasm path/to/file.kst -o out.wasm`
-- Run exported WebAssembly function: `node ./bin/kestrel.mjs --run-wasm out.wasm fib 10`
-- Run unit & property tests: `node ./bin/kestrel.mjs test path/to/file_test.kst`
-- Compare interpreted vs V8 JS speed: `node ./bin/kestrel.mjs --bench path/to/file.kst`
+- Syntax + static effects + contracts as JSON: `node ./bin/kovrent.mjs --check --json path/to/file.kvt`
+- Inspect pure vs side-effecting functions & definition hashes: `node ./bin/kovrent.mjs --effects path/to/file.kvt`
+- Record deterministic capability capsule: `node ./bin/kovrent.mjs --record out.replay.json path/to/file.kvt`
+- Replay crash/run offline from capsule: `node ./bin/kovrent.mjs --replay out.replay.json path/to/file.kvt`
+- Compile pure numeric functions to WebAssembly binary: `node ./bin/kovrent.mjs --wasm path/to/file.kvt -o out.wasm`
+- Run exported WebAssembly function: `node ./bin/kovrent.mjs --run-wasm out.wasm fib 10`
+- Run unit & property tests: `node ./bin/kovrent.mjs test path/to/file_test.kvt`
+- Compare interpreted vs V8 JS speed: `node ./bin/kovrent.mjs --bench path/to/file.kvt`
 
 ## Core Syntax
 - Variables: `let x: int = 10`

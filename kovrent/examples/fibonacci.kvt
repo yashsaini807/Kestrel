@@ -1,4 +1,4 @@
-// Recursive Fibonacci sequence in Kestrel
+// Recursive Fibonacci sequence in Kovrent
 fn fib(n: int) -> int {
   if n <= 1 {
     return n

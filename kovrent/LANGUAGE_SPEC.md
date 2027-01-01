@@ -1,9 +1,9 @@
-# Kestrel Language Specification (v3.4.0)
+# Kovrent Language Specification (v3.4.0)
 
 A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.
 
-- **File extension:** `.kst`
-- **CLI command:** `kestrel`
+- **File extension:** `.kvt`
+- **CLI command:** `kovrent`
 - **Block style:** Curly braces (`{ ... }`)
 - **Comments:** `// line comment` and `/* block comment */`
 - **Semicolons:** Optional
@@ -122,8 +122,8 @@ optional    = postfix "?." IDENT ;
 | `reduce(list, fn, initial)` | Collections | Folds list into a single value by calling fn(acc, item, index) from left to right. |
 | `unique(list)` | Collections | Returns a new list with duplicate values removed while preserving order. |
 | `chunk(list, size)` | Collections | Splits list into evenly sized sub-lists (great for grids and game boards). |
-| `json_parse(text)` | System | Parses a valid JSON string into a Kestrel map, list, or primitive value. |
-| `json_stringify(value, indent?)` | System | Serializes a Kestrel value into a JSON string (optionally pretty-printed). |
+| `json_parse(text)` | System | Parses a valid JSON string into a Kovrent map, list, or primitive value. |
+| `json_stringify(value, indent?)` | System | Serializes a Kovrent value into a JSON string (optionally pretty-printed). |
 | `read_file(path)` | System | Reads a UTF-8 text file from disk (standalone Node.js CLI). |
 | `write_file(path, content)` | System | Writes text content to a file on disk (standalone Node.js CLI). |
 | `file_exists(path)` | System | Returns true if a file exists at path (standalone Node.js CLI). |
@@ -137,7 +137,7 @@ optional    = postfix "?." IDENT ;
 | `base64_encode(text)` | Data | Encodes a UTF-8 string as Base64. |
 | `base64_decode(encoded)` | Data | Decodes a Base64 string back into UTF-8 text. |
 | `hash(text)` | Data | Computes a fast deterministic hexadecimal FNV-1a digest of text. |
-| `db_open(name)` | Data | Opens a persistent key-value store (localStorage in browser, .kestrel-db/<name>.json in CLI). |
+| `db_open(name)` | Data | Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI). |
 | `db_set(store, key, value)` | Data | Stores any JSON-serializable value under key and persists it immediately. |
 | `db_get(store, key, fallback?)` | Data | Reads the stored value for key, or returns fallback (default null) if missing. |
 | `db_del(store, key)` | Data | Deletes key from the store and returns true if it existed. |

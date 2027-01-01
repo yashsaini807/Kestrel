@@ -1,5 +1,5 @@
-// Crypto, Multi-Core Worker Threads & Single-File Bundling in Kestrel
-// CLI: kestrel build app.kst -o app.mjs  |  use_npm("node:path")
+// Crypto, Multi-Core Worker Threads & Single-File Bundling in Kovrent
+// CLI: kovrent build app.kvt -o app.mjs  |  use_npm("node:path")
 fn work_item(n) needs pure {
   let total = 0
   let i = 0

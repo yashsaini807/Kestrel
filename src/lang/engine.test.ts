@@ -161,10 +161,10 @@ print(add(10, 5), join(doubled, ","))
   assert.equal(result.ok, true, result.error?.message);
   assert.deepEqual(result.output, ['15 2,4,6']);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-arrow-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-arrow-test-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'arrow.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'arrow.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const out = execFileSync(process.execPath, [cliPath, progPath], { encoding: 'utf8' });
@@ -196,7 +196,7 @@ test('ZIP archive builder emits valid PK zip header and end record', () => {
 test('expanded standard library functions work identically in browser engine and standalone CLI', () => {
   const src = `
 print(clamp(14, 0, 10), clamp(-5, 0, 10), avg([10, 20, 30, 40]), sign(-42), sign(0), sign(9))
-print(starts_with("kestrel.kst", "kestrel"), ends_with("game.kst", ".kst"), pad_left("7", 3, "0"), repeat("-", 4))
+print(starts_with("kovrent.kvt", "kovrent"), ends_with("game.kvt", ".kvt"), pad_left("7", 3, "0"), repeat("-", 4))
 print(join(slice([10, 20, 30, 40, 50], 1, 4), ","), index_of(["X", "O", "X"], "O"))
 print(count(["X", " ", "O", "X"], "X"), count([1, 2, 3, 4], fn(n) => n % 2 == 0))
 print(any([1, 3, 4], fn(n) => n % 2 == 0), all([2, 4, 6], fn(n) => n % 2 == 0), find([3, 8, 12], fn(n) => n > 10))
@@ -221,10 +221,10 @@ assert(f >= 0 and f < 1, "random out of bounds")
   assert.equal(result.ok, true, result.error?.message);
   assert.deepEqual(result.output, expected);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-stdlib-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-stdlib-test-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'stdlib_test.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'stdlib_test.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const out = execFileSync(process.execPath, [cliPath, progPath], { encoding: 'utf8' })
@@ -267,10 +267,10 @@ test('interactive input() pauses cleanly and Tic-Tac-Toe plays turn-by-turn in e
   assert.ok(quitRes.output.some((l) => l.includes('Thanks for playing!')));
 
   // 4) Standalone Node CLI handles piped interactive stdin identically
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-ttt-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-ttt-test-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'tic_tac_toe.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'tic_tac_toe.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, code, 'utf8');
     const out = execFileSync(process.execPath, [cliPath, progPath], {
@@ -317,10 +317,10 @@ print(obj["ok"], obj["v"])
   assert.deepEqual(result.output, expected);
   assert.doesNotThrow(() => new Function(result.jsCode));
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-v1-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v1-test-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'v1.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'v1.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const checkOut = execFileSync(process.execPath, [cliPath, '--check', progPath], { encoding: 'utf8' });
@@ -334,20 +334,20 @@ print(obj["ok"], obj["v"])
 
 test('multi-file module imports and CLI file I/O work cleanly', () => {
   const modCode = 'fn square(n: int) -> int { return n * n }';
-  const mainCode = 'import "./math_utils.kst"\nprint(square(9))';
+  const mainCode = 'import "./math_utils.kvt"\nprint(square(9))';
 
-  const browserRes = execute(mainCode, DEFAULT_LANGUAGE, undefined, { 'math_utils.kst': modCode }).result;
+  const browserRes = execute(mainCode, DEFAULT_LANGUAGE, undefined, { 'math_utils.kvt': modCode }).result;
   assert.equal(browserRes.ok, true, browserRes.error?.message);
   assert.deepEqual(browserRes.output, ['81']);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-mod-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-mod-test-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const modPath = path.join(tmpDir, 'math_utils.kst');
-    const mainPath = path.join(tmpDir, 'main.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const modPath = path.join(tmpDir, 'math_utils.kvt');
+    const mainPath = path.join(tmpDir, 'main.kvt');
     const outTxt = path.join(tmpDir, 'saved.txt');
     const fileProg = `
-import "./math_utils.kst"
+import "./math_utils.kvt"
 let val = str(square(9))
 write_file(${JSON.stringify(outTxt)}, val)
 print(val, file_exists(${JSON.stringify(outTxt)}), read_file(${JSON.stringify(outTxt)}))
@@ -367,7 +367,7 @@ test('Data, persistent KV DB, and AI/stats stdlib work identically in browser en
 let rows = csv_parse("city,note\\nAustin,\\"warm, sunny\\"\\nSeattle,rain")
 print(len(rows), rows[1][1])
 print(join(regex_match("v1.1 and v2.0", "v\\\\d+\\\\.\\\\d+"), ","))
-print(base64_decode(base64_encode("Kestrel!")), len(hash("kestrel")))
+print(base64_decode(base64_encode("Kovrent!")), len(hash("kovrent")))
 let db = db_open("unit_store")
 db_set(db, "k", {"n": 7})
 print(db_get(db, "k")["n"], join(db_keys(db), ","))
@@ -380,7 +380,7 @@ print(m["slope"], m["intercept"], m["predict"](10))
   const expected = [
     '3 warm, sunny',
     'v1.1,v2.0',
-    'Kestrel! 8',
+    'Kovrent! 8',
     '7 k',
     'true 0',
     '20 5 2',
@@ -392,10 +392,10 @@ print(m["slope"], m["intercept"], m["predict"](10))
   assert.equal(result.ok, true, result.error?.message);
   assert.deepEqual(result.output, expected);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-data-ai-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-data-ai-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'data_ai.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'data_ai.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const out = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
@@ -403,7 +403,7 @@ print(m["slope"], m["intercept"], m["predict"](10))
       .split('\n');
     assert.deepEqual(out, expected);
     // Verify disk-backed JSON DB file was created cleanly
-    assert.ok(fs.existsSync(path.join(tmpDir, '.kestrel-db', 'unit_store.json')));
+    assert.ok(fs.existsSync(path.join(tmpDir, '.kovrent-db', 'unit_store.json')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -423,7 +423,7 @@ test('autocomplete and hover helpers return stdlib docs and user symbols', async
 test('CLI package manager init/list/validation, live HTTP/parallel_get, and stdio LSP work', async () => {
   const http = await import('node:http');
   const { spawn } = await import('node:child_process');
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-v11-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v11-'));
   const server = http.createServer((req, res) => {
     if (req.method === 'POST') {
       let body = '';
@@ -441,13 +441,13 @@ test('CLI package manager init/list/validation, live HTTP/parallel_get, and stdi
   const port = (server.address() as { port: number }).port;
 
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
 
     // 1) Package manager init + list + safe rejection of shell-unsafe names
     const initOut = execFileSync(process.execPath, [cliPath, 'init'], { cwd: tmpDir, encoding: 'utf8' });
     assert.match(initOut, /Initialized/);
-    assert.ok(fs.existsSync(path.join(tmpDir, 'kestrel.json')));
+    assert.ok(fs.existsSync(path.join(tmpDir, 'kovrent.json')));
     const listOut = execFileSync(process.execPath, [cliPath, 'list'], { cwd: tmpDir, encoding: 'utf8' });
     assert.match(listOut, /No dependencies installed/);
     assert.throws(() => {
@@ -456,7 +456,7 @@ test('CLI package manager init/list/validation, live HTTP/parallel_get, and stdi
 
     // 2) Live HTTP GET, POST, and parallel_get against local server (async spawn so test server loop stays free)
     const { execFile } = await import('node:child_process');
-    const httpProg = path.join(tmpDir, 'http_test.kst');
+    const httpProg = path.join(tmpDir, 'http_test.kvt');
     fs.writeFileSync(httpProg, `
 let r1 = http_get("http://127.0.0.1:${port}/hello")
 let r2 = http_post("http://127.0.0.1:${port}/echo", {"ok": true})
@@ -504,9 +504,9 @@ print(len(batch), batch[0]["json"]["path"], batch[1]["json"]["path"])
         }
       });
       sendLsp(proc, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { capabilities: {} } });
-      sendLsp(proc, { jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: 'file:///test.kst', languageId: 'kestrel', version: 1, text: 'fn helper() {}\nprint(cosine_sim([1], [1]))\n' } } });
-      sendLsp(proc, { jsonrpc: '2.0', id: 2, method: 'textDocument/completion', params: { textDocument: { uri: 'file:///test.kst' }, position: { line: 1, character: 6 } } });
-      sendLsp(proc, { jsonrpc: '2.0', id: 3, method: 'textDocument/hover', params: { textDocument: { uri: 'file:///test.kst' }, position: { line: 1, character: 8 } } });
+      sendLsp(proc, { jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri: 'file:///test.kvt', languageId: 'kovrent', version: 1, text: 'fn helper() {}\nprint(cosine_sim([1], [1]))\n' } } });
+      sendLsp(proc, { jsonrpc: '2.0', id: 2, method: 'textDocument/completion', params: { textDocument: { uri: 'file:///test.kvt' }, position: { line: 1, character: 6 } } });
+      sendLsp(proc, { jsonrpc: '2.0', id: 3, method: 'textDocument/hover', params: { textDocument: { uri: 'file:///test.kvt' }, position: { line: 1, character: 8 } } });
       sendLsp(proc, { jsonrpc: '2.0', id: 4, method: 'shutdown' });
     });
 
@@ -554,20 +554,20 @@ test_case("intentional failure", test_bad)
   assert.ok(failRes.output.some((l) => l.includes('FAIL: intentional failure') && l.includes('math broke') && l.includes('Expected 5') && l.includes('got 4')));
 });
 
-test('CLI kestrel test and --bench commands work cleanly', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-dx-'));
+test('CLI kovrent test and --bench commands work cleanly', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-dx-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
 
     const unitEx = EXAMPLE_PROGRAMS.find((e) => e.id === 'unit_tests')!;
-    const passFile = path.join(tmpDir, 'math_test.kst');
+    const passFile = path.join(tmpDir, 'math_test.kvt');
     fs.writeFileSync(passFile, unitEx.build(DEFAULT_LANGUAGE), 'utf8');
     const passOut = execFileSync(process.execPath, [cliPath, 'test'], { cwd: tmpDir, encoding: 'utf8' });
     assert.match(passOut, /PASS:/);
     assert.match(passOut, /Summary:\s+\d+\s+passed,\s+0\s+failed/);
 
-    const failFile = path.join(tmpDir, 'broken_test.kst');
+    const failFile = path.join(tmpDir, 'broken_test.kvt');
     fs.writeFileSync(failFile, 'fn t() {\n  expect(1, 2)\n}\ntest_case("broken", t)\n', 'utf8');
     let failedExit = false;
     try {
@@ -582,7 +582,7 @@ test('CLI kestrel test and --bench commands work cleanly', () => {
     assert.equal(failedExit, true);
 
     const fibEx = EXAMPLE_PROGRAMS.find((e) => e.id === 'fibonacci')!;
-    const fibFile = path.join(tmpDir, 'fibonacci.kst');
+    const fibFile = path.join(tmpDir, 'fibonacci.kvt');
     fs.writeFileSync(fibFile, fibEx.build(DEFAULT_LANGUAGE), 'utf8');
     const benchOut = execFileSync(process.execPath, [cliPath, '--bench', fibFile], { cwd: tmpDir, encoding: 'utf8' });
     assert.match(benchOut, /Interpreted:\s+[\d.]+\s+ms/);
@@ -626,13 +626,13 @@ mid_helper()
   // CLI --effects, --check --json (pass & fail), and AGENTS.md export
   const files = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
   assert.ok(files.some((f) => f.path === 'AGENTS.md'));
-  assert.ok(files.some((f) => f.path === 'examples/effects_and_props.kst'));
+  assert.ok(files.some((f) => f.path === 'examples/effects_and_props.kvt'));
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-blood-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-blood-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'effects.kst');
-    const badPath = path.join(tmpDir, 'bad.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'effects.kvt');
+    const badPath = path.join(tmpDir, 'bad.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     fs.writeFileSync(badPath, 'let x =\n', 'utf8');
@@ -697,10 +697,10 @@ fn unrelated(x) needs pure { return x - 3 }
   assert.equal(h1.unrelated, h2.unrelated, 'Unrelated function hash must stay cached');
 
   // 3) CLI --check --json enforces needs contracts and exits non-zero on violation
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-needs-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-needs-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const violPath = path.join(tmpDir, 'viol.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const violPath = path.join(tmpDir, 'viol.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(violPath, violSrc, 'utf8');
     let stdout = '';
@@ -799,10 +799,10 @@ print(t, r, id)
   assert.deepEqual(replayed.output, first.output);
 
   // CLI --record and --replay round-trip
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-replay-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-replay-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'prog.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'prog.kvt');
     const capPath = path.join(tmpDir, 'run.replay.json');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
@@ -852,11 +852,11 @@ fn sum_even_mod(limit) needs pure {
   assert.equal(exports.sum_even_mod(10), 30);
 
   // CLI --wasm and --run-wasm round-trip
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-wasm-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-wasm-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
     const wasmModPath = path.join(tmpDir, 'wasm-compiler.mjs');
-    const progPath = path.join(tmpDir, 'math.kst');
+    const progPath = path.join(tmpDir, 'math.kvt');
     const outWasm = path.join(tmpDir, 'math.wasm');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(wasmModPath, buildWasmCompilerModule(), 'utf8');
@@ -890,10 +890,10 @@ print(json_stringify(sort_by([{"n": 3}, {"n": 1}, {"n": 2}], fn(x) => x.n)))
   assert.equal(eng.output[4], '{"0":[2,4],"1":[1,3]}');
   assert.equal(eng.output[5], '[{"n":1},{"n":2},{"n":3}]');
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-std-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-std-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'std.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'std.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
@@ -915,10 +915,10 @@ print(hmac_sha256("key", "The quick brown fox jumps over the lazy dog"))
   assert.equal(eng.output[0], 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   assert.equal(eng.output[1], 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8');
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-crypto-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-crypto-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'hash.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'hash.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
@@ -956,44 +956,44 @@ fn sum_sq(n) needs pure {
 let res = parallel_map([10, 20, 30, 40], sum_sq)
 let p = use_npm("node:path")
 print(json_stringify(res))
-print(p.basename("/tmp/hello/world.kst"))
+print(p.basename("/tmp/hello/world.kvt"))
 print(cpu_count() >= 1)
 `;
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-threads-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-threads-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'par.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'par.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     const lines = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
       .split('\n');
     assert.equal(lines[0], '[385,2870,9455,22140]');
-    assert.equal(lines[1], 'world.kst');
+    assert.equal(lines[1], 'world.kvt');
     assert.equal(lines[2], 'true');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
-test('kestrel build bundles multi-file modules into one standalone executable .mjs', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-bundle-'));
+test('kovrent build bundles multi-file modules into one standalone executable .mjs', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-bundle-'));
   try {
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const helperPath = path.join(tmpDir, 'helper.kst');
-    const appPath = path.join(tmpDir, 'app.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const helperPath = path.join(tmpDir, 'helper.kvt');
+    const appPath = path.join(tmpDir, 'app.kvt');
     const outPath = path.join(tmpDir, 'app.mjs');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(helperPath, 'fn cube(x) needs pure {\n  return x * x * x\n}\n', 'utf8');
     fs.writeFileSync(
       appPath,
       [
-        'import "./helper.kst"',
+        'import "./helper.kvt"',
         'let vals = parallel_map([1, 2, 3, 4], cube)',
         'print("cubes:", json_stringify(vals))',
         'print("digest:", slice(sha256("abc"), 0, 12))',
         'let p = use_npm("node:path")',
-        'print("ext:", p.extname("demo.kst"))',
+        'print("ext:", p.extname("demo.kvt"))',
       ].join('\n'),
       'utf8'
     );
@@ -1002,17 +1002,17 @@ test('kestrel build bundles multi-file modules into one standalone executable .m
       encoding: 'utf8',
     });
     assert.match(buildMsg, /Built standalone executable/);
-    // Run the bundled executable directly with plain Node — zero Kestrel runtime needed!
+    // Run the bundled executable directly with plain Node — zero Kovrent runtime needed!
     const runOut = execFileSync(process.execPath, [outPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
       .split('\n');
-    assert.deepEqual(runOut, ['cubes: [1,8,27,64]', 'digest: ba7816bf8f01', 'ext: .kst']);
+    assert.deepEqual(runOut, ['cubes: [1,8,27,64]', 'digest: ba7816bf8f01', 'ext: .kvt']);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
-test('Kestrel v3.4 operators (.. / ..=, ??, ?., ? :), new stdlib helpers, WASM ternary, and CLI parity', async () => {
+test('Kovrent v3.4 operators (.. / ..=, ??, ?., ? :), new stdlib helpers, WASM ternary, and CLI parity', async () => {
   assert.equal(DEFAULT_LANGUAGE.version, '3.4.0');
 
   const src = `
@@ -1093,18 +1093,18 @@ fn clamp_pos(x) needs pure {
   assert.equal(wasmExports.clamp_pos(-7), 0);
   assert.equal(wasmExports.clamp_pos(15), 15);
 
-  // CLI execution, --compile JS parity, --version, and exported modern_v34.kst
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-v34-'));
+  // CLI execution, --compile JS parity, --version, and exported modern_v34.kvt
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v34-'));
   try {
     const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
     const pkgJson = JSON.parse(pkgFiles.find((f) => f.path === 'package.json')!.content);
     assert.equal(pkgJson.version, '3.4.0');
-    const modV34 = pkgFiles.find((f) => f.path === 'examples/modern_v34.kst');
-    assert.ok(modV34, 'examples/modern_v34.kst must exist in package export');
+    const modV34 = pkgFiles.find((f) => f.path === 'examples/modern_v34.kvt');
+    assert.ok(modV34, 'examples/modern_v34.kvt must exist in package export');
 
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'v34.kst');
-    const exPath = path.join(tmpDir, 'modern_v34.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'v34.kvt');
+    const exPath = path.join(tmpDir, 'modern_v34.kvt');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
     fs.writeFileSync(exPath, modV34!.content, 'utf8');
@@ -1128,12 +1128,12 @@ fn clamp_pos(x) needs pure {
   }
 });
 
-test('Backend & CLI specialization: router, JWT HS256 + expiry, hmac_verify, parse_args, kestrel build, and live serve()', async () => {
+test('Backend & CLI specialization: router, JWT HS256 + expiry, hmac_verify, parse_args, kovrent build, and live serve()', async () => {
   const src = `
-let cli = parse_args(["serve", "--port=8080", "--verbose", "--no-tls", "-w", "4", "api.kst"])
+let cli = parse_args(["serve", "--port=8080", "--verbose", "--no-tls", "-w", "4", "api.kvt"])
 print("cmd:", cli.command, cli.flags.port, cli.flags.verbose, cli.flags.tls, cli.flags.w, json_stringify(cli.args))
 
-let secret = "kestrel-backend-secret"
+let secret = "kovrent-backend-secret"
 let tok = with_mock({ "time": 1700000000000 }, fn() => jwt_sign({ "sub": "usr_42", "role": "admin" }, secret, 60))
 let ok_claims = with_mock({ "time": 1700000030000 }, fn() => jwt_verify(tok, secret))
 let exp_claims = with_mock({ "time": 1700000090000 }, fn() => jwt_verify(tok, secret))
@@ -1162,7 +1162,7 @@ print("r3:", r3.status)
   const eng = execute(src, DEFAULT_LANGUAGE).result;
   assert.equal(eng.ok, true, eng.error?.message);
   assert.deepEqual(eng.output, [
-    'cmd: serve 8080 true false 4 ["serve","api.kst"]',
+    'cmd: serve 8080 true false 4 ["serve","api.kvt"]',
     'jwt_ok: usr_42 admin',
     'jwt_exp: true',
     'jwt_bad: true',
@@ -1172,15 +1172,15 @@ print("r3:", r3.status)
     'r3: 404',
   ]);
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-backend-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-backend-'));
   try {
     const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
-    const backendExample = pkgFiles.find((f) => f.path === 'examples/backend_api.kst');
-    assert.ok(backendExample, 'examples/backend_api.kst must be exported');
+    const backendExample = pkgFiles.find((f) => f.path === 'examples/backend_api.kvt');
+    assert.ok(backendExample, 'examples/backend_api.kvt must be exported');
 
-    const cliPath = path.join(tmpDir, 'kestrel.mjs');
-    const progPath = path.join(tmpDir, 'backend.kst');
-    const exPath = path.join(tmpDir, 'backend_api.kst');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'backend.kvt');
+    const exPath = path.join(tmpDir, 'backend_api.kvt');
     const bundledPath = path.join(tmpDir, 'backend.bundle.mjs');
     fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
     fs.writeFileSync(progPath, src, 'utf8');
@@ -1192,7 +1192,7 @@ print("r3:", r3.status)
       .split('\n');
     assert.deepEqual(cliOut, eng.output);
 
-    // Exported examples/backend_api.kst parity between browser engine and CLI
+    // Exported examples/backend_api.kvt parity between browser engine and CLI
     const exEng = execute(backendExample!.content, DEFAULT_LANGUAGE).result;
     assert.equal(exEng.ok, true, exEng.error?.message);
     const exCliOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
@@ -1200,7 +1200,7 @@ print("r3:", r3.status)
       .split('\n');
     assert.deepEqual(exCliOut, exEng.output);
 
-    // Standalone kestrel build bundle execution with real CLI flags
+    // Standalone kovrent build bundle execution with real CLI flags
     const bundleSrc = `
 let cli = parse_args()
 let app = router()
@@ -1208,7 +1208,7 @@ route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params
 let res = dispatch(app, "GET", "/users/99")
 print("bundled:", cli.command, res.status, res.json.id, res.json.port)
 `;
-    const bundleSrcPath = path.join(tmpDir, 'svc.kst');
+    const bundleSrcPath = path.join(tmpDir, 'svc.kvt');
     fs.writeFileSync(bundleSrcPath, bundleSrc, 'utf8');
     execFileSync(process.execPath, [cliPath, 'build', bundleSrcPath, '-o', bundledPath], {
       cwd: tmpDir,
@@ -1231,7 +1231,7 @@ print("bundled:", cli.command, res.status, res.json.id, res.json.port)
       s.on('error', reject);
     });
 
-    const srvPath = path.join(tmpDir, 'live_srv.kst');
+    const srvPath = path.join(tmpDir, 'live_srv.kvt');
     fs.writeFileSync(
       srvPath,
       `

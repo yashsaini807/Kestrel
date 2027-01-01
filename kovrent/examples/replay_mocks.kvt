@@ -1,4 +1,4 @@
-// Replay-first execution, capability mocks, contracts & WASM in Kestrel
+// Replay-first execution, capability mocks, contracts & WASM in Kovrent
 // Try: JS tab -> Compile .wasm | Verify tab -> Export Replay
 fn discounted_price(price, pct) needs pure requires price >= 0 ensures result >= 0 {
   return round(price * (1 - pct / 100), 2)

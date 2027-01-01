@@ -1,4 +1,4 @@
-# Complete Publishing Guide for Kestrel (v3.4.0)
+# Complete Publishing Guide for Kovrent (v3.4.0)
 
 Everything in this folder is a zero-dependency Node.js package ready to publish globally to GitHub and npm.
 
@@ -9,39 +9,39 @@ Everything in this folder is a zero-dependency Node.js package ready to publish 
 npm test
 
 # Syntax-check a file without running it
-node ./bin/kestrel.mjs --check examples/tic_tac_toe.kst
+node ./bin/kovrent.mjs --check examples/tic_tac_toe.kvt
 
-# Compile a .kst file to ES2022 JavaScript
-node ./bin/kestrel.mjs --compile examples/hello.kst
+# Compile a .kvt file to ES2022 JavaScript
+node ./bin/kovrent.mjs --compile examples/hello.kvt
 
 # Start the real HTTP server example
-node ./bin/kestrel.mjs examples/server.kst
+node ./bin/kovrent.mjs examples/server.kvt
 ```
 
 ## Step 2 — Test the global CLI command on your computer
 
 ```bash
 npm link
-kestrel --version
-kestrel examples/hello.kst
-kestrel examples/modules_demo.kst
-kestrel   # starts the interactive kestrel> shell
+kovrent --version
+kovrent examples/hello.kvt
+kovrent examples/modules_demo.kvt
+kovrent   # starts the interactive kovrent> shell
 ```
 
 ## Step 3 — Check your package name is free on npm
 
-1. Open https://www.npmjs.com/package/kestrel
-2. If the name is already taken, rename `"name"` in `package.json` (for example `"@your-username/kestrel"`).
-3. Keep `"bin"` set to `"kestrel": "./bin/kestrel.mjs"` so users still type `kestrel`.
+1. Open https://www.npmjs.com/package/kovrent
+2. If the name is already taken, rename `"name"` in `package.json` (for example `"@your-username/kovrent"`).
+3. Keep `"bin"` set to `"kovrent": "./bin/kovrent.mjs"` so users still type `kovrent`.
 
 ## Step 4 — Push to GitHub
 
 ```bash
 git init
 git add .
-git commit -m "Release Kestrel v3.4.0"
+git commit -m "Release Kovrent v3.4.0"
 git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/kestrel.git
+git remote add origin https://github.com/YOUR_USERNAME/kovrent.git
 git push -u origin main
 git tag v3.4.0
 git push --tags
@@ -72,11 +72,11 @@ npm publish --dry-run
 npm publish --access public
 ```
 
-After publishing, anyone in the world can install and run Kestrel:
+After publishing, anyone in the world can install and run Kovrent:
 
 ```bash
-npm install -g kestrel
-kestrel my_script.kst
+npm install -g kovrent
+kovrent my_script.kvt
 ```
 
 ## Step 6 — Shipping updates later
@@ -92,7 +92,7 @@ git push --follow-tags
 
 ## Step 7 — Promote and grow adoption
 
-- Put a live Playground link right at the top of your README so developers can try Kestrel in 1 click.
+- Put a live Playground link right at the top of your README so developers can try Kovrent in 1 click.
 - Share one short, concrete example (like Tic-Tac-Toe or the 15-line HTTP server) on Show HN, Reddit (`r/ProgrammingLanguages`), Discord, and X/Bluesky.
 - Document every breaking change in GitHub Releases and ask early testers what error message or stdlib function confused them first.
-- Add a VS Code TextMate syntax grammar for `.kst` files once your syntax stabilizes.
+- Add a VS Code TextMate syntax grammar for `.kvt` files once your syntax stabilizes.

@@ -1,5 +1,5 @@
 {
-  "scopeName": "source.kst",
+  "scopeName": "source.kvt",
   "patterns": [
     {
       "name": "comment.line",

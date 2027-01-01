@@ -252,9 +252,9 @@ function __jsonResponse(status, data, extraHeaders) {
   const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
   return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
 }
-function __createRouter() { return { __kestrel_router: true, routes: [] }; }
+function __createRouter() { return { __kovrent_router: true, routes: [] }; }
 function __addRoute(r, method, pattern, handler) {
-  if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
   r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
   return r;
 }
@@ -272,7 +272,7 @@ function __matchPath(pattern, actual) {
   return pSegs.length === aSegs.length ? params : null;
 }
 function __dispatchRouter(r, reqInput, callFn) {
-  if (!r || !r.__kestrel_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
+  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
   const raw = typeof reqInput === 'string' ? { method: 'GET', path: reqInput } : (reqInput && typeof reqInput === 'object' ? { ...reqInput } : { method: 'GET', path: '/' });
   const rawUrl = String(raw.url || raw.path || '/');
   const qIdx = rawUrl.indexOf('?');
@@ -420,24 +420,24 @@ export function parseCliArgs(rawList: unknown[], defaults?: Record<string, unkno
   return { command: positional[0] ?? null, args: positional, flags };
 }
 
-export interface KestrelRoute {
+export interface KovrentRoute {
   method: string;
   pattern: string;
   handler: unknown;
 }
 
-export interface KestrelRouter {
-  __kestrel_router: true;
-  routes: KestrelRoute[];
+export interface KovrentRouter {
+  __kovrent_router: true;
+  routes: KovrentRoute[];
 }
 
-export function createHttpRouter(): KestrelRouter {
-  return { __kestrel_router: true, routes: [] };
+export function createHttpRouter(): KovrentRouter {
+  return { __kovrent_router: true, routes: [] };
 }
 
-export function registerHttpRoute(r: unknown, method: string, pattern: string, handler: unknown): KestrelRouter {
-  const router = r as KestrelRouter | null;
-  if (!router || !router.__kestrel_router || !Array.isArray(router.routes)) {
+export function registerHttpRoute(r: unknown, method: string, pattern: string, handler: unknown): KovrentRouter {
+  const router = r as KovrentRouter | null;
+  if (!router || !router.__kovrent_router || !Array.isArray(router.routes)) {
     throw new Error('route() expects a router created by router().');
   }
   router.routes.push({
@@ -484,8 +484,8 @@ export function dispatchHttpRouter(
   reqInput: unknown,
   callFn: (handler: unknown, req: Record<string, unknown>) => unknown
 ) {
-  const router = r as KestrelRouter | null;
-  if (!router || !router.__kestrel_router || !Array.isArray(router.routes)) {
+  const router = r as KovrentRouter | null;
+  if (!router || !router.__kovrent_router || !Array.isArray(router.routes)) {
     throw new Error('dispatch() expects a router created by router().');
   }
   const raw: Record<string, unknown> =

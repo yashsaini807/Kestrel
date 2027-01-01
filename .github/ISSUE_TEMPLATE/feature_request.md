@@ -7,10 +7,10 @@ labels: enhancement
 
 ## Problem
 
-Describe what is awkward or missing in Kestrel today.
+Describe what is awkward or missing in Kovrent today.
 
 ## Proposed syntax or API
 
-```kst
-// Example of how you'd like to write it in Kestrel
+```kvt
+// Example of how you'd like to write it in Kovrent
 ```
