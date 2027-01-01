@@ -11,145 +11,146 @@ interface OverviewViewProps {
   onNavigate: (view: 'docs' | 'install') => void;
 }
 
-const HERO_SNIPPET = `// Kestrel: clear syntax, real pipelines, compiles to JS
-let numbers: list = [1, 2, 3, 4, 5, 6, 7, 8]
+const HERO_SNIPPET = `// Kestrel: backend API router, HS256 auth & pipelines
+let app = router()
 
-fn evens(xs) => filter(xs, fn(n) => n % 2 == 0)
-fn squares(xs) => map(xs, fn(n) => n * n)
+fn health(req) => json_response(200, { "status": "ok", "ver": "3.4" })
+fn user_show(req) {
+  let role = req?.headers?.role ?? "member"
+  return json_response(200, { "id": req.params.id, "role": role })
+}
 
-let total: int = numbers |> evens |> squares |> sum
-print("Squared evens total: {total}")
-print("Average: {total / 4}")`;
+route(app, "GET", "/health", health)
+route(app, "GET", "/users/:id", user_show)
 
-type CompareTopic = 'pipeline' | 'classes' | 'functions';
+let res = dispatch(app, { "method": "GET", "path": "/users/42" })
+print("Status:", res.status, "| Body:", res.body)`;
+
+type CompareTopic = 'api' | 'workers' | 'testing';
 
 const COMPARISONS: Record<
   CompareTopic,
   {
     label: string;
     kestrel: string;
+    go: string;
     python: string;
-    java: string;
   }
 > = {
-  pipeline: {
-    label: 'Data Pipeline',
-    kestrel: `fn evens(xs) => filter(xs, fn(n) => n % 2 == 0)
-fn squares(xs) => map(xs, fn(n) => n * n)
+  api: {
+    label: 'REST Endpoint',
+    kestrel: `let app = router()
 
-let total = [1, 2, 3, 4, 5, 6]
-  |> evens
-  |> squares
-  |> sum
+fn get_user(req) {
+  let page = req?.query?.page ?? "1"
+  return json_response(200, {
+    "id": req.params.id,
+    "page": page
+  })
+}
 
-print("Total: {total}")`,
-    python: `nums = [1, 2, 3, 4, 5, 6]
-total = sum(
-    n * n for n in nums if n % 2 == 0
-)
-print(f"Total: {total}")`,
-    java: `var nums = List.of(1, 2, 3, 4, 5, 6);
-int total = nums.stream()
-    .filter(n -> n % 2 == 0)
-    .mapToInt(n -> n * n)
-    .sum();
-System.out.println("Total: " + total);`,
+route(app, "GET", "/users/:id", get_user)
+print(dispatch(app, "/users/42?page=2").body)`,
+    go: `mux := http.NewServeMux()
+mux.HandleFunc("GET /users/{id}", func(w http.ResponseWriter, r *http.Request) {
+    page := r.URL.Query().Get("page")
+    if page == "" { page = "1" }
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]string{
+        "id":   r.PathValue("id"),
+        "page": page,
+    })
+})`,
+    python: `from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/users/{user_id}")
+def get_user(user_id: str, page: str = "1"):
+    return {"id": user_id, "page": page}`,
   },
-  classes: {
-    label: 'Classes',
-    kestrel: `class Counter {
-  fn init(start: int) {
-    this.count = start
-  }
-  fn inc() => this.count += 1
-  fn label() => "Count: {this.count}"
+  workers: {
+    label: 'Worker Pool',
+    kestrel: `fn hash_job(id) needs pure {
+  return slice(sha256("job-" + str(id)), 0, 12)
 }
 
-let c = Counter(10)
-c.inc()
-print(c.label())`,
-    python: `class Counter:
-    def __init__(self, start: int):
-        self.count = start
-
-    def inc(self):
-        self.count += 1
-
-    def label(self):
-        return f"Count: {self.count}"
-
-c = Counter(10)
-c.inc()
-print(c.label())`,
-    java: `class Counter {
-    private int count;
-    Counter(int start) {
-        this.count = start;
-    }
-    void inc() { this.count++; }
-    String label() {
-        return "Count: " + this.count;
-    }
+let ids = 1..=4
+let digests = parallel_map(ids, hash_job)
+print("Digests:", json_stringify(digests))`,
+    go: `ids := []int{1, 2, 3, 4}
+digests := make([]string, len(ids))
+var wg sync.WaitGroup
+for i, id := range ids {
+    wg.Add(1)
+    go func(i, id int) {
+        defer wg.Done()
+        sum := sha256.Sum256([]byte(fmt.Sprintf("job-%d", id)))
+        digests[i] = hex.EncodeToString(sum[:])[:12]
+    }(i, id)
 }
+wg.Wait()`,
+    python: `import hashlib
+from concurrent.futures import ProcessPoolExecutor
 
-var c = new Counter(10);
-c.inc();
-System.out.println(c.label());`,
+def hash_job(item_id: int) -> str:
+    return hashlib.sha256(f"job-{item_id}".encode()).hexdigest()[:12]
+
+with ProcessPoolExecutor() as pool:
+    digests = list(pool.map(hash_job, range(1, 5)))`,
   },
-  functions: {
-    label: 'Functions',
-    kestrel: `fn greet(name: str) -> str {
-  return "Hello, {name}!"
+  testing: {
+    label: 'Mocked Service Test',
+    kestrel: `fn charge(amount: num) requires amount >= 0 {
+  let rate = http_get("https://api.fx/usd")
+  return round(amount * (rate?.mult ?? 1), 2)
 }
 
-fn fib(n: int) -> int {
-  if n <= 1 { return n }
-  return fib(n - 1) + fib(n - 2)
+with_mock({
+  "net": { "https://api.fx/usd": { "mult": 0.92 } }
+}, fn() {
+  expect(charge(100), 92)
+})`,
+    go: `type RateClient interface {
+    GetRate(url string) (float64, error)
 }
-
-print(greet("World"), "fib(8) =", fib(8))`,
-    python: `def greet(name: str) -> str:
-    return f"Hello, {name}!"
-
-def fib(n: int) -> int:
-    if n <= 1:
-        return n
-    return fib(n - 1) + fib(n - 2)
-
-print(greet("World"), "fib(8) =", fib(8))`,
-    java: `static String greet(String name) {
-    return "Hello, " + name + "!";
+type mockClient struct{}
+func (mockClient) GetRate(string) (float64, error) {
+    return 0.92, nil
 }
+func TestCharge(t *testing.T) {
+    got, _ := Charge(mockClient{}, 100)
+    if got != 92 { t.Fatalf("got %v", got) }
+}`,
+    python: `from unittest.mock import patch
 
-static int fib(int n) {
-    if (n <= 1) return n;
-    return fib(n - 1) + fib(n - 2);
-}
-
-System.out.println(greet("World") + " fib(8) = " + fib(8));`,
+def test_charge():
+    with patch("requests.get") as mock_get:
+        mock_get.return_value.json.return_value = {"mult": 0.92}
+        assert charge(100) == 92`,
   },
 };
 
 const PILLARS = [
   {
     num: '01.',
-    title: 'Readable syntax with data pipelines',
-    body: 'Write top-to-bottom transformations with the |> pipe operator and inline fn(x) => expr arrow functions instead of deeply nested calls.',
+    title: 'Built-in HTTP router, JWT auth & KV store',
+    body: 'Define REST endpoints with router(), route(), and json_response(), verify HS256 JWTs and webhook HMACs, and persist state cleanly in .kestrel-db/ with zero external packages.',
   },
   {
     num: '02.',
-    title: 'Optional static types',
-    body: 'Prototype quickly with dynamic variables, then add : int, : str, : list, or -> returnType annotations as your scripts grow into applications.',
+    title: 'Multi-core worker pools & zero-config CLIs',
+    body: 'Fan out CPU work across Node worker_threads with parallel_map(), parse flags cleanly using parse_args(), and bundle multi-file services into one executable .mjs binary.',
   },
   {
     num: '03.',
-    title: 'Friendly, line-exact compiler errors',
-    body: 'Every lex, parse, or runtime error shows the exact source line, a caret pointing at the mistake, and a plain-English hint to fix it.',
+    title: 'Pure effects, contracts & service mocks',
+    body: 'Enforce purity with needs pure, validate pre/postconditions via requires/ensures, and test endpoints or DB handlers in-memory using dispatch() and with_mock().',
   },
   {
     num: '04.',
-    title: 'Zero-dependency CLI and JavaScript output',
-    body: 'Run .kst files directly with Node.js 18+, drop into an interactive kestrel> shell, or compile straight to clean ES2022 JavaScript.',
+    title: 'Go-like simplicity targeting JS & WebAssembly',
+    body: 'Keep readable curly braces, ranges (1..=6), and null-safety (?. / ??) while compiling straight to V8 ES2022 JavaScript or pure-numeric WebAssembly 1.0 (.wasm).',
   },
 ];
 
@@ -164,7 +165,7 @@ export function OverviewView({
 }: OverviewViewProps) {
   const [heroMode, setHeroMode] = useState<'output' | 'js'>('output');
   const [hasRun, setHasRun] = useState(true);
-  const [compareTopic, setCompareTopic] = useState<CompareTopic>('pipeline');
+  const [compareTopic, setCompareTopic] = useState<CompareTopic>('api');
   const [copiedCmd, setCopiedCmd] = useState(false);
 
   const heroExec = useMemo(() => execute(HERO_SNIPPET, config).result, [config]);
@@ -173,7 +174,7 @@ export function OverviewView({
 
   const handleCopyCmd = async () => {
     try {
-      await navigator.clipboard.writeText('node ./bin/kestrel.mjs examples/hello.kst');
+      await navigator.clipboard.writeText('node ./bin/kestrel.mjs examples/backend_api.kst');
       setCopiedCmd(true);
       setTimeout(() => setCopiedCmd(false), 1600);
     } catch {
@@ -189,22 +190,21 @@ export function OverviewView({
           <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
             <div className="space-y-4">
               <div className="text-xs font-medium text-slate-500">
-                Kestrel {config.version} · MIT License · .kst files
+                Kestrel {config.version} · Backend Services &amp; Concurrent CLIs · .kst
               </div>
-              <h1 className="text-[clamp(2.25rem,4.2vw,3.5rem)] leading-[1.08] font-bold tracking-tight text-slate-900">
-                A readable coding language that compiles to JavaScript.
+              <h1 className="text-[clamp(2.25rem,4.2vw,3.4rem)] leading-[1.08] font-bold tracking-tight text-slate-900">
+                A Go-inspired language for backend services and CLIs.
               </h1>
               <p className="text-[16px] leading-relaxed text-slate-600 max-w-xl">
-                Kestrel blends Python-style clarity, inline arrow functions, data pipelines,
-                and optional static types with a standalone zero-dependency CLI that runs
-                anywhere Node.js is installed.
+                Built for REST APIs, concurrent worker pools, and zero-config CLI tools—with a
+                built-in HTTP router, HS256 JWT auth, pure effect contracts, and single-file ES2022 JS &amp; WASM builds.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => onOpenPlayground('pipeline', HERO_SNIPPET)}
+                onClick={() => onOpenPlayground('backend_api', HERO_SNIPPET)}
                 className="inline-flex items-center gap-2 rounded-md bg-blue-700 hover:bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
                 Open Playground
@@ -223,7 +223,7 @@ export function OverviewView({
             <div className="pt-2 flex items-center gap-2 max-w-md rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
               <Terminal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <code className="font-mono text-xs text-slate-800 truncate flex-1">
-                node ./bin/kestrel.mjs examples/hello.kst
+                node ./bin/kestrel.mjs examples/backend_api.kst
               </code>
               <button
                 type="button"
@@ -240,7 +240,7 @@ export function OverviewView({
           <div className="lg:col-span-6 flex flex-col rounded-lg border border-slate-200 bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-950 border-b border-slate-800">
               <div className="flex items-center gap-2 text-xs text-slate-300 font-mono">
-                <span>pipeline.kst</span>
+                <span>api.kst</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-slate-800">
@@ -314,11 +314,11 @@ export function OverviewView({
               How Kestrel compares
             </h2>
             <p className="text-sm text-slate-600">
-              The same real programs side by side against Python and Java.
+              Real backend endpoints, concurrent workers, and mocked service tests vs. Go and Python.
             </p>
           </div>
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/70 self-start sm:self-auto">
-            {(['pipeline', 'classes', 'functions'] as CompareTopic[]).map((topic) => (
+            {(['api', 'workers', 'testing'] as CompareTopic[]).map((topic) => (
               <button
                 key={topic}
                 type="button"
@@ -348,21 +348,21 @@ export function OverviewView({
 
           <div className="flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-slate-50">
-              <span className="text-xs font-semibold text-slate-800">Python</span>
-              <span className="font-mono text-[11px] text-slate-500">.py</span>
+              <span className="text-xs font-semibold text-slate-800">Go</span>
+              <span className="font-mono text-[11px] text-slate-500">.go</span>
             </div>
             <pre className="bg-slate-900 text-slate-200 font-mono text-[12px] leading-[1.6] p-4 overflow-x-auto flex-1">
-              {activeComp.python}
+              {activeComp.go}
             </pre>
           </div>
 
           <div className="flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 bg-slate-50">
-              <span className="text-xs font-semibold text-slate-800">Java</span>
-              <span className="font-mono text-[11px] text-slate-500">.java</span>
+              <span className="text-xs font-semibold text-slate-800">Python</span>
+              <span className="font-mono text-[11px] text-slate-500">.py</span>
             </div>
             <pre className="bg-slate-900 text-slate-200 font-mono text-[12px] leading-[1.6] p-4 overflow-x-auto flex-1">
-              {activeComp.java}
+              {activeComp.python}
             </pre>
           </div>
         </div>

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import net from 'node:net';
+import { execFileSync, spawn } from 'node:child_process';
 import { execute, formatCode } from './engine';
 import {
   DEFAULT_LANGUAGE,
@@ -1126,6 +1127,152 @@ fn clamp_pos(x) needs pure {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Backend & CLI specialization: router, JWT HS256 + expiry, hmac_verify, parse_args, kestrel build, and live serve()', async () => {
+  const src = `
+let cli = parse_args(["serve", "--port=8080", "--verbose", "--no-tls", "-w", "4", "api.kst"])
+print("cmd:", cli.command, cli.flags.port, cli.flags.verbose, cli.flags.tls, cli.flags.w, json_stringify(cli.args))
+
+let secret = "kestrel-backend-secret"
+let tok = with_mock({ "time": 1700000000000 }, fn() => jwt_sign({ "sub": "usr_42", "role": "admin" }, secret, 60))
+let ok_claims = with_mock({ "time": 1700000030000 }, fn() => jwt_verify(tok, secret))
+let exp_claims = with_mock({ "time": 1700000090000 }, fn() => jwt_verify(tok, secret))
+let bad_claims = with_mock({ "time": 1700000030000 }, fn() => jwt_verify(tok + "x", secret))
+print("jwt_ok:", ok_claims?.sub, ok_claims?.role)
+print("jwt_exp:", exp_claims == null)
+print("jwt_bad:", bad_claims == null)
+
+let payload = "{\\"event\\":\\"invoice.paid\\"}"
+let sig = hmac_sha256(secret, payload)
+print("hmac:", hmac_verify(secret, payload, sig), hmac_verify(secret, payload, slice(sig, 0, 62) + "00"))
+
+let app = router()
+route(app, "GET", "/health", fn(req) => json_response(200, { "ok": true }))
+route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params.id, "page": req.query.page ?? "1" }))
+route(app, "GET", "/files/*", fn(req) => json_response(200, { "path": req.params["*"] }))
+
+let r1 = dispatch(app, "GET", "/users/42?page=3")
+let r2 = dispatch(app, "GET", "/files/v1/schema.json")
+let r3 = dispatch(app, "POST", "/missing")
+print("r1:", r1.status, r1.json.id, r1.json.page)
+print("r2:", r2.status, r2.json.path)
+print("r3:", r3.status)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'cmd: serve 8080 true false 4 ["serve","api.kst"]',
+    'jwt_ok: usr_42 admin',
+    'jwt_exp: true',
+    'jwt_bad: true',
+    'hmac: true false',
+    'r1: 200 42 3',
+    'r2: 200 v1/schema.json',
+    'r3: 404',
+  ]);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel-backend-'));
+  try {
+    const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+    const backendExample = pkgFiles.find((f) => f.path === 'examples/backend_api.kst');
+    assert.ok(backendExample, 'examples/backend_api.kst must be exported');
+
+    const cliPath = path.join(tmpDir, 'kestrel.mjs');
+    const progPath = path.join(tmpDir, 'backend.kst');
+    const exPath = path.join(tmpDir, 'backend_api.kst');
+    const bundledPath = path.join(tmpDir, 'backend.bundle.mjs');
+    fs.writeFileSync(cliPath, buildStandaloneCLI(DEFAULT_LANGUAGE), 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(exPath, backendExample!.content, 'utf8');
+
+    // CLI parity
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    // Exported examples/backend_api.kst parity between browser engine and CLI
+    const exEng = execute(backendExample!.content, DEFAULT_LANGUAGE).result;
+    assert.equal(exEng.ok, true, exEng.error?.message);
+    const exCliOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exCliOut, exEng.output);
+
+    // Standalone kestrel build bundle execution with real CLI flags
+    const bundleSrc = `
+let cli = parse_args()
+let app = router()
+route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params.id, "port": cli.flags.port ?? 4000 }))
+let res = dispatch(app, "GET", "/users/99")
+print("bundled:", cli.command, res.status, res.json.id, res.json.port)
+`;
+    const bundleSrcPath = path.join(tmpDir, 'svc.kst');
+    fs.writeFileSync(bundleSrcPath, bundleSrc, 'utf8');
+    execFileSync(process.execPath, [cliPath, 'build', bundleSrcPath, '-o', bundledPath], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+    });
+    const bundledOut = execFileSync(process.execPath, [bundledPath, 'serve', '--port=9090'], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+    }).trim();
+    assert.equal(bundledOut, 'bundled: serve 200 99 9090');
+
+    // Live HTTP serve(port, app) integration check
+    const freePort: number = await new Promise((resolve, reject) => {
+      const s = net.createServer();
+      s.listen(0, '127.0.0.1', () => {
+        const addr = s.address() as net.AddressInfo;
+        const p = addr.port;
+        s.close((err) => (err ? reject(err) : resolve(p)));
+      });
+      s.on('error', reject);
+    });
+
+    const srvPath = path.join(tmpDir, 'live_srv.kst');
+    fs.writeFileSync(
+      srvPath,
+      `
+let app = router()
+route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params.id, "page": req.query.page ?? "1" }))
+serve(${freePort}, app)
+`,
+      'utf8'
+    );
+
+    const child = spawn(process.execPath, [cliPath, srvPath], { cwd: tmpDir, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('HTTP server timed out starting')), 4000);
+        child.stdout.on('data', (chunk: Buffer) => {
+          if (chunk.toString().includes('listening')) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          clearTimeout(timer);
+          reject(new Error(chunk.toString()));
+        });
+      });
+
+      const resp = await fetch(`http://127.0.0.1:${freePort}/users/42?page=2`);
+      assert.equal(resp.status, 200);
+      const json = (await resp.json()) as { id: string; page: string };
+      assert.deepEqual(json, { id: '42', page: '2' });
+
+      const notFound = await fetch(`http://127.0.0.1:${freePort}/nope`);
+      assert.equal(notFound.status, 404);
+    } finally {
+      child.kill('SIGTERM');
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 
 

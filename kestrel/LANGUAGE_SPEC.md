@@ -1,6 +1,6 @@
 # Kestrel Language Specification (v3.4.0)
 
-Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.
+A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.
 
 - **File extension:** `.kst`
 - **CLI command:** `kestrel`
@@ -176,3 +176,11 @@ optional    = postfix "?." IDENT ;
 | `pad_start(text, width, fill?)` | Strings | Pads the start of text with fill (default space) until it reaches width characters. |
 | `pad_end(text, width, fill?)` | Strings | Pads the end of text with fill (default space) until it reaches width characters. |
 | `retry(attempts, fn)` | Core | Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error. |
+| `router()` | System | Creates a lightweight HTTP route table compatible with route(), dispatch(), and serve(port, app). |
+| `route(app, method, pattern, handlerFn)` | System | Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router. |
+| `dispatch(app, reqOrMethod, path?)` | System | Dispatches a request map, path string, or (method, path) pair through an HTTP router in-memory (great for serverless handlers and unit tests). |
+| `json_response(status, data, headers?)` | System | Builds an HTTP response map with Content-Type: application/json and serialized JSON body. |
+| `parse_args(argvOrDefaults?, defaults?)` | System | Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }. |
+| `jwt_sign(payload, secret, ttlSecs?)` | Data | Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds. |
+| `jwt_verify(token, secret)` | Data | Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired. |
+| `hmac_verify(secret, payload, signatureHex)` | Data | Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures. |

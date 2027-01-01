@@ -1,5 +1,5 @@
 import type { LanguageConfig, PositioningState, SavedLanguage, SavedProgram } from '../lang/types';
-import { DEFAULT_LANGUAGE, buildModernV34Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
+import { DEFAULT_LANGUAGE, buildBackendApiExample, buildModernV34Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
 
 const KEYS = {
   language: 'foundry.language.v1',
@@ -12,11 +12,11 @@ const KEYS = {
 };
 
 export const DEFAULT_POSITIONING: PositioningState = {
-  niche: 'Developer Automation',
-  audience: 'Builders who want Python-level clarity with zero-setup JavaScript tooling',
+  niche: 'Backend APIs, Concurrent Workers & CLIs',
+  audience: 'Backend and DevOps engineers who want Go-like clarity on Node.js & WebAssembly',
   differentiator:
-    'Readable syntax, helpful line-exact error hints, and a single-file CLI that compiles cleanly to standard ES2022 JavaScript.',
-  pitch: 'A clean, readable coding language that compiles straight to JavaScript with zero setup.',
+    'Built-in HTTP router, HS256 JWT auth, worker-thread parallelism, pure effect contracts, with_mock() service testing, and single-file ES2022 JS executables.',
+  pitch: 'A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.',
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -65,10 +65,16 @@ export function createInitialPrograms(config: LanguageConfig): SavedProgram[] {
   const now = Date.now();
   return [
     {
+      id: 'prog-backend-api',
+      title: 'backend_api',
+      code: buildBackendApiExample(config),
+      updatedAt: now,
+    },
+    {
       id: 'prog-modern-v34',
       title: 'modern_v34',
       code: buildModernV34Example(config),
-      updatedAt: now,
+      updatedAt: now - 15000,
     },
     {
       id: 'prog-hello',

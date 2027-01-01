@@ -1,13 +1,13 @@
 # Kestrel v3.4.0
 
-> A clean, readable coding language that compiles straight to JavaScript with zero setup.
+> A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.
 
-Built for **Builders who want Python-level clarity with zero-setup JavaScript tooling**. Readable syntax, helpful line-exact error hints, and a single-file CLI that compiles cleanly to standard ES2022 JavaScript.
+Built for **Backend and DevOps engineers who want Go-like clarity on Node.js & WebAssembly**. Built-in HTTP router, HS256 JWT auth, worker-thread parallelism, pure effect contracts, with_mock() service testing, and single-file ES2022 JS executables.
 
-- **Modern readable syntax:** Curly braces, `1..5` / `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, and `|>` pipelines.
-- **Effects & contracts:** `needs pure`, `requires`, `ensures`, capability mocking via `with_mock()`, and deterministic `--record` / `--replay`.
-- **Fast JS & WebAssembly:** Transpile to ES2022 JS (`--compile`), bundle standalone scripts (`build`), benchmark (`--bench`), or compile pure math to `.wasm` (`--wasm`).
-- **107 built-ins & LSP:** Collections, SHA-256/HMAC, persistent KV store, `worker_threads` parallelism, HTTP, and stdio LSP (`kestrel lsp`).
+- **HTTP Router & Auth built in:** `router()`, `route()`, `json_response()`, `dispatch()`, `serve()`, HS256 `jwt_sign`/`jwt_verify`, and `hmac_verify()`.
+- **Concurrent Workers & CLI Flags:** Multi-core `worker_threads` via `parallel_map()`, zero-config `parse_args()`, and single-file executables via `kestrel build`.
+- **Effects, Contracts & Mocks:** `needs pure`, `requires`, `ensures`, `with_mock()` service sandboxing, and `--record` / `--replay`.
+- **115 built-ins, JS & WASM:** Transpile to ES2022 JS (`--compile`), compile math to `.wasm` (`--wasm`), or launch LSP (`kestrel lsp`).
 
 ## Get started
 
@@ -16,12 +16,41 @@ Requires **Node.js 18+** with zero external dependencies:
 ```bash
 npm install -g kestrel
 # or run directly from this folder:
+node ./bin/kestrel.mjs examples/backend_api.kst
 node ./bin/kestrel.mjs examples/modern_v34.kst
-node ./bin/kestrel.mjs examples/tic_tac_toe.kst
 npm test
 ```
 
-## Quick Example (`modern_v34.kst`)
+## Backend API & Auth (`backend_api.kst`)
+
+```kst
+// Backend REST API, HS256 JWT Auth & CLI flags in Kestrel
+let cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })
+print("CLI cmd:", cli.command, "port:", cli.flags.port)
+
+let app = router()
+fn on_health(req) {
+  return json_response(200, { "service": "Kestrel", "version": "3.4.0", "ok": true })
+}
+fn on_user(req) {
+  let token = req?.headers?.authorization ?? ""
+  let claims = jwt_verify(replace(token, "Bearer ", ""), "dev-secret")
+  if claims == null {
+    return json_response(401, { "error": "unauthorized" })
+  }
+  return json_response(200, { "id": req.params.id, "role": claims?.role ?? "member", "page": req?.query?.page ?? "1" })
+}
+route(app, "GET", "/health", on_health)
+route(app, "GET", "/users/:id", on_user)
+
+let tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "dev-secret", 3600)
+let res_ok = dispatch(app, { "method": "GET", "path": "/users/42?page=2", "headers": { "authorization": "Bearer " + tok } })
+let res_401 = dispatch(app, { "method": "GET", "path": "/users/42" })
+print("GET /users/42 ->", res_ok.status, res_ok.body)
+print("No auth ->", res_401.status, res_401.body)
+```
+
+## Modern Syntax (`modern_v34.kst`)
 
 ```kst
 // Kestrel v3.4 modern ergonomics: ranges (.. / ..=), ?? & ?., ternary ? :, and map helpers
@@ -47,34 +76,15 @@ fn connect(try_num) {
 print("Retry:", retry(3, connect))
 ```
 
-## Hello World (`hello.kst`)
-
-```kst
-// Welcome to Kestrel — edit any line and press Run
-let language: str = "Kestrel"
-let stars: int = 100
-
-fn greet(name: str) -> str {
-  return "Hello, {name}! Welcome to Kestrel."
-}
-
-print(greet("Builder"))
-print("Language:", language, "| Target goal:", stars * 10, "developers")
-
-if stars >= 50 and not false {
-  print("Ready to publish your first release.")
-}
-```
-
 ## CLI Commands
 
 | Command | Purpose |
 | --- | --- |
 | `kestrel` | Start interactive `kestrel>` REPL |
-| `kestrel <file.kst>` | Run a `.kst` program |
+| `kestrel <file.kst>` | Run a `.kst` service or CLI script |
 | `kestrel test [file.kst]` | Run unit & property tests |
 | `kestrel --compile <file.kst>` | Emit ES2022 JavaScript |
-| `kestrel build <file.kst> -o app.mjs` | Bundle multi-file modules into one JS file |
+| `kestrel build <file.kst> -o service.mjs` | Bundle multi-file service into one executable JS file |
 | `kestrel --wasm <file.kst> -o out.wasm` | Compile pure numeric functions to WebAssembly |
 | `kestrel --check --json <file.kst>` | Machine-readable syntax, effect, and contract check |
 | `kestrel --bench <file.kst>` | Benchmark interpreted vs V8 speed |

@@ -38,7 +38,7 @@ export const LANGUAGE_PRESETS: LanguageConfig[] = [
     version: '3.4.0',
     author: 'Kestrel Contributors',
     license: 'MIT',
-    tagline: 'Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.',
+    tagline: 'A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.',
     repoUrl: 'https://github.com/your-org/kestrel',
     blockStyle: 'braces',
     commentStyle: 'slash',
@@ -1035,7 +1035,47 @@ export function buildModernV34Example(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildBackendApiExample(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  const healthFn = fmtBlock(cfg, `${k.fn} on_health(req)`, [
+    `${k.return} json_response(200, { "service": "${cfg.name}", "version": "${cfg.version}", "ok": ${k.true} })${s}`,
+  ]);
+  const userFn = fmtBlock(cfg, `${k.fn} on_user(req)`, [
+    `${k.let} token = req?.headers?.authorization ?? ""${s}`,
+    `${k.let} claims = jwt_verify(replace(token, "Bearer ", ""), "dev-secret")${s}`,
+    ...fmtBlock(cfg, `${k.if} claims == ${k.null}`, [
+      `${k.return} json_response(401, { "error": "unauthorized" })${s}`,
+    ]),
+    `${k.return} json_response(200, { "id": req.params.id, "role": claims?.role ?? "member", "page": req?.query?.page ?? "1" })${s}`,
+  ]);
+
+  return [
+    cmt(cfg, `Backend REST API, HS256 JWT Auth & CLI flags in ${cfg.name}`),
+    `${k.let} cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })${s}`,
+    `${k.print}("CLI cmd:", cli.command, "port:", cli.flags.port)${s}`,
+    '',
+    `${k.let} app = router()${s}`,
+    ...healthFn,
+    ...userFn,
+    `route(app, "GET", "/health", on_health)${s}`,
+    `route(app, "GET", "/users/:id", on_user)${s}`,
+    '',
+    `${k.let} tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "dev-secret", 3600)${s}`,
+    `${k.let} res_ok = dispatch(app, { "method": "GET", "path": "/users/42?page=2", "headers": { "authorization": "Bearer " + tok } })${s}`,
+    `${k.let} res_401 = dispatch(app, { "method": "GET", "path": "/users/42" })${s}`,
+    `${k.print}("GET /users/42 ->", res_ok.status, res_ok.body)${s}`,
+    `${k.print}("No auth ->", res_401.status, res_401.body)${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'backend_api',
+    title: 'Backend API & Auth',
+    description: 'HTTP router(), :params, HS256 jwt_sign/jwt_verify, dispatch(), and parse_args().',
+    build: buildBackendApiExample,
+  },
   {
     id: 'modern_v34',
     title: 'v3.4 Modern Syntax',

@@ -7,7 +7,7 @@ https://github.com/user-attachments/assets/6a5da27a-f3e4-48e0-b713-37b619c805c8
 <div align="center">
   <img src="docs/assets/kestrel.svg" alt="Kestrel" width="360">
 
-  **A readable coding language that compiles straight to JavaScript and WebAssembly.**
+  **A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.**
 
   [Playground](https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app) · [Get started](#get-started) · [Docs](docs/README.md) · [Examples](#examples)
 </div>
@@ -19,148 +19,133 @@ https://github.com/user-attachments/assets/6a5da27a-f3e4-48e0-b713-37b619c805c8
 </p>
 
 > [!NOTE]
-> **Kestrel v3.4 (`3.4.0`) is an open-source, batteries-included language for scripts, CLIs, prototyping, and small web apps.**
-> Runs with zero external dependencies on Node.js 18+, compiles to readable ES2022 JavaScript or standalone WebAssembly 1.0, and executes live in the browser Playground. *(GitHub tip: drag `public/kestrel_intro_video.mp4` into GitHub's README editor to render an inline autoplay video card at the top of the page.)*
+> **Kestrel v3.4 (`3.4.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
+> Compiles straight to readable ES2022 JavaScript (`kestrel build` single-file executables) and WebAssembly 1.0, running with zero external dependencies on Node.js 18+.
 
-Kestrel blends Python-style clarity with modern expression ergonomics, static effect & contract checking, and zero-config developer tooling out of the box.
+Like Go for the JavaScript/WebAssembly runtime, Kestrel focuses on readable services, fast iteration, predictable effects, and batteries-included tooling instead of framework boilerplate.
 
-- **Readable modern syntax (v3.4).** Curly braces, `1..5` and `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, and `"Hello, {name}"` string interpolation.
-- **Easy to test & mock.** Annotate functions with `needs pure`, `requires`, and `ensures`. Replace file system, HTTP, clock, random, and DB services cleanly using `with_mock()` without touching real state.
-  - **Property-based testing** runs generated inputs with `prop_test()` and shrinks failures automatically to minimal examples.
-  - **Deterministic replay** captures external effects with `--record` and reproduces runs offline with `--replay`.
-- **Optional static types & helpful diagnostics.** Prototype dynamically, add `: int`, `: str`, `: list`, or `-> returnType` annotations as your code grows, and get exact `Line, Col` carets with plain-English fix hints.
-- **Time-travel debugging.** Step backward and forward through execution in the browser Playground with live line highlighting, AST/token inspection, and variable snapshots.
-- **Fast JavaScript & WebAssembly targets.** Transpile to readable ES2022 JS (`kestrel --compile`), bundle multi-file programs into one executable (`kestrel build`), benchmark interpreted vs V8 speed (`kestrel --bench`), or compile pure numeric functions directly to `.wasm` (`kestrel --wasm`).
-- **Batteries included.** Ships with **107 built-in standard library functions** covering collections, persistent KV storage (`.kestrel-db/`), SHA-256/HMAC, multi-core `parallel_map()` worker threads, HTTP servers, CSV/regex, and stats/AI helpers.
+- **Built-in HTTP router & Auth.** Define REST routes with `router()`, `route(app, "GET", "/users/:id", fn)`, and `json_response()`, verify HS256 JWTs (`jwt_sign` / `jwt_verify`) and webhook HMACs (`hmac_verify`), test endpoints in-memory with `dispatch()`, or serve live HTTP traffic via `serve(port, app)`.
+- **Multi-core concurrency & single-file CLI binaries.** Fan out CPU jobs across real Node.js `worker_threads` with `parallel_map()`, parse flags with `parse_args()`, and bundle multi-file services into one executable via `kestrel build app.kst -o service.mjs`.
+- **Easy to mock & verify.** Mark pure business logic with `needs pure`, guard invariants with `requires` / `ensures`, swap out HTTP/DB/Clock/Random with `with_mock()`, shrink bugs via `prop_test()`, and replay production failures deterministically (`--record` / `--replay`).
+- **Modern readable syntax (v3.4).** Curly braces `{ }`, `1..5` / `1..=5` ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `fn(x) => expr` arrows, `|>` pipelines, and optional runtime types (`: int`, `: str`, `-> returnType`).
+- **115 built-ins, KV persistence & WebAssembly.** Ships with a zero-dependency `.kestrel-db/` KV store, SHA-256/HMAC, CSV/regex, retries (`retry()`), pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP server (`kestrel lsp`).
 
 ## Get started
 
-Requires **Node.js 18+**. Run directly from the repository with zero external dependencies:
+Requires **Node.js 18+**. Run directly from the repository with zero dependencies:
 
 ```sh
 git clone https://github.com/YOUR_USERNAME/kestrel.git
 cd kestrel
 
+node ./kestrel/bin/kestrel.mjs kestrel/examples/backend_api.kst
 node ./kestrel/bin/kestrel.mjs kestrel/examples/modern_v34.kst
-node ./kestrel/bin/kestrel.mjs kestrel/examples/tic_tac_toe.kst
 ```
 
-Or run the standalone package tests and REPL from `kestrel/`:
+Build a standalone single-file service or run the package test suite:
 
 ```sh
 cd kestrel
 npm test
-node ./bin/kestrel.mjs        # opens the interactive kestrel> shell
+node ./bin/kestrel.mjs build examples/backend_api.kst -o dist-api.mjs
+node ./dist-api.mjs
 ```
 
 Or paste this prompt into your coding agent:
 
 ```text
-Read kestrel/AGENTS.md and set up Kestrel v3.4 from this repository.
+Read kestrel/AGENTS.md and build a backend API or concurrent CLI in Kestrel v3.4.
 ```
 
 | Environment | Requirements | Notes |
 | --- | --- | --- |
-| **CLI & Bundler** | Node.js 18+ (macOS, Linux, Windows) | Zero npm dependencies required at runtime |
-| **Browser Playground** | Any modern browser | Runs locally with time-travel trace & live REPL |
+| **Backend Services & CLIs** | Node.js 18+ (macOS, Linux, Windows) | Zero npm dependencies required; optional `use_npm()` interop |
+| **Browser Playground** | Any modern browser | Tests routes (`dispatch()`), auth, and logic with time-travel debugging |
 | **VS Code Extension** | VS Code 1.80+ | Bundled in `kestrel/editors/vscode/` backed by `kestrel lsp` |
 
-See [`docs/targets.md`](docs/targets.md) for details on the Interpreter, ES2022 JS compiler, single-file `build` bundler, and `.wasm` compiler.
+See [`docs/targets.md`](docs/targets.md) for details on the CLI Interpreter, ES2022 JS Compiler, `kestrel build` Bundler, and WebAssembly 1.0 Compiler.
 
 ## Examples
 
-Paste any snippet into a `.kst` file and run `node ./kestrel/bin/kestrel.mjs <file.kst>`, or try it in the Playground.
+Run any example in the Playground or via `node ./kestrel/bin/kestrel.mjs <file.kst>`.
 
-### Replace external services in a test
+### REST API with HS256 JWT Auth & In-Memory Route Testing
 
-`with_mock()` swaps out database, HTTP, clock, and random values inside a sandboxed run while enforcing `requires` and `ensures` contracts:
+`router()`, `route()`, `jwt_sign()`, `jwt_verify()`, and `dispatch()` let you write and test real HTTP endpoints without boilerplate or network sockets, then pass `app` straight to `serve(port, app)`:
 
 ```kst
-fn checkout_total(amount: num) requires amount >= 0 ensures result >= 0 {
-  let coupon = http_get("https://api.example.com/discount")
-  let pct = coupon?.pct ?? 0
-  return round(amount * (1 - pct / 100), 2)
+let app = router()
+
+route(app, "GET", "/users/:id", fn(req) {
+  let token = replace(req?.headers?.authorization ?? "", "Bearer ", "")
+  let claims = jwt_verify(token, "prod-secret")
+  if claims == null { return json_response(401, { "error": "unauthorized" }) }
+  return json_response(200, { "id": req.params.id, "role": claims?.role ?? "member" })
+})
+
+let tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "prod-secret", 3600)
+let res = dispatch(app, {
+  "method": "GET",
+  "path": "/users/42",
+  "headers": { "authorization": "Bearer " + tok }
+})
+print(res.status, res.body)
+```
+
+### Mocked Billing & Effect-Checked Business Logic
+
+`with_mock()` replaces external HTTP/DB calls cleanly during tests while enforcing `requires` and `ensures` contracts:
+
+```kst
+fn quote_total(amount: num) requires amount >= 0 ensures result >= 0 {
+  let fx = http_get("https://api.fx.internal/rate")
+  let mult = fx?.usd_eur ?? 1
+  return round(amount * mult, 2)
 }
 
-let mocks = {
-  "net": { "https://api.example.com/discount": { "pct": 25 } }
-}
-
-with_mock(mocks, fn() {
-  print("Discounted total:", checkout_total(80))
+with_mock({ "net": { "https://api.fx.internal/rate": { "usd_eur": 0.92 } } }, fn() {
+  expect(quote_total(100), 92)
 })
 ```
 
-### Find edge cases with shrinking property tests
+### Multi-Core Worker Pool & Zero-Config CLI Flags
 
-`prop_test()` generates inputs and automatically shrinks failures down to the smallest counterexample:
-
-```kst
-fn fits_on_pages(rows: int) -> bool {
-  let pages = floor(rows / 25)
-  return pages * 25 >= rows
-}
-
-prop_test("all rows fit cleanly", "nat", fits_on_pages, 100)
-```
-
-### Ranges, null-safety, retries, and pipelines
-
-v3.4 adds `1..=6` inclusive ranges, `?.` optional chaining, `??` null-coalescing, `? :` ternary expressions, `deep_merge`, and `retry()`:
+`parallel_map()` executes pure workers across real Node.js `worker_threads`, and `parse_args()` handles subcommands and `--flag=value` options out of the box:
 
 ```kst
-let nums = 1..=6
-let tier = len(nums) == 6 ? "full" : "partial"
-let cfg = deep_merge({ "app": "Kestrel" }, { "server": { "port": 8080 } })
-let port = cfg?.server?.port ?? 4000
+let cli = parse_args(["hash", "--workers=4"], { "workers": 2 })
 
-fn connect(try_num) {
-  if try_num < 3 { throw "transient timeout" }
-  return "connected on attempt " + str(try_num)
+fn digest_job(id) needs pure {
+  return slice(sha256("job-" + str(id)), 0, 12)
 }
 
-print("Range ({tier}):", json_stringify(nums), "| Port:", port)
-print("Status:", retry(3, connect))
+let out = parallel_map(1..=4, digest_job)
+print("Command:", cli.command, "| Digests:", json_stringify(out))
 ```
 
 ## Batteries included
 
-Kestrel includes the compiler, standard library, test runner, profiler/benchmark tool, bundler, and browser Playground in one repository.
+Kestrel includes its compiler, HTTP router, auth crypto, KV persistence, test/property runner, bundler, and browser Playground in one repository.
 
-<img src="docs/assets/playground.png" alt="Kestrel v3.4 Playground running modern_v34.kst with live output" width="760">
+<img src="docs/assets/playground.png" alt="Kestrel v3.4 Playground running backend code" width="760">
 
-This interactive session in [`kestrel/examples/modern_v34.kst`](kestrel/examples/modern_v34.kst) runs both in the browser IDE and on Node.js via `node ./kestrel/bin/kestrel.mjs kestrel/examples/modern_v34.kst`:
-
-```kst
-fn work_item(n) needs pure {
-  let total = 0
-  for i in 1..=n { total += i * i }
-  return total
-}
-
-let results = parallel_map([10, 20, 30, 40], work_item)
-print("Worker squares:", json_stringify(results))
-print("SHA-256 prefix:", slice(sha256("kestrel-v3.4"), 0, 12))
-```
-
-### Standard library & tools
+### Backend & CLI standard library (`115` built-ins)
 
 | Area | Built-ins & capabilities |
 | --- | --- |
-| **Core & Reliability** | `print`, `input`, `type`, `len`, `str`, `int`, `float`, `retry`, `with_mock`, `sleep` |
-| **Collections & Maps** | `map`, `filter`, `reduce`, `zip`, `flatten`, `group_by`, `sort_by`, `entries`, `from_entries`, `deep_merge` |
-| **Strings & Text** | `split`, `join`, `replace`, `trim`, `pad_start`, `pad_end`, `regex_match`, `regex_replace` |
-| **Data & Persistence** | `json_parse`, `json_stringify`, `csv_parse`, `base64_encode`, `db_open`, `db_set`, `db_get`, `db_keys` |
-| **Crypto & Hashing** | `sha256`, `hmac_sha256`, `hash`, `uuid` |
-| **Concurrency & HTTP** | `parallel_map` (`worker_threads`), `cpu_count`, `http_get`, `http_post`, `parallel_get`, `serve` |
-| **AI & Statistics** | `mean`, `median`, `std_dev`, `cosine_sim`, `linear_regression`, `dot_product`, `softmax` |
-| **CLI & Editor Tools** | `--compile`, `build`, `--wasm`, `--run-wasm`, `--bench`, `--check --json`, `--effects`, `--record`, `--replay`, `test`, `lsp` |
+| **HTTP Router & Servers** | `router`, `route`, `dispatch`, `json_response`, `serve`, `http_get`, `http_post`, `parallel_get` |
+| **Auth & Webhook Security** | `jwt_sign`, `jwt_verify`, `hmac_sha256`, `hmac_verify`, `sha256`, `uuid`, `base64_encode`, `base64_decode` |
+| **CLI & Config** | `parse_args`, `args`, `env`, `read_file`, `write_file`, `file_exists`, `retry`, `deep_merge` |
+| **Concurrency & Reliability** | `parallel_map` (`worker_threads`), `cpu_count`, `with_mock`, `prop_test`, `test_case`, `expect` |
+| **Data & KV Storage** | `db_open`, `db_set`, `db_get`, `db_del`, `db_keys`, `db_all`, `json_parse`, `json_stringify`, `csv_parse` |
+| **Collections & Strings** | `entries`, `from_entries`, `map`, `filter`, `reduce`, `group_by`, `sort_by`, `zip`, `flatten`, `pad_start`, `pad_end` |
+| **CLI Compiler Commands** | `--compile`, `build`, `--wasm`, `--run-wasm`, `--bench`, `--check --json`, `--effects`, `--record`, `--replay`, `test`, `lsp` |
 
 ## Repository
 
 | Directory | Contents |
 | --- | --- |
-| [`src/`](src/) | TypeScript compiler, lexer/parser/interpreter, ES2022 JS & WebAssembly 1.0 emitters, and Playground web app |
+| [`src/`](src/) | TypeScript compiler, engine, ES2022 JS & WebAssembly 1.0 emitters, backend runtime, and Playground web app |
 | [`kestrel/`](kestrel/) | Zero-dependency standalone Node.js CLI, bundler (`kestrel build`), examples, spec, and npm package |
 | [`kestrel/editors/vscode/`](kestrel/editors/vscode/) | VS Code extension wired to `kestrel lsp` |
 | [`docs/`](docs/README.md) | Language style guide, compilation targets reference, and visual assets |

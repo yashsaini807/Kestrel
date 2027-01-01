@@ -1,7 +1,7 @@
 {
   "name": "kestrel",
   "version": "3.4.0",
-  "description": "Kestrel v3.4: readable code with ranges, null-safety (?? / ?.), effect contracts, deterministic replay, multi-core threads, WASM, and a zero-dep CLI.",
+  "description": "A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.",
   "type": "module",
   "bin": {
     "kestrel": "./bin/kestrel.mjs"

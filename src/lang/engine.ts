@@ -17,7 +17,18 @@ import type {
   Token,
   TraceFrame,
 } from './types';
-import { sha256Hex, hmacSha256Hex } from './crypto';
+import {
+  sha256Hex,
+  hmacSha256Hex,
+  hmacVerifyHex,
+  jwtSignToken,
+  jwtVerifyToken,
+  parseCliArgs,
+  createHttpRouter,
+  registerHttpRoute,
+  makeJsonResponse,
+  dispatchHttpRouter,
+} from './crypto';
 
 class LangError extends Error {
   phase: 'lex' | 'parse' | 'runtime';
@@ -1303,9 +1314,23 @@ class Parser {
         if (depth !== 0) {
           throw new LangError('parse', 'Unclosed "{" inside string interpolation.', line, col, 'Add a matching "}" or disable String Interpolation.');
         }
-        const subTokens = tokenize(exprSrc.trim(), { ...this.config, blockStyle: 'braces' });
-        const subParser = new Parser(subTokens, { ...this.config, blockStyle: 'braces' });
-        parts.push(subParser.parseExpr());
+        let parsedExpr: Expr | null = null;
+        if (exprSrc.trim().length > 0) {
+          try {
+            const subTokens = tokenize(exprSrc.trim(), { ...this.config, blockStyle: 'braces' });
+            const subParser = new Parser(subTokens, { ...this.config, blockStyle: 'braces' });
+            const cand = subParser.parseExpr();
+            subParser.skipNewlines();
+            if (subParser.isAtEnd()) parsedExpr = cand;
+          } catch {
+            parsedExpr = null;
+          }
+        }
+        if (parsedExpr) {
+          parts.push(parsedExpr);
+        } else {
+          buf += `{${exprSrc}}`;
+        }
       } else {
         buf += raw[idx];
         idx++;
@@ -2124,7 +2149,7 @@ export function createStdlibEnv(
   def('read_file', cliOnly('read_file'));
   def('write_file', cliOnly('write_file'));
   def('file_exists', cliOnly('file_exists'));
-  def('args', cliOnly('args'));
+  def('args', () => []);
   def('env', (_args) => (_args[1] !== undefined ? _args[1] : null));
   def('serve', cliOnly('serve'));
   def('http_get', cliOnly('http_get'));
@@ -2725,6 +2750,93 @@ export function execute(
     __callable: true,
     name: 'hmac_sha256',
     call: (args) => hmacSha256Hex(String(args[0] ?? ''), String(args[1] ?? '')),
+  } satisfies Callable);
+
+  env.define('hmac_verify', {
+    __callable: true,
+    name: 'hmac_verify',
+    call: (args) => hmacVerifyHex(String(args[0] ?? ''), String(args[1] ?? ''), String(args[2] ?? '')),
+  } satisfies Callable);
+
+  env.define('jwt_sign', {
+    __callable: true,
+    name: 'jwt_sign',
+    call: (args) => {
+      const mf = findMock('time');
+      const nowMs = mf && mf.time !== undefined ? mf.time : Date.now();
+      const ttl = args[2] === undefined || args[2] === null ? undefined : Number(args[2]);
+      return jwtSignToken(args[0] ?? {}, String(args[1] ?? ''), ttl, nowMs);
+    },
+  } satisfies Callable);
+
+  env.define('jwt_verify', {
+    __callable: true,
+    name: 'jwt_verify',
+    call: (args) => {
+      const mf = findMock('time');
+      const nowMs = mf && mf.time !== undefined ? mf.time : Date.now();
+      return jwtVerifyToken(String(args[0] ?? ''), String(args[1] ?? ''), nowMs);
+    },
+  } satisfies Callable);
+
+  env.define('parse_args', {
+    __callable: true,
+    name: 'parse_args',
+    call: (args) => {
+      let argv: unknown[] = [];
+      let defaults: Record<string, unknown> | undefined;
+      if (Array.isArray(args[0])) {
+        argv = args[0];
+        if (isPlainMap(args[1])) defaults = args[1];
+      } else if (isPlainMap(args[0])) {
+        defaults = args[0];
+      }
+      return parseCliArgs(argv, defaults);
+    },
+  } satisfies Callable);
+
+  env.define('router', {
+    __callable: true,
+    name: 'router',
+    call: () => createHttpRouter(),
+  } satisfies Callable);
+
+  env.define('route', {
+    __callable: true,
+    name: 'route',
+    call: (args, line, col) => {
+      const handler = args[3];
+      if (!isCallable(handler)) {
+        throw new LangError('runtime', 'route() expects (router, method, pattern, handlerFn).', line, col, 'Example: route(app, "GET", "/users/:id", fn(req) => json_response(200, { "id": req.params.id }))');
+      }
+      return registerHttpRoute(args[0], String(args[1] ?? 'GET'), String(args[2] ?? '/'), handler);
+    },
+  } satisfies Callable);
+
+  env.define('json_response', {
+    __callable: true,
+    name: 'json_response',
+    call: (args) => {
+      const headers = isPlainMap(args[2]) ? args[2] : undefined;
+      return makeJsonResponse(Number(args[0] ?? 200), args[1] ?? null, headers);
+    },
+  } satisfies Callable);
+
+  env.define('dispatch', {
+    __callable: true,
+    name: 'dispatch',
+    call: (args, line, col) => {
+      const reqArg =
+        typeof args[1] === 'string' && typeof args[2] === 'string'
+          ? { ...(isPlainMap(args[3]) ? args[3] : {}), method: args[1], url: args[2], path: args[2] }
+          : args[1];
+      return dispatchHttpRouter(args[0], reqArg, (handler, req) => {
+        if (!isCallable(handler)) {
+          throw new LangError('runtime', 'Route handler is not callable.', line, col, 'Pass a function(req) to route().');
+        }
+        return handler.call([req], line, col);
+      });
+    },
   } satisfies Callable);
 
   env.define('cpu_count', {

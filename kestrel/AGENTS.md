@@ -23,12 +23,17 @@ This guide helps AI coding agents write, check, and verify Kestrel programs quic
 - Isolated tests: `test_case("name", test_fn)`
 - Property tests with automatic shrinking: `prop_test("name", "int"|"nat"|"str"|"list_int", predicate_fn, runs?)`
 
+## Backend Services & CLI Built-ins
+- Routing & responses: `router()`, `route(app, method, pattern, handler)`, `dispatch(app, method, url, headers?, body?)`, `json_response(status, data, headers?)`, `serve(port, app)`
+- Auth & webhooks: `jwt_sign(claims, secret, ttl_secs?)`, `jwt_verify(token, secret)`, `hmac_verify(secret, payload, sig_hex)`
+- CLI & resilience: `parse_args(args?)`, `parallel_map(items, worker_fn)`, `retry(attempts, fn)`
+
 ## Effect Kinds
 `--effects` and `--check --json` report reachable capabilities for every function:
 - `pure` — no observable side effects
 - `io` — `print`, `input`, `read_line`
 - `fs` — `read_file`, `write_file`, `append_file`, `file_exists`, `list_dir`
-- `net` — `http_get`, `http_post`, `parallel_get`, `serve_http`
+- `net` — `http_get`, `http_post`, `parallel_get`, `serve`, `serve_http`
 - `db` — `db_open`, `db_set`, `db_get`, `db_del`, `db_keys`, `db_all`
-- `time` — `now`, `sleep`, `clock`
+- `time` — `now`, `sleep`, `clock`, `time`, `jwt_sign`, `jwt_verify`
 - `rand` — `random`, `rand_int`, `prop_test`

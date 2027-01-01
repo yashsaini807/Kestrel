@@ -14,11 +14,12 @@ import {
   buildReplayMocksExample,
   buildEcosystemThreadsExample,
   buildModernV34Example,
+  buildBackendApiExample,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
 import { STDLIB_ENTRIES } from './stdlib';
-import { CRYPTO_JS_SOURCE } from './crypto';
+import { CRYPTO_JS_SOURCE, BACKEND_JS_SOURCE } from './crypto';
 
 export interface PackageFile {
   path: string;
@@ -457,10 +458,15 @@ function createRuntime() {
       req.on('end', () => {
         try {
           const url = new URL(req.url || '/', \`http://localhost:\${port}\`);
-          const out = handler({ method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body });
+          const reqObj = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body };
+          const out = handler && handler.__kestrel_router
+            ? __dispatchRouter(handler, reqObj, (fn, rq) => fn(rq))
+            : handler(reqObj);
           if (out && typeof out === 'object' && !Array.isArray(out)) {
-            res.writeHead(Number(out.status || 200), { 'Content-Type': String(out.type || 'text/plain; charset=utf-8') });
-            res.end(String(out.body ?? ''));
+            const headers = { ...(out.headers && typeof out.headers === 'object' ? out.headers : {}) };
+            if (!headers['Content-Type']) headers['Content-Type'] = String(out.type || 'text/plain; charset=utf-8');
+            res.writeHead(Number(out.status || 200), headers);
+            res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? ''));
           } else {
             res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
             res.end(String(out ?? ''));
@@ -762,8 +768,36 @@ function createRuntime() {
     }).map((d) => d.item);
   });
   ${CRYPTO_JS_SOURCE.replace(/\n/g, '\n  ')}
+  ${BACKEND_JS_SOURCE.replace(/\n/g, '\n  ')}
   env.set('sha256', (t) => __sha256Hex(t ?? ''));
   env.set('hmac_sha256', (k, t) => __hmacSha256Hex(k ?? '', t ?? ''));
+  env.set('hmac_verify', (k, p, s) => __hmacVerifyHex(k ?? '', p ?? '', s ?? ''));
+  env.set('jwt_sign', (payload, secret, ttl) => {
+    const nowFn = env.get('time');
+    const nowMs = typeof nowFn === 'function' ? Number(nowFn()) : Date.now();
+    return __jwtSign(payload, secret ?? '', ttl, nowMs);
+  });
+  env.set('jwt_verify', (token, secret) => {
+    const nowFn = env.get('time');
+    const nowMs = typeof nowFn === 'function' ? Number(nowFn()) : Date.now();
+    return __jwtVerify(token ?? '', secret ?? '', nowMs);
+  });
+  env.set('parse_args', (rawOrDefaults, maybeDefaults) => {
+    if (Array.isArray(rawOrDefaults)) return __parseArgs(rawOrDefaults, maybeDefaults);
+    return __parseArgs(process.argv.slice(3), rawOrDefaults);
+  });
+  env.set('router', () => __createRouter());
+  env.set('route', (r, method, pattern, handler) => {
+    if (typeof handler !== 'function') throw new Error('route() expects (router, method, pattern, handlerFn).');
+    return __addRoute(r, method, pattern, handler);
+  });
+  env.set('json_response', (status, data, headers) => __jsonResponse(status, data, headers));
+  env.set('dispatch', (r, a, b, c) => {
+    const req = typeof a === 'string' && typeof b === 'string'
+      ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
+      : a;
+    return __dispatchRouter(r, req, (fn, rq) => fn(rq));
+  });
   env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
   env.set('parallel_map', (list, fn) => {
     if (!Array.isArray(list) || typeof fn !== 'function') throw new Error('parallel_map() expects (list, fn).');
@@ -1093,7 +1127,13 @@ function transpile(stmts, lvl = 0) {
   const emitE = (e) => {
     if (e.kind === 'Lit') return JSON.stringify(e.v);
     if (e.kind === 'Str') return CONFIG.stringInterpolation && e.v.includes('{')
-      ? '\`' + e.v.replace(/\\{([^}]+)\\}/g, (_, inner) => '\${' + emitE(parseProgram(inner)[0].expr) + '}') + '\`'
+      ? '\`' + e.v.replace(/\\{([^}]+)\\}/g, (m, inner) => {
+          try {
+            const stmts = parseProgram(inner);
+            if (stmts.length === 1 && stmts[0].kind === 'Expr') return '\${' + emitE(stmts[0].expr) + '}';
+          } catch { /* keep literal braces (e.g. JSON strings) */ }
+          return m;
+        }) + '\`'
       : JSON.stringify(e.v);
     if (e.kind === 'Id') return e.name;
     if (e.kind === 'This') return 'this';
@@ -1308,7 +1348,13 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Lit') return e.v;
     if (e.kind === 'Str') {
       if (CONFIG.stringInterpolation && e.v.includes('{')) {
-        return e.v.replace(/\\{([^}]+)\\}/g, (_, inner) => String(parseAndRun(inner, env)));
+        return e.v.replace(/\\{([^}]+)\\}/g, (m, inner) => {
+          try {
+            const stmts = parseProgram(inner);
+            if (stmts.length === 1 && stmts[0].kind === 'Expr') return String(parseAndRun(inner, env));
+          } catch { /* keep literal braces (e.g. JSON strings) */ }
+          return m;
+        });
       }
       return e.v;
     }
@@ -1815,11 +1861,13 @@ if (args[0] === '--version' || args[0] === '-v') {
   const prelude = \`#!/usr/bin/env node
 // Bundled by \${CONFIG.name} v\${CONFIG.version} (standalone single-file ES2022 executable)
 import fs from 'node:fs';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 ${CRYPTO_JS_SOURCE.replace(/\n/g, '\n')}
+${BACKEND_JS_SOURCE.replace(/\n/g, '\n')}
 const print = (...a) => { console.log(...a); return null; };
 const len = (v) => Array.isArray(v) || typeof v === 'string' ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
 const range = (a, b, step = 1) => { const start = b === undefined ? 0 : a, end = b === undefined ? a : b, out = []; for (let i = start; step > 0 ? i < end : i > end; i += step) out.push(i); return out; };
@@ -1837,7 +1885,10 @@ const avg = (xs) => xs.length ? sum(xs) / xs.length : 0;
 const upper = (s) => String(s).toUpperCase(), lower = (s) => String(s).toLowerCase(), trim = (s) => String(s).trim();
 const split = (s, sep) => String(s).split(sep), join = (xs, sep) => xs.join(sep), replace = (s, t, r) => String(s).split(t).join(r);
 const starts_with = (s, p) => String(s).startsWith(p), ends_with = (s, p) => String(s).endsWith(p);
+const pad_start = (s, w, f = ' ') => String(s).padStart(w, f || ' '), pad_end = (s, w, f = ' ') => String(s).padEnd(w, f || ' ');
 const slice = (v, a, b) => v.slice(a, b), keys = (m) => Object.keys(m), values = (m) => Object.values(m);
+const entries = (m) => (m && typeof m === 'object' && !Array.isArray(m)) ? Object.entries(m) : [], from_entries = (xs) => Object.fromEntries(xs || []);
+const deep_merge = (a, b) => { const m = (x, y) => { const o = { ...x }; for (const [k, v] of Object.entries(y || {})) o[k] = (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? m(o[k], v) : v; return o; }; return m(a || {}, b || {}); };
 const push = (xs, v) => { xs.push(v); return xs; }, pop = (xs) => xs.pop() ?? null, reverse = (v) => Array.isArray(v) ? [...v].reverse() : String(v).split('').reverse().join('');
 const sort = (xs) => [...xs].sort((a, b) => typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b)));
 const map = (xs, fn) => xs.map(fn), filter = (xs, fn) => xs.filter(fn), reduce = (xs, fn, init) => xs.reduce(fn, init);
@@ -1847,11 +1898,16 @@ const group_by = (xs, fn) => xs.reduce((acc, it) => { const k = String(fn(it)); 
 const sort_by = (xs, fn) => [...xs].sort((a, b) => { const ka = fn(a), kb = fn(b); return typeof ka === 'number' && typeof kb === 'number' ? ka - kb : String(ka).localeCompare(String(kb)); });
 const unique = (xs) => Array.from(new Set(xs));
 const json_parse = JSON.parse, json_stringify = (v, indent) => JSON.stringify(v, null, indent);
-const sha256 = (t) => __sha256Hex(t ?? ''), hmac_sha256 = (k, t) => __hmacSha256Hex(k ?? '', t ?? '');
+const sha256 = (t) => __sha256Hex(t ?? ''), hmac_sha256 = (k, t) => __hmacSha256Hex(k ?? '', t ?? ''), hmac_verify = (k, p, s) => __hmacVerifyHex(k ?? '', p ?? '', s ?? '');
+const jwt_sign = (p, s, ttl) => __jwtSign(p, s ?? '', ttl), jwt_verify = (t, s) => __jwtVerify(t ?? '', s ?? '');
+const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), json_response = (st, d, h) => __jsonResponse(st, d, h), dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq) => fn(rq));
+const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
 const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
 const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
+const parse_args = (a, d) => Array.isArray(a) ? __parseArgs(a, d) : __parseArgs(process.argv.slice(2), a);
+const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kestrel_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
 const cpu_count = () => Math.max(1, (os.cpus() || []).length);
 const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
 const parallel_map = (list, fn) => {
@@ -1977,7 +2033,7 @@ ${stdRows}
 export function buildReadme(config: LanguageConfig, positioning: PositioningState): string {
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
-  const hello = buildHelloExample(config);
+  const api = buildBackendApiExample(config);
   const v34 = buildModernV34Example(config);
 
   return `# ${config.name} v${config.version}
@@ -1986,10 +2042,10 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
 
 Built for **${positioning.audience}**. ${positioning.differentiator}
 
-- **Modern readable syntax:** Curly braces, \`1..5\` / \`1..=5\` ranges, \`?.\` optional chaining, \`??\` null-coalescing, \`? :\` ternary expressions, \`fn(x) => expr\` arrows, and \`|>\` pipelines.
-- **Effects & contracts:** \`needs pure\`, \`requires\`, \`ensures\`, capability mocking via \`with_mock()\`, and deterministic \`--record\` / \`--replay\`.
-- **Fast JS & WebAssembly:** Transpile to ES2022 JS (\`--compile\`), bundle standalone scripts (\`build\`), benchmark (\`--bench\`), or compile pure math to \`.wasm\` (\`--wasm\`).
-- **${STDLIB_ENTRIES.length} built-ins & LSP:** Collections, SHA-256/HMAC, persistent KV store, \`worker_threads\` parallelism, HTTP, and stdio LSP (\`${cli} lsp\`).
+- **HTTP Router & Auth built in:** \`router()\`, \`route()\`, \`json_response()\`, \`dispatch()\`, \`serve()\`, HS256 \`jwt_sign\`/\`jwt_verify\`, and \`hmac_verify()\`.
+- **Concurrent Workers & CLI Flags:** Multi-core \`worker_threads\` via \`parallel_map()\`, zero-config \`parse_args()\`, and single-file executables via \`${cli} build\`.
+- **Effects, Contracts & Mocks:** \`needs pure\`, \`requires\`, \`ensures\`, \`with_mock()\` service sandboxing, and \`--record\` / \`--replay\`.
+- **${STDLIB_ENTRIES.length} built-ins, JS & WASM:** Transpile to ES2022 JS (\`--compile\`), compile math to \`.wasm\` (\`--wasm\`), or launch LSP (\`${cli} lsp\`).
 
 ## Get started
 
@@ -1998,21 +2054,21 @@ Requires **Node.js 18+** with zero external dependencies:
 \`\`\`bash
 npm install -g ${cli}
 # or run directly from this folder:
+node ./bin/${cli}.mjs examples/backend_api.${ext}
 node ./bin/${cli}.mjs examples/modern_v34.${ext}
-node ./bin/${cli}.mjs examples/tic_tac_toe.${ext}
 npm test
 \`\`\`
 
-## Quick Example (\`modern_v34.${ext}\`)
+## Backend API & Auth (\`backend_api.${ext}\`)
+
+\`\`\`${ext}
+${api}
+\`\`\`
+
+## Modern Syntax (\`modern_v34.${ext}\`)
 
 \`\`\`${ext}
 ${v34}
-\`\`\`
-
-## Hello World (\`hello.${ext}\`)
-
-\`\`\`${ext}
-${hello}
 \`\`\`
 
 ## CLI Commands
@@ -2020,10 +2076,10 @@ ${hello}
 | Command | Purpose |
 | --- | --- |
 | \`${cli}\` | Start interactive \`${cli}>\` REPL |
-| \`${cli} <file.${ext}>\` | Run a \`.${ext}\` program |
+| \`${cli} <file.${ext}>\` | Run a \`.${ext}\` service or CLI script |
 | \`${cli} test [file.${ext}]\` | Run unit & property tests |
 | \`${cli} --compile <file.${ext}>\` | Emit ES2022 JavaScript |
-| \`${cli} build <file.${ext}> -o app.mjs\` | Bundle multi-file modules into one JS file |
+| \`${cli} build <file.${ext}> -o service.mjs\` | Bundle multi-file service into one executable JS file |
 | \`${cli} --wasm <file.${ext}> -o out.wasm\` | Compile pure numeric functions to WebAssembly |
 | \`${cli} --check --json <file.${ext}>\` | Machine-readable syntax, effect, and contract check |
 | \`${cli} --bench <file.${ext}>\` | Benchmark interpreted vs V8 speed |
@@ -2588,6 +2644,7 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: 'LANGUAGE_SPEC.md', content: buildLanguageSpec(config), language: 'md' },
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
     { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
+    { path: `examples/backend_api.${ext}`, content: buildBackendApiExample(config), language: 'code' },
     { path: `examples/modern_v34.${ext}`, content: buildModernV34Example(config), language: 'code' },
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
     { path: `examples/fibonacci.${ext}`, content: buildFibonacciExample(config), language: 'code' },
@@ -2634,14 +2691,19 @@ This guide helps AI coding agents write, check, and verify ${config.name} progra
 - Isolated tests: \`test_case("name", test_fn)\`
 - Property tests with automatic shrinking: \`prop_test("name", "int"|"nat"|"str"|"list_int", predicate_fn, runs?)\`
 
+## Backend Services & CLI Built-ins
+- Routing & responses: \`router()\`, \`route(app, method, pattern, handler)\`, \`dispatch(app, method, url, headers?, body?)\`, \`json_response(status, data, headers?)\`, \`serve(port, app)\`
+- Auth & webhooks: \`jwt_sign(claims, secret, ttl_secs?)\`, \`jwt_verify(token, secret)\`, \`hmac_verify(secret, payload, sig_hex)\`
+- CLI & resilience: \`parse_args(args?)\`, \`parallel_map(items, worker_fn)\`, \`retry(attempts, fn)\`
+
 ## Effect Kinds
 \`--effects\` and \`--check --json\` report reachable capabilities for every function:
 - \`pure\` — no observable side effects
 - \`io\` — \`print\`, \`input\`, \`read_line\`
 - \`fs\` — \`read_file\`, \`write_file\`, \`append_file\`, \`file_exists\`, \`list_dir\`
-- \`net\` — \`http_get\`, \`http_post\`, \`parallel_get\`, \`serve_http\`
+- \`net\` — \`http_get\`, \`http_post\`, \`parallel_get\`, \`serve\`, \`serve_http\`
 - \`db\` — \`db_open\`, \`db_set\`, \`db_get\`, \`db_del\`, \`db_keys\`, \`db_all\`
-- \`time\` — \`now\`, \`sleep\`, \`clock\`
+- \`time\` — \`now\`, \`sleep\`, \`clock\`, \`time\`, \`jwt_sign\`, \`jwt_verify\`
 - \`rand\` — \`random\`, \`rand_int\`, \`prop_test\`
 `;
 }

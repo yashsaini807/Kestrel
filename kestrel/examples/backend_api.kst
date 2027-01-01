@@ -1,0 +1,24 @@
+// Backend REST API, HS256 JWT Auth & CLI flags in Kestrel
+let cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })
+print("CLI cmd:", cli.command, "port:", cli.flags.port)
+
+let app = router()
+fn on_health(req) {
+  return json_response(200, { "service": "Kestrel", "version": "3.4.0", "ok": true })
+}
+fn on_user(req) {
+  let token = req?.headers?.authorization ?? ""
+  let claims = jwt_verify(replace(token, "Bearer ", ""), "dev-secret")
+  if claims == null {
+    return json_response(401, { "error": "unauthorized" })
+  }
+  return json_response(200, { "id": req.params.id, "role": claims?.role ?? "member", "page": req?.query?.page ?? "1" })
+}
+route(app, "GET", "/health", on_health)
+route(app, "GET", "/users/:id", on_user)
+
+let tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "dev-secret", 3600)
+let res_ok = dispatch(app, { "method": "GET", "path": "/users/42?page=2", "headers": { "authorization": "Bearer " + tok } })
+let res_401 = dispatch(app, { "method": "GET", "path": "/users/42" })
+print("GET /users/42 ->", res_ok.status, res_ok.body)
+print("No auth ->", res_401.status, res_401.body)
