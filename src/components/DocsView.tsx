@@ -11,6 +11,10 @@ import {
   buildModernV35Example,
   buildModulesDemoExample,
   buildPipelineExample,
+  buildPowerV40Example,
+  buildFullstackV38Example,
+  buildPolyglotV36Example,
+  buildRustSafetyV37Example,
   buildWebServerExample,
   sanitizeCli,
   sanitizeExtension,
@@ -26,7 +30,7 @@ interface DocsViewProps {
   onTryCode: (title: string, code: string) => void;
 }
 
-const CATEGORIES: ('All' | StdlibEntry['category'])[] = ['All', 'Core', 'Math', 'Strings', 'Collections', 'Data', 'AI & Stats', 'System'];
+const CATEGORIES: ('All' | StdlibEntry['category'])[] = ['All', 'Core', 'Math', 'Strings', 'Collections', 'Data', 'AI & Stats', 'Safety', 'System'];
 
 export function DocsView({ config, onTryCode }: DocsViewProps) {
   const [query, setQuery] = useState('');
@@ -52,6 +56,10 @@ export function DocsView({ config, onTryCode }: DocsViewProps) {
   const sections = [
     { id: 'quick-start', title: 'Quick Start' },
     { id: 'keywords', title: 'Keywords' },
+    { id: 'power-v40', title: 'v4.0 Spread, Graphs & Search' },
+    { id: 'fullstack-v38', title: 'v3.8 Tables, SSR, ETL & Cron' },
+    { id: 'rust-safety-v37', title: 'v3.7 ? Operator & Safety' },
+    { id: 'polyglot-v36', title: 'v3.6 Match, Result & Polyglot' },
     { id: 'modern-v35', title: 'Defaults, Destructuring & Defer' },
     { id: 'backend-api', title: 'Router, Middleware & Validate' },
     { id: 'functions', title: 'Functions & Recursion' },
@@ -159,6 +167,82 @@ export function DocsView({ config, onTryCode }: DocsViewProps) {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* v4.0 Spread/Rest, Graphs, FSM, Cache & Search */}
+          <section id="power-v40" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">v4.0 Spread, Graphs, FSM &amp; Search</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('power_v40', buildPowerV40Example(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Modern expression ergonomics—spread (<code className="font-mono text-slate-900">...expr</code>) in lists, maps, and calls, rest parameters (<code className="font-mono text-slate-900">...args</code>), map shorthand (<code className="font-mono text-slate-900">{`{ name, role }`}</code>), nullish assign (<code className="font-mono text-slate-900">??=</code>), and power assign (<code className="font-mono text-slate-900">**=</code>)—paired with weighted graphs (<code className="font-mono text-slate-900">graph_new</code>, <code className="font-mono text-slate-900">graph_add_edge</code>, <code className="font-mono text-slate-900">graph_bfs</code>, <code className="font-mono text-slate-900">graph_shortest_path</code>, <code className="font-mono text-slate-900">graph_topo_sort</code>), finite state machines (<code className="font-mono text-slate-900">fsm_create</code>, <code className="font-mono text-slate-900">fsm_can</code>, <code className="font-mono text-slate-900">fsm_send</code>), LRU caches (<code className="font-mono text-slate-900">cache_create</code>, <code className="font-mono text-slate-900">cache_set</code>, <code className="font-mono text-slate-900">cache_get</code>), fuzzy &amp; BM25 search, matrix math, lossless RLE compression, and histograms.
+            </p>
+            <HighlightedCodeBlock code={buildPowerV40Example(config)} config={config} />
+          </section>
+
+          {/* v3.8 Full-Stack Tables, SSR, ETL & Cron */}
+          <section id="fullstack-v38" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">v3.8 Tables, SSR, ETL &amp; Cron</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('fullstack_v38', buildFullstackV38Example(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Build complete web apps, static docs, data pipelines, and scheduled jobs directly in Kovrent with embedded relational tables (<code className="font-mono text-slate-900">table_create</code>, <code className="font-mono text-slate-900">table_insert</code>, <code className="font-mono text-slate-900">table_select</code>, <code className="font-mono text-slate-900">table_update</code>, <code className="font-mono text-slate-900">table_delete</code>, <code className="font-mono text-slate-900">table_join</code>), XSS-safe SSR (<code className="font-mono text-slate-900">html_el</code>, <code className="font-mono text-slate-900">html_raw</code>, <code className="font-mono text-slate-900">html_doc</code>, <code className="font-mono text-slate-900">markdown_to_html</code>, <code className="font-mono text-slate-900">css_rule</code>), ETL (<code className="font-mono text-slate-900">csv_stringify</code>, <code className="font-mono text-slate-900">pivot_sum</code>, <code className="font-mono text-slate-900">chunk</code>, <code className="font-mono text-slate-900">pluck</code>, <code className="font-mono text-slate-900">flatten_deep</code>), <code className="font-mono text-slate-900">slugify</code>, UTC <code className="font-mono text-slate-900">cron_parse</code>/<code className="font-mono text-slate-900">cron_matches</code>, and <code className="font-mono text-slate-900">diff_lines</code>.
+            </p>
+            <HighlightedCodeBlock code={buildFullstackV38Example(config)} config={config} />
+          </section>
+
+          {/* v3.7 Rust-grade Safety & ? Operator */}
+          <section id="rust-safety-v37" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">v3.7 ? Operator &amp; Safety</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('rust_safety_v37', buildRustSafetyV37Example(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Get Rust-inspired safety ergonomics without lifetimes or borrow-checker friction: postfix <code className="font-mono text-slate-900">?</code> propagates <code className="font-mono text-slate-900">Err</code>/<code className="font-mono text-slate-900">None</code> early while running <code className="font-mono text-slate-900">defer</code> cleanup LIFO (never swallowed by <code className="font-mono text-slate-900">try/catch</code>), paired with deep <code className="font-mono text-slate-900">freeze()</code>, <code className="font-mono text-slate-900">is_frozen()</code>, <code className="font-mono text-slate-900">clone()</code>, <code className="font-mono text-slate-900">deep_equal()</code>, <code className="font-mono text-slate-900">dbg()</code> (tracked as <code className="font-mono text-slate-900">io</code>), <code className="font-mono text-slate-900">tap()</code>, <code className="font-mono text-slate-900">option_from()</code>, <code className="font-mono text-slate-900">result_and_then()</code>, <code className="font-mono text-slate-900">result_or_else()</code>, and <code className="font-mono text-slate-900">pipe_result()</code>.
+            </p>
+            <HighlightedCodeBlock code={buildRustSafetyV37Example(config)} config={config} />
+          </section>
+
+          {/* v3.6 Polyglot Power */}
+          <section id="polyglot-v36" className="space-y-4 scroll-mt-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-slate-900">v3.6 Match, Result &amp; Polyglot</h2>
+              <button
+                type="button"
+                onClick={() => onTryCode('polyglot_v36', buildPolyglotV36Example(config))}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Try in Playground
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Combine Rust-inspired expression <code className="font-mono text-slate-900">match</code> (ranges, OR patterns, guards, <code className="font-mono text-slate-900">Ok</code>/<code className="font-mono text-slate-900">Err</code>/<code className="font-mono text-slate-900">Some</code>/<code className="font-mono text-slate-900">None</code>) and immutable <code className="font-mono text-slate-900">const</code> bindings with <code className="font-mono text-slate-900">rate_limiter()</code>, <code className="font-mono text-slate-900">event_bus()</code>, <code className="font-mono text-slate-900">percentile()</code>, <code className="font-mono text-slate-900">freq()</code>, <code className="font-mono text-slate-900">template()</code>, <code className="font-mono text-slate-900">escape_html()</code>, <code className="font-mono text-slate-900">path_join()</code>, <code className="font-mono text-slate-900">glob_match()</code>, <code className="font-mono text-slate-900">semver_compare()</code>, <code className="font-mono text-slate-900">duration_ms()</code>, and <code className="font-mono text-slate-900">bytes_format()</code>.
+            </p>
+            <HighlightedCodeBlock code={buildPolyglotV36Example(config)} config={config} />
           </section>
 
           {/* v3.5 Defaults, Destructuring & Defer */}

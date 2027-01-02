@@ -84,9 +84,24 @@ export type BindingPattern =
   | { kind: 'ListPat'; names: string[] }
   | { kind: 'MapPat'; keys: string[] };
 
+export type MatchPattern =
+  | { kind: 'Wildcard' }
+  | { kind: 'Literal'; value: number | string | boolean | null }
+  | { kind: 'Range'; start: number; end: number; inclusive: boolean }
+  | { kind: 'Or'; patterns: MatchPattern[] }
+  | { kind: 'Tag'; tag: 'Ok' | 'Err' | 'Some' | 'None'; binding: string | null }
+  | { kind: 'Bind'; name: string };
+
+export interface MatchArm {
+  pattern: MatchPattern;
+  guard?: Expr | null;
+  body: Expr | Stmt[];
+  isBlock?: boolean;
+}
+
 export type Stmt =
-  | { kind: 'VarDecl'; name: string; typeAnn?: string; init: Expr; line: number; col: number }
-  | { kind: 'DestructDecl'; pattern: BindingPattern; init: Expr; line: number; col: number }
+  | { kind: 'VarDecl'; name: string; typeAnn?: string; isConst?: boolean; init: Expr; line: number; col: number }
+  | { kind: 'DestructDecl'; pattern: BindingPattern; isConst?: boolean; init: Expr; line: number; col: number }
   | { kind: 'Assign'; target: Expr; op: string; value: Expr; line: number; col: number }
   | { kind: 'FnDecl'; name: string; params: Param[]; returnType?: string; declaredEffects?: EffectKind[] | null; requires?: Expr | null; ensures?: Expr | null; body: Stmt[]; line: number; col: number }
   | { kind: 'ClassDecl'; name: string; methods: FnStmt[]; line: number; col: number }
@@ -109,6 +124,7 @@ export interface Param {
   name: string;
   typeAnn?: string;
   defaultValue?: Expr;
+  isRest?: boolean;
 }
 
 export interface Program {
@@ -131,7 +147,10 @@ export type Expr =
   | { kind: 'Member'; target: Expr; prop: string; optional?: boolean; line: number; col: number }
   | { kind: 'Ternary'; test: Expr; consequent: Expr; alternate: Expr; line: number; col: number }
   | { kind: 'List'; elements: Expr[]; line: number; col: number }
-  | { kind: 'Map'; entries: { key: string; value: Expr }[]; line: number; col: number }
+  | { kind: 'Map'; entries: { key: string; value: Expr; spread?: boolean }[]; line: number; col: number }
+  | { kind: 'Spread'; argument: Expr; line: number; col: number }
+  | { kind: 'Match'; subject: Expr; arms: MatchArm[]; line: number; col: number }
+  | { kind: 'TryProp'; operand: Expr; line: number; col: number }
   | { kind: 'FnExpr'; params: Param[]; body: Stmt[]; line: number; col: number };
 
 export interface TraceFrame {
@@ -214,7 +233,7 @@ export interface SavedLanguage {
 
 export interface StdlibEntry {
   name: string;
-  category: 'Core' | 'Math' | 'Strings' | 'Collections' | 'Data' | 'AI & Stats' | 'System';
+  category: 'Core' | 'Math' | 'Strings' | 'Collections' | 'Data' | 'AI & Stats' | 'Safety' | 'System';
   signature: string;
   description: string;
   exampleArgs: string;

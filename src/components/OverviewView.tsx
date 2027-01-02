@@ -22,7 +22,7 @@ use(app, fn(req, next) {
 fn user_show(req) {
   let { id } = req.params
   let role = req?.headers?.role ?? "member"
-  return json_response(200, { "id": id, "role": role, "ver": "3.5" })
+  return json_response(200, { "id": id, "role": role, "ver": "4.0" })
 }
 
 route(app, "GET", "/users/:id", user_show)

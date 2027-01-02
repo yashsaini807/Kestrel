@@ -15,6 +15,7 @@ import {
 } from './presets';
 import { buildPackageFiles, buildStandaloneCLI, buildWasmCompilerModule, createZipBytes } from './exporter';
 import { compileToWasm } from './wasm';
+import { STDLIB_ENTRIES } from './stdlib';
 import type { PositioningState } from './types';
 
 const TEST_POS: PositioningState = {
@@ -1013,7 +1014,7 @@ test('kovrent build bundles multi-file modules into one standalone executable .m
 });
 
 test('Kovrent v3.4/v3.5 operators (.. / ..=, ??, ?., ? :), stdlib helpers, WASM ternary, and CLI parity', async () => {
-  assert.equal(DEFAULT_LANGUAGE.version, '3.5.0');
+  assert.equal(DEFAULT_LANGUAGE.version, '4.0.0');
 
   const src = `
 // Ranges: exclusive, inclusive, descending
@@ -1098,7 +1099,7 @@ fn clamp_pos(x) needs pure {
   try {
     const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
     const pkgJson = JSON.parse(pkgFiles.find((f) => f.path === 'package.json')!.content);
-    assert.equal(pkgJson.version, '3.5.0');
+    assert.equal(pkgJson.version, '4.0.0');
     const modV35 = pkgFiles.find((f) => f.path === 'examples/modern_v35.kvt');
     assert.ok(modV35, 'examples/modern_v35.kvt must exist in package export');
 
@@ -1110,7 +1111,7 @@ fn clamp_pos(x) needs pure {
     fs.writeFileSync(exPath, modV35!.content, 'utf8');
 
     const ver = execFileSync(process.execPath, [cliPath, '--version'], { cwd: tmpDir, encoding: 'utf8' }).trim();
-    assert.match(ver, /3\.5\.0/);
+    assert.match(ver, /4\.0\.0/);
 
     const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
@@ -1610,6 +1611,408 @@ serve(${freePort}, app)
     } finally {
       child.kill('SIGTERM');
     }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('v3.6 match expressions, const immutability, and 26 new polyglot built-ins maintain interpreter/JS/CLI/bundle parity', () => {
+  assert.ok(STDLIB_ENTRIES.length >= 150, `Expected >= 150 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+
+  const badConst = execute(`const X = 10\nX = 20`, DEFAULT_LANGUAGE).result;
+  assert.equal(badConst.ok, false);
+  assert.match(badConst.error?.message ?? '', /immutable const "X"/);
+
+  const badConstDestruct = execute(`const [a, b] = [1, 2]\na = 9`, DEFAULT_LANGUAGE).result;
+  assert.equal(badConstDestruct.ok, false);
+  assert.match(badConstDestruct.error?.message ?? '', /immutable const "a"/);
+
+  const badMatch = execute(`let y = match 999 { 1 => "one", 2 => "two" }`, DEFAULT_LANGUAGE).result;
+  assert.equal(badMatch.ok, false);
+  assert.match(badMatch.error?.message ?? '', /Non-exhaustive match/);
+
+  const badPureMatch = execute(
+    `fn sneaky(n) needs pure {\n  return match n { 1 => uuid(), _ => "ok" }\n}`,
+    DEFAULT_LANGUAGE
+  ).result;
+  assert.equal(badPureMatch.ok, false);
+  assert.match(badPureMatch.error?.message ?? '', /Effect contract violation in sneaky\(\)/);
+
+  const src = `
+const APP = "kovrent"
+const [a, b] = [10, 20]
+
+fn classify(code) needs pure {
+  return match code {
+    -1 => "neg",
+    200..=299 => "ok",
+    301 | 302 => "redir",
+    400..500 => "client",
+    c if c >= 500 => {
+      const sev = "crit"
+      sev + ":" + str(c)
+    },
+    _ => "other"
+  }
+}
+
+print(classify(-1), classify(201), classify(302), classify(404), classify(503), classify(100))
+print(is_ok(ok(1)), is_err(err("x")), is_ok(some(2)), is_err(none()))
+print(unwrap_or(none(), "guest"), result_unwrap(result_map(ok(21), fn(n) => n * 2)))
+print(match try_call(fn() { throw "boom" }) { Ok(v) => v, Err(e) => "caught:" + e })
+print(match some("ada") { Some(n) => "hi:" + n, None => "none" })
+
+const lim = rate_limiter(2, 1000)
+const l1 = allow_request(lim, "k", 100)
+const l2 = allow_request(lim, "k", 200)
+const l3 = allow_request(lim, "k", 300)
+print(l1.allowed, l2.allowed, l3.allowed, l2.remaining)
+
+const bus = event_bus()
+on_event(bus, "ping", fn(x) => x + 1)
+on_event(bus, "ping", fn(x) => x * 2)
+print(json_stringify(emit_event(bus, "ping", 5)))
+
+print(percentile([10, 20, 30, 40, 100], 50), percentile([10, 20, 30, 40, 100], 95))
+print(json_stringify(freq(["a", "b", "a", "c", "a"])))
+print(json_stringify(take([1, 2, 3, 4], 2)), json_stringify(drop([1, 2, 3, 4], 2)))
+print(escape_html("<a href=\\"x\\">&'b'</a>"))
+print(template("Hi \\{\\{user.name\\}\\} \\{\\{ver\\}\\}", { "user": { "name": "Ada" }, "ver": 3.6 }))
+print(path_join("src", "api", "../core/app.kvt"))
+print(semver_compare("3.5.0", "3.6.0"), semver_compare("v3.6.0", "3.6.0"), semver_compare("4.0.0", "3.6.0"))
+print(duration_ms("250ms"), duration_ms("5s"), duration_ms("2m"), duration_ms("1h"))
+print(bytes_format(420), bytes_format(2048), bytes_format(6511561))
+print(glob_match("src/**/*.kvt", "src/api/server.kvt"), glob_match("src/*.kvt", "src/api/server.kvt"), glob_match("a?c", "abc"))
+print(APP, a + b)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message ?? 'engine failed');
+  assert.match(eng.jsCode, /const APP = "kovrent";/);
+  assert.match(eng.jsCode, /const \[a = null, b = null\] = \[10, 20\];/);
+  assert.equal(eng.output[0], 'neg ok redir client crit:503 other');
+  assert.equal(eng.output[1], 'true true true true');
+  assert.equal(eng.output[2], 'guest 42');
+  assert.equal(eng.output[3], 'caught:boom');
+  assert.equal(eng.output[4], 'hi:ada');
+  assert.equal(eng.output[5], 'true true false 0');
+  assert.equal(eng.output[6], '[6,10]');
+  assert.equal(eng.output[7], '30 88');
+  assert.equal(eng.output[8], '{"a":3,"b":1,"c":1}');
+  assert.equal(eng.output[9], '[1,2] [3,4]');
+  assert.equal(eng.output[10], '&lt;a href=&quot;x&quot;&gt;&amp;&#39;b&#39;&lt;/a&gt;');
+  assert.equal(eng.output[11], 'Hi Ada 3.6');
+  assert.equal(eng.output[12], 'src/core/app.kvt');
+  assert.equal(eng.output[13], '-1 0 1');
+  assert.equal(eng.output[14], '250 5000 120000 3600000');
+  assert.equal(eng.output[15], '420 B 2.0 KB 6.2 MB');
+  assert.equal(eng.output[16], 'true false true');
+  assert.equal(eng.output[17], 'kovrent 30');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v36-'));
+  try {
+    const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+    const polyEx = pkgFiles.find((f) => f.path === 'examples/polyglot_v36.kvt');
+    assert.ok(polyEx, 'examples/polyglot_v36.kvt must exist in package export');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'v36.kvt');
+    const exPath = path.join(tmpDir, 'polyglot_v36.kvt');
+    const outMjs = path.join(tmpDir, 'v36.bundle.mjs');
+    fs.writeFileSync(cliPath, pkgFiles.find((f) => f.path === 'bin/kovrent.mjs')!.content, 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(exPath, polyEx!.content, 'utf8');
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    execFileSync(process.execPath, [cliPath, 'build', progPath, '-o', outMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const bundleOut = execFileSync(process.execPath, [outMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(bundleOut, eng.output);
+
+    const badConstPath = path.join(tmpDir, 'bad_const.kvt');
+    fs.writeFileSync(badConstPath, 'const C = 1\nC = 2\n', 'utf8');
+    assert.throws(() => {
+      execFileSync(process.execPath, [cliPath, badConstPath], { cwd: tmpDir, encoding: 'utf8', stdio: 'pipe' });
+    }, /immutable const "C"/);
+
+    const exEng = execute(polyEx!.content, DEFAULT_LANGUAGE).result;
+    assert.equal(exEng.ok, true, exEng.error?.message);
+    const exCliOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exCliOut, exEng.output);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('v3.7 postfix ? error propagation and 10 safety built-ins maintain interpreter/JS/CLI/bundle parity', () => {
+  assert.ok(STDLIB_ENTRIES.length >= 160, `Expected >= 160 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+
+  // 1) dbg() must be statically caught as an io effect violation inside needs pure
+  const badPureDbg = `
+fn calc(x) needs pure {
+  return dbg("x", x) * 2
+}
+calc(3)
+`;
+  const dbgEffFail = execute(badPureDbg, DEFAULT_LANGUAGE).result;
+  assert.equal(dbgEffFail.ok, false);
+  assert.match(dbgEffFail.error?.message ?? '', /Effect contract violation in calc\(\)/);
+
+  // 2) Top-level ? must return a crisp error
+  const topQFail = execute('const v = err("boom")?\nprint(v)', DEFAULT_LANGUAGE).result;
+  assert.equal(topQFail.ok, false);
+  assert.match(topQFail.error?.message ?? '', /inside a function/);
+
+  // 3) Applying ? to a non-Result/Option value must return a crisp error
+  const nonTaggedFail = execute('fn f() { return 42? }\nf()', DEFAULT_LANGUAGE).result;
+  assert.equal(nonTaggedFail.ok, false);
+  assert.match(nonTaggedFail.error?.message ?? '', /Result \(ok\/err\) or Option \(some\/none\)/);
+
+  // 4) Full parity program covering ?, chained ?, defer LIFO on ?, try/catch rethrow, ternary disambiguation,
+  //    freeze/is_frozen, clone isolation, deep_equal, dbg, tap, option_from, result_and_then, result_or_else, pipe_result
+  const src = `
+const cfg = freeze({ "host": "localhost", "ports": [80, 443] })
+print("frozen:", is_frozen(cfg), is_frozen(cfg.ports), is_frozen(42))
+
+fn add_results(a, b) {
+  return ok(a? + b?)
+}
+print("chain_ok:", json_stringify(add_results(ok(10), some(32))))
+print("chain_err:", json_stringify(add_results(ok(10), err("bad-b"))))
+print("chain_none:", json_stringify(add_results(option_from(null), ok(5))))
+
+fn ternary_mix(flag) {
+  const x = flag ? ok(7)? : 0
+  const y = flag ? ok(3)? + 4 : 9
+  return ok(x + y)
+}
+print("tern_t:", json_stringify(ternary_mix(true)))
+print("tern_f:", json_stringify(ternary_mix(false)))
+
+const defer_events = []
+fn with_defer_and_try(r) {
+  defer push(defer_events, "d1")
+  defer push(defer_events, "d2")
+  try {
+    const v = r?
+    push(defer_events, "after:" + str(v))
+    return ok(v)
+  } catch e {
+    push(defer_events, "swallowed")
+    return err("should-not-catch")
+  }
+}
+print("defer_ok:", json_stringify(with_defer_and_try(ok(9))), join(defer_events, ","))
+print("defer_err:", json_stringify(with_defer_and_try(err("fail"))), join(defer_events, ","))
+
+const orig = { "nested": { "k": 1 }, "arr": [1, 2] }
+const copy = clone(orig)
+copy.nested.k = 99
+push(copy.arr, 3)
+print("clone:", orig.nested.k, len(orig.arr), copy.nested.k, len(copy.arr))
+print("eq:", deep_equal([1, { "a": 2 }], [1, { "a": 2 }]), deep_equal(orig, copy))
+
+const r_then = result_and_then(ok(6), fn(n) => ok(n * 7))
+const r_then_err = result_and_then(err("nope"), fn(n) => ok(n * 7))
+const r_else = result_or_else(err("miss"), fn(e) => ok("rec:" + e))
+const r_else_none = result_or_else(none(), fn(_) => some("def"))
+print("comb:", json_stringify(r_then), json_stringify(r_then_err), json_stringify(r_else), json_stringify(r_else_none))
+
+const p_ok = pipe_result(ok(4), [fn(x) => ok(x + 6), fn(x) => ok(x * 3)])
+const p_stop = pipe_result(ok(4), [fn(x) => err("halt"), fn(x) => ok(x * 100)])
+print("pipe:", json_stringify(p_ok), json_stringify(p_stop))
+
+const out = dbg("sum", tap(10, fn(v) => print("tapped:", v)) + 5)
+print("dbg_ret:", out)
+print("dbg_single:", dbg(99))
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'frozen: true true true',
+    'chain_ok: {"__tag":"Ok","ok":true,"value":42}',
+    'chain_err: {"__tag":"Err","ok":false,"error":"bad-b"}',
+    'chain_none: {"__tag":"None","some":false,"value":null}',
+    'tern_t: {"__tag":"Ok","ok":true,"value":14}',
+    'tern_f: {"__tag":"Ok","ok":true,"value":9}',
+    'defer_ok: {"__tag":"Ok","ok":true,"value":9} after:9,d2,d1',
+    'defer_err: {"__tag":"Err","ok":false,"error":"fail"} after:9,d2,d1,d2,d1',
+    'clone: 1 2 99 3',
+    'eq: true false',
+    'comb: {"__tag":"Ok","ok":true,"value":42} {"__tag":"Err","ok":false,"error":"nope"} {"__tag":"Ok","ok":true,"value":"rec:miss"} {"__tag":"Some","some":true,"value":"def"}',
+    'pipe: {"__tag":"Ok","ok":true,"value":30} {"__tag":"Err","ok":false,"error":"halt"}',
+    'tapped: 10',
+    '[dbg] sum = 15',
+    'dbg_ret: 15',
+    '[dbg] 99',
+    'dbg_single: 99',
+  ]);
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v37-'));
+  try {
+    const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+    const rsEx = pkgFiles.find((f) => f.path === 'examples/rust_safety_v37.kvt');
+    assert.ok(rsEx, 'examples/rust_safety_v37.kvt must exist in package export');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'v37.kvt');
+    const exPath = path.join(tmpDir, 'rust_safety_v37.kvt');
+    const outMjs = path.join(tmpDir, 'v37.bundle.mjs');
+    fs.writeFileSync(cliPath, pkgFiles.find((f) => f.path === 'bin/kovrent.mjs')!.content, 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(exPath, rsEx!.content, 'utf8');
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    execFileSync(process.execPath, [cliPath, 'build', progPath, '-o', outMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const bundleOut = execFileSync(process.execPath, [outMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(bundleOut, eng.output);
+
+    const exEng = execute(rsEx!.content, DEFAULT_LANGUAGE).result;
+    assert.equal(exEng.ok, true, exEng.error?.message);
+    const exCliOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exCliOut, exEng.output);
+
+    const exBundleMjs = path.join(tmpDir, 'rust_safety_v37.bundle.mjs');
+    execFileSync(process.execPath, [cliPath, 'build', exPath, '-o', exBundleMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const exBundleOut = execFileSync(process.execPath, [exBundleMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exBundleOut, exEng.output);
+
+    // Top-level ? error check in CLI
+    const badTopQPath = path.join(tmpDir, 'bad_top_q.kvt');
+    fs.writeFileSync(badTopQPath, 'const v = err("boom")?\n', 'utf8');
+    assert.throws(() => {
+      execFileSync(process.execPath, [cliPath, badTopQPath], { cwd: tmpDir, encoding: 'utf8', stdio: 'pipe' });
+    }, /inside a function/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('v4.0 spread, graphs, FSM, cache, search, and 200 built-ins maintain parity', () => {
+  assert.equal(STDLIB_ENTRIES.length, 200, `Expected 200 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+
+  const src = `
+// 1. Relational tables: CRUD, predicate where, ordering, projection, inner & left joins
+const users = table_create("users", ["id", "name", "role"])
+const u1 = table_insert(users, { "name": "Ada", "role": "admin" })
+const u2 = table_insert(users, { "name": "Grace", "role": "member" })
+const u3 = table_insert(users, { "name": "Linus", "role": "member" })
+const orders = table_create("orders", ["id", "user_id", "amount"])
+table_insert(orders, { "user_id": u1.id, "amount": 120 })
+table_insert(orders, { "user_id": u1.id, "amount": 80 })
+table_insert(orders, { "user_id": u2.id, "amount": 45 })
+
+const inner_j = table_join(orders, users, "user_id", "id", "inner")
+const left_j = table_join(users, orders, "id", "user_id", "left")
+print("joins:", len(inner_j), len(left_j))
+print("pivot:", json_stringify(pivot_sum(inner_j, "name", "amount")))
+
+const filt = table_select(orders, { "where": fn(r) => r.amount >= 50, "order_by": "amount", "desc": true, "offset": 0, "limit": 2, "columns": ["id", "amount"] })
+print("select:", json_stringify(filt))
+
+const upd = table_update(users, { "id": u2.id }, { "role": "editor" })
+const del = table_delete(users, { "name": "Linus" })
+print("mut:", upd, del, json_stringify(pluck(table_select(users, { "order_by": "id" }), "role")))
+
+// 2. HTML, CSS, Markdown (with XSS escaping & javascript: URL protection) & slugify
+const el = html_el("div", { "class": "card", "data-x": "a\\"b" }, [
+  html_el("h1", {}, "<Script>"),
+  html_el("br", {}, null),
+  html_raw("<span>ok</span>")
+])
+print("el:", el.html)
+const doc = html_doc("My Site", el, { "css": css_rule(".card", { "color": "blue" }), "description": "Hello" })
+print("doc_has:", contains(doc, "<!doctype html>"), contains(doc, "<style>.card { color: blue; }</style>"))
+
+const md = markdown_to_html("# Hi\\n\\nUse **bold**, *em*, \`code\`, [safe](https://kovrent.dev), [bad](javascript:alert(1)).\\n\\n- one\\n- two")
+print("md_safe:", contains(md, "<h1>Hi</h1>"), contains(md, "<strong>bold</strong>"), contains(md, "href=\\"https://kovrent.dev\\""), contains(md, "href=\\"#\\""))
+print("slug:", slugify("Hello, World! v3.8 -- Launch"))
+
+// 3. CSV stringify with RFC-4180 quoting, chunk & flatten_deep
+const csv = csv_stringify([{ "name": "Ada, L.", "note": "said \\"hi\\"" }, { "name": "Grace", "note": "ok" }], ["name", "note"])
+print("csv:", replace(csv, "\\n", " | "))
+print("coll:", json_stringify(chunk(flatten_deep([1, [2, [3, [4, 5]]]]), 2)))
+
+// 4. Cron parse/matches (UTC) & LCS diff_lines
+const cp = cron_parse("*/15 9-17 * * 1-5")
+const bad_cp = cron_parse("99 9 * * *")
+print("cron:", cp.valid, len(cp.minute), bad_cp.valid, cron_matches("30 9 * * 1-5", "2027-01-04T09:30:00Z"), cron_matches("30 9 * * 1-5", "2027-01-03T09:30:00Z"))
+const df = diff_lines("a\\nb\\nc", "a\\nB\\nc\\nd")
+print("diff:", json_stringify(df))
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message);
+  assert.deepEqual(eng.output, [
+    'joins: 3 4',
+    'pivot: {"Ada":200,"Grace":45}',
+    'select: [{"id":1,"amount":120},{"id":2,"amount":80}]',
+    'mut: 1 1 ["admin","editor"]',
+    'el: <div class="card" data-x="a&quot;b"><h1>&lt;Script&gt;</h1><br><span>ok</span></div>',
+    'doc_has: true true',
+    'md_safe: true true true true',
+    'slug: hello-world-v3-8-launch',
+    'csv: name,note | "Ada, L.","said ""hi""" | Grace,ok',
+    'coll: [[1,2],[3,4],[5]]',
+    'cron: true 4 false true false',
+    'diff: [{"type":"same","line":1,"text":"a"},{"type":"del","line":2,"text":"b"},{"type":"add","line":2,"text":"B"},{"type":"same","line":3,"text":"c"},{"type":"add","line":4,"text":"d"}]',
+  ]);
+  assert.doesNotThrow(() => new Function(eng.jsCode));
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovrent-v38-'));
+  try {
+    const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
+    const fsEx = pkgFiles.find((f) => f.path === 'examples/fullstack_v38.kvt');
+    assert.ok(fsEx, 'examples/fullstack_v38.kvt must exist in package export');
+    const cliPath = path.join(tmpDir, 'kovrent.mjs');
+    const progPath = path.join(tmpDir, 'v38.kvt');
+    const exPath = path.join(tmpDir, 'fullstack_v38.kvt');
+    const outMjs = path.join(tmpDir, 'v38.bundle.mjs');
+    fs.writeFileSync(cliPath, pkgFiles.find((f) => f.path === 'bin/kovrent.mjs')!.content, 'utf8');
+    fs.writeFileSync(progPath, src, 'utf8');
+    fs.writeFileSync(exPath, fsEx!.content, 'utf8');
+
+    const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(cliOut, eng.output);
+
+    execFileSync(process.execPath, [cliPath, 'build', progPath, '-o', outMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const bundleOut = execFileSync(process.execPath, [outMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(bundleOut, eng.output);
+
+    const exEng = execute(fsEx!.content, DEFAULT_LANGUAGE).result;
+    assert.equal(exEng.ok, true, exEng.error?.message);
+    const exCliOut = execFileSync(process.execPath, [cliPath, exPath], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exCliOut, exEng.output);
+
+    const exBundleMjs = path.join(tmpDir, 'fullstack_v38.bundle.mjs');
+    execFileSync(process.execPath, [cliPath, 'build', exPath, '-o', exBundleMjs], { cwd: tmpDir, encoding: 'utf8' });
+    const exBundleOut = execFileSync(process.execPath, [exBundleMjs], { cwd: tmpDir, encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    assert.deepEqual(exBundleOut, exEng.output);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

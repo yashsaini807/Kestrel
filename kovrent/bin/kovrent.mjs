@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kovrent v3.4.0 — Standalone Compiler & Runtime
+ * Kovrent v3.8.0 — Standalone Compiler & Runtime
  * Zero external dependencies.
  * Usage:
  *   node ./bin/kovrent.mjs hello.kvt
@@ -21,10 +21,10 @@ const CONFIG = {
   "name": "Kovrent",
   "extension": "kvt",
   "cliCommand": "kovrent",
-  "version": "3.4.0",
+  "version": "3.8.0",
   "author": "Kovrent Contributors",
   "license": "MIT",
-  "tagline": "A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.",
+  "tagline": "One language for APIs, relational tables, SSR HTML/CSS/Markdown, ETL/CSV, cron jobs & Rust-grade safety (?, match, Result/Option, deep freeze) — compiles to ES2022 JS & WASM.",
   "repoUrl": "https://github.com/your-org/kovrent",
   "blockStyle": "braces",
   "commentStyle": "slash",
@@ -61,7 +61,7 @@ const CONFIG = {
     "import": "import"
   }
 };
-const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kovrent map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kovrent value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through an HTTP router in-memory (great for serverless handlers and unit tests)."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."}];
+const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kovrent map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kovrent value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), use(), group(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router or route group."},{"name":"use","sig":"use(app, middlewareFn)","desc":"Attaches onion middleware fn(req, next) to a router or scoped route group to intercept requests, short-circuit, or inject headers."},{"name":"group","sig":"group(app, prefix, setupFn?)","desc":"Creates a URL-prefixed sub-router group and optionally invokes setupFn(subRouter) for modular API versioning."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through middleware and routes in-memory."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"text_response","sig":"text_response(status, text, headers?)","desc":"Builds an HTTP response map with Content-Type: text/plain and plain text body."},{"name":"html_response","sig":"html_response(status, html, headers?)","desc":"Builds an HTTP response map with Content-Type: text/html for HTML pages or fragments."},{"name":"validate","sig":"validate(data, schema)","desc":"Validates request maps against field rules (required, type, min, max, min_len, max_len, contains, pattern, enum), returning { ok, errors, data }."},{"name":"url_encode","sig":"url_encode(text)","desc":"Percent-encodes a string safely for URL path segments or query values."},{"name":"url_decode","sig":"url_decode(text)","desc":"Decodes a percent-encoded URL string (including + spaces)."},{"name":"query_parse","sig":"query_parse(queryString)","desc":"Parses a URL query string (with or without leading \"?\") into a key-value map."},{"name":"query_stringify","sig":"query_stringify(map)","desc":"Serializes a key-value map into a URL-encoded query string."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."},{"name":"ok","sig":"ok(value)","desc":"Wraps a successful value in a tagged Result { __tag: \"Ok\", ok: true, value } for explicit error handling and match arms."},{"name":"err","sig":"err(error)","desc":"Wraps a failure message or payload in a tagged Result { __tag: \"Err\", ok: false, error }."},{"name":"some","sig":"some(value)","desc":"Wraps a present value in a tagged Option { __tag: \"Some\", some: true, value }."},{"name":"none","sig":"none()","desc":"Returns the empty Option { __tag: \"None\", some: false, value: null }."},{"name":"is_ok","sig":"is_ok(resultOrOption)","desc":"Returns true if the value is an Ok Result or Some Option."},{"name":"is_err","sig":"is_err(resultOrOption)","desc":"Returns true if the value is an Err Result or None Option."},{"name":"unwrap_or","sig":"unwrap_or(resultOrOption, fallback)","desc":"Returns the inner value for Ok/Some, or fallback for Err/None without throwing."},{"name":"result_unwrap","sig":"result_unwrap(resultOrOption)","desc":"Extracts the inner value of Ok/Some, or throws a clear contextual error on Err/None."},{"name":"result_map","sig":"result_map(resultOrOption, fn)","desc":"Transforms the inner value of Ok/Some using fn(val), leaving Err/None untouched."},{"name":"try_call","sig":"try_call(fn)","desc":"Executes fn() safely, returning ok(value) on success or err(message) if it throws."},{"name":"rate_limiter","sig":"rate_limiter(maxReqs, windowMs)","desc":"Creates a sliding-window rate limiter state object for API protection and worker throttling."},{"name":"allow_request","sig":"allow_request(limiter, key, nowMs?)","desc":"Checks and records a request against a limiter, returning { allowed, remaining, reset_ms }."},{"name":"event_bus","sig":"event_bus()","desc":"Creates an in-memory publish/subscribe event bus for decoupled services and pipelines."},{"name":"on_event","sig":"on_event(bus, topic, handlerFn)","desc":"Subscribes handlerFn(payload) to topic on an event bus and returns the bus."},{"name":"emit_event","sig":"emit_event(bus, topic, payload?)","desc":"Publishes payload to all handlers registered on topic and returns a list of handler results."},{"name":"percentile","sig":"percentile(list, p)","desc":"Computes the linear-interpolated p-th percentile (0–100) for latency metrics and analytics (e.g. p50, p95, p99)."},{"name":"freq","sig":"freq(list)","desc":"Counts occurrences of each item in list and returns a frequency map (like Python Counter)."},{"name":"take","sig":"take(listOrString, count)","desc":"Returns the first count items of a list or characters of a string."},{"name":"drop","sig":"drop(listOrString, count)","desc":"Skips the first count items of a list or characters of a string and returns the rest."},{"name":"escape_html","sig":"escape_html(text)","desc":"Escapes &, <, >, \", and ' characters for XSS-safe HTML template rendering."},{"name":"template","sig":"template(str, vars)","desc":"Renders {{key}} and dotted {{user.name}} placeholders using values from a map."},{"name":"path_join","sig":"path_join(part, ...)","desc":"Joins and normalizes POSIX/URL path segments without requiring node:path."},{"name":"semver_compare","sig":"semver_compare(a, b)","desc":"Compares two semantic version strings (e.g. \"v3.5.0\", \"3.6.0\"), returning -1, 0, or 1."},{"name":"duration_ms","sig":"duration_ms(spec)","desc":"Parses human duration strings (\"250ms\", \"5s\", \"2m\", \"1h\", \"2d\") into milliseconds."},{"name":"bytes_format","sig":"bytes_format(numBytes)","desc":"Formats raw byte counts into readable units (\"B\", \"KB\", \"MB\", \"GB\", \"TB\")."},{"name":"glob_match","sig":"glob_match(pattern, text)","desc":"Matches shell-style glob patterns supporting *, ?, and ** across paths."},{"name":"freeze","sig":"freeze(value)","desc":"Recursively freezes lists and maps so nested state becomes deeply immutable."},{"name":"is_frozen","sig":"is_frozen(value)","desc":"Returns true if a value is primitive or has been frozen against mutation."},{"name":"clone","sig":"clone(value)","desc":"Creates a deep structural copy of nested lists, maps, and Result/Option values."},{"name":"deep_equal","sig":"deep_equal(a, b)","desc":"Checks deep structural equality across nested lists, maps, primitives, and tagged values."},{"name":"dbg","sig":"dbg(valueOrLabel, value?)","desc":"Logs \"[dbg] value\" (or \"[dbg] label = value\") and returns the value unchanged. Tracked as an io effect."},{"name":"tap","sig":"tap(value, fn)","desc":"Calls fn(value) for side-effect inspection or logging and returns value unchanged."},{"name":"result_and_then","sig":"result_and_then(res, fn)","desc":"Calls fn(value) if res is Ok/Some; passes Err/None through unchanged for railway error handling."},{"name":"result_or_else","sig":"result_or_else(res, fn)","desc":"Calls fn(error) if res is Err or fn(null) if None; passes Ok/Some through unchanged."},{"name":"option_from","sig":"option_from(value)","desc":"Converts null/undefined into none() and any other value into some(value)."},{"name":"pipe_result","sig":"pipe_result(initial, fns)","desc":"Runs a railway-oriented pipeline of functions, short-circuiting on the first Err or None."},{"name":"table_create","sig":"table_create(name, columns)","desc":"Creates an embedded relational table supporting inserts, filtering, ordering, updates, deletes, and joins."},{"name":"table_insert","sig":"table_insert(table, row)","desc":"Inserts a row into a table with automatic incrementing id and returns a cloned copy."},{"name":"table_select","sig":"table_select(table, opts?)","desc":"Queries rows with optional where (map or predicate fn), order_by, desc, offset, limit, and columns projection."},{"name":"table_update","sig":"table_update(table, where, patch)","desc":"Updates every row matching where (map or predicate fn) with patch fields and returns the count updated."},{"name":"table_delete","sig":"table_delete(table, where)","desc":"Deletes every row matching where (map or predicate fn) and returns the count removed."},{"name":"table_join","sig":"table_join(leftTbl, rightTbl, leftKey, rightKey?, kind?)","desc":"Performs an inner or left join across two tables, prefixing colliding right-side column names."},{"name":"html_el","sig":"html_el(tag, attrs?, children?)","desc":"Builds an XSS-safe HTML element node with escaped attributes and void-tag handling."},{"name":"html_raw","sig":"html_raw(html)","desc":"Marks trusted HTML markup so html_el() and html_doc() embed it without double-escaping."},{"name":"html_doc","sig":"html_doc(title, body, opts?)","desc":"Renders a full HTML5 document with meta viewport, optional description, inline css, script, and lang."},{"name":"markdown_to_html","sig":"markdown_to_html(md)","desc":"Converts Markdown headings, bold/italic, inline/fenced code, safe links, and lists into HTML."},{"name":"css_rule","sig":"css_rule(selector, props)","desc":"Serializes a CSS selector and property map into a clean stylesheet rule block."},{"name":"csv_stringify","sig":"csv_stringify(rows, headers?)","desc":"Serializes a list of maps or lists into RFC-4180 CSV text with automatic quoting."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits a list into contiguous sublists of at most size items."},{"name":"pivot_sum","sig":"pivot_sum(rows, groupKey, valueKey)","desc":"Groups a list of maps by groupKey and sums numeric valueKey values per group."},{"name":"pluck","sig":"pluck(rows, key)","desc":"Extracts a single property value from every map in a list."},{"name":"flatten_deep","sig":"flatten_deep(list)","desc":"Recursively flattens arbitrarily nested lists into a single flat list."},{"name":"slugify","sig":"slugify(text)","desc":"Converts arbitrary text into a lowercase URL-safe hyphenated slug."},{"name":"cron_parse","sig":"cron_parse(expr)","desc":"Parses a 5-field cron expression (min hour dom month dow) into expanded UTC value lists."},{"name":"cron_matches","sig":"cron_matches(expr, isoOrMs)","desc":"Returns true if the given UTC ISO string or epoch timestamp matches the 5-field cron schedule."},{"name":"diff_lines","sig":"diff_lines(oldText, newText)","desc":"Computes an LCS line-by-line diff returning same/add/del entries with 1-based line numbers."}];
 
 function buildKwMap() {
   const m = new Map();
@@ -157,7 +157,7 @@ function tokenize(source) {
     if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/=', '??', '?.'].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
       tokens.push({ kind: 'OP', lexeme: two, line, col }); adv(); adv(); continue;
     }
-    if ('+-*/%<>=!?'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
+    if ('+-*/%<>=!?|'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
     if ('(){}[],.:;'.includes(ch)) {
       if ('([{'.includes(ch)) depth++;
       if (')]}'.includes(ch) && depth > 0) depth--;
@@ -441,7 +441,7 @@ function createRuntime() {
           const url = new URL(req.url || '/', `http://localhost:${port}`);
           const reqObj = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body };
           const out = handler && handler.__kovrent_router
-            ? __dispatchRouter(handler, reqObj, (fn, rq) => fn(rq))
+            ? __dispatchRouter(handler, reqObj, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)))
             : handler(reqObj);
           if (out && typeof out === 'object' && !Array.isArray(out)) {
             const headers = { ...(out.headers && typeof out.headers === 'object' ? out.headers : {}) };
@@ -899,11 +899,43 @@ function createRuntime() {
     const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
     return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
   }
-  function __createRouter() { return { __kovrent_router: true, routes: [] }; }
+  function __textResponse(status, text, extraHeaders) {
+    const headers = Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+    return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(text ?? ''), json: null };
+  }
+  function __htmlResponse(status, html, extraHeaders) {
+    const headers = Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+    return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(html ?? ''), json: null };
+  }
+  function __createRouter() { return { __kovrent_router: true, routes: [], middlewares: [] }; }
+  function __joinRoutePrefix(prefix, pattern) {
+    const p = String(prefix || '').split('/').filter(Boolean);
+    const pat = String(pattern || '').split('/').filter(Boolean);
+    return '/' + p.concat(pat).join('/');
+  }
   function __addRoute(r, method, pattern, handler) {
-    if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+    if (!r || !r.__kovrent_router) throw new Error('route() expects a router created by router().');
+    if (r.__target) return __addRoute(r.__target, method, __joinRoutePrefix(r.__prefix, pattern), handler), r;
     r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
     return r;
+  }
+  function __addMiddleware(r, handler) {
+    if (!r || !r.__kovrent_router) throw new Error('use() expects a router created by router().');
+    if (r.__target) return __addMiddlewareTarget(r.__target, r.__prefix || '', handler), r;
+    return __addMiddlewareTarget(r, '', handler), r;
+  }
+  function __addMiddlewareTarget(target, prefix, handler) {
+    if (!Array.isArray(target.middlewares)) target.middlewares = [];
+    target.middlewares.push({ prefix: String(prefix || ''), handler });
+    return target;
+  }
+  function __createGroup(r, prefix, setupFn, callFn) {
+    if (!r || !r.__kovrent_router) throw new Error('group() expects a router created by router().');
+    const target = r.__target || r;
+    const fullPrefix = r.__prefix ? __joinRoutePrefix(r.__prefix, prefix) : __joinRoutePrefix(prefix, '');
+    const grp = { __kovrent_router: true, __prefix: fullPrefix, __target: target };
+    if (setupFn && callFn) callFn(setupFn, grp);
+    return grp;
   }
   function __matchPath(pattern, actual) {
     const pSegs = pattern.split('/').filter(Boolean);
@@ -917,6 +949,21 @@ function createRuntime() {
       else if (p !== aSegs[i]) return null;
     }
     return pSegs.length === aSegs.length ? params : null;
+  }
+  function __normalizeHttpOut(out) {
+    if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
+      const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
+      const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
+      if (!headers['Content-Type']) headers['Content-Type'] = ctype;
+      const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
+      let resJson = out.json !== undefined ? out.json : null;
+      if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
+        try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
+      }
+      return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+    }
+    if (out && typeof out === 'object') return __jsonResponse(200, out);
+    return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
   }
   function __dispatchRouter(r, reqInput, callFn) {
     if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
@@ -935,27 +982,766 @@ function createRuntime() {
       const trimmed = raw.body.trim();
       if (trimmed.startsWith('{') || trimmed.startsWith('[')) { try { parsedJson = JSON.parse(trimmed); } catch { /* ignore */ } }
     }
-    for (const rt of r.routes) {
-      if (rt.method !== '*' && rt.method !== method) continue;
-      const params = __matchPath(rt.pattern, cleanPath);
-      if (!params) continue;
-      const req = { method, path: cleanPath, url: rawUrl, params, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
-      const out = callFn(rt.handler, req);
-      if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
-        const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
-        const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
-        if (!headers['Content-Type']) headers['Content-Type'] = ctype;
-        const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
-        let resJson = out.json !== undefined ? out.json : null;
-        if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
-          try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
-        }
-        return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+    const baseReq = { method, path: cleanPath, url: rawUrl, params: {}, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
+    const runRoutes = (curReq) => {
+      const curPath = String(curReq.path || cleanPath);
+      const curMethod = String(curReq.method || method).toUpperCase();
+      for (const rt of r.routes) {
+        if (rt.method !== '*' && rt.method !== curMethod) continue;
+        const params = __matchPath(rt.pattern, curPath);
+        if (!params) continue;
+        const matchedReq = Object.assign({}, curReq, { params });
+        return __normalizeHttpOut(callFn(rt.handler, matchedReq));
       }
-      if (out && typeof out === 'object') return __jsonResponse(200, out);
-      return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
+      return __jsonResponse(404, { error: 'Not Found', method: curMethod, path: curPath });
+    };
+    const allMws = Array.isArray(r.middlewares) ? r.middlewares : [];
+    const activeMws = allMws.filter((m) => !m.prefix || m.prefix === '/' || cleanPath === m.prefix || cleanPath.startsWith(m.prefix + '/'));
+    const step = (idx, curReq) => {
+      if (idx >= activeMws.length) return runRoutes(curReq);
+      const nextFn = (nextReq) => step(idx + 1, (nextReq && typeof nextReq === 'object' && !Array.isArray(nextReq)) ? nextReq : curReq);
+      return __normalizeHttpOut(callFn(activeMws[idx].handler, curReq, nextFn));
+    };
+    return step(0, baseReq);
+  }
+  function __urlEncode(text) { return encodeURIComponent(String(text ?? '')); }
+  function __urlDecode(text) { return decodeURIComponent(String(text ?? '').split('+').join(' ')); }
+  function __queryParse(qs) {
+    const raw = String(qs ?? '').trim();
+    const clean = raw.startsWith('?') ? raw.slice(1) : raw;
+    const out = {};
+    if (!clean) return out;
+    new URLSearchParams(clean).forEach((v, k) => { out[k] = v; });
+    return out;
+  }
+  function __queryStringify(obj) {
+    const usp = new URLSearchParams();
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (v !== undefined && v !== null) usp.set(k, String(v));
+      }
     }
-    return __jsonResponse(404, { error: 'Not Found', method, path: cleanPath });
+    return usp.toString();
+  }
+  function __validatePayload(data, schema) {
+    if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+      throw new Error('validate() expects (dataMap, schemaMap).');
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, errors: ['Expected an object payload.'], data: {} };
+    }
+    const errors = [];
+    for (const [field, rawRule] of Object.entries(schema)) {
+      const rule = typeof rawRule === 'string' ? { type: rawRule, required: true } : (rawRule && typeof rawRule === 'object' ? rawRule : {});
+      const val = Object.prototype.hasOwnProperty.call(data, field) ? data[field] : undefined;
+      const missing = val === undefined || val === null || val === '';
+      if (missing) {
+        if (rule.required) errors.push(field + ' is required');
+        continue;
+      }
+      if (rule.type) {
+        let typeOk = true;
+        if (rule.type === 'str') typeOk = typeof val === 'string';
+        else if (rule.type === 'int') typeOk = typeof val === 'number' && Number.isInteger(val);
+        else if (rule.type === 'float' || rule.type === 'num') typeOk = typeof val === 'number' && Number.isFinite(val);
+        else if (rule.type === 'bool') typeOk = typeof val === 'boolean';
+        else if (rule.type === 'list') typeOk = Array.isArray(val);
+        else if (rule.type === 'map') typeOk = Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+        if (!typeOk) { errors.push(field + ' must be ' + rule.type); continue; }
+      }
+      if (typeof val === 'number') {
+        if (rule.min !== undefined && val < Number(rule.min)) errors.push(field + ' must be >= ' + rule.min);
+        if (rule.max !== undefined && val > Number(rule.max)) errors.push(field + ' must be <= ' + rule.max);
+      }
+      if (typeof val === 'string' || Array.isArray(val)) {
+        if (rule.min_len !== undefined && val.length < Number(rule.min_len)) errors.push(field + ' length must be >= ' + rule.min_len);
+        if (rule.max_len !== undefined && val.length > Number(rule.max_len)) errors.push(field + ' length must be <= ' + rule.max_len);
+      }
+      if (typeof val === 'string') {
+        if (rule.contains !== undefined && !val.includes(String(rule.contains))) errors.push(field + ' must contain "' + rule.contains + '"');
+        if (rule.pattern !== undefined && !(new RegExp(String(rule.pattern))).test(val)) errors.push(field + ' format is invalid');
+      }
+      if (Array.isArray(rule.enum) && !rule.enum.includes(val)) {
+        errors.push(field + ' must be one of: ' + rule.enum.join(', '));
+      }
+    }
+    return { ok: errors.length === 0, errors, data };
+  }
+  function __ok(value) { return { __tag: 'Ok', ok: true, value: value === undefined ? null : value }; }
+  function __err(error) { return { __tag: 'Err', ok: false, error: error === undefined ? null : error }; }
+  function __some(value) { return { __tag: 'Some', some: true, value: value === undefined ? null : value }; }
+  function __none() { return { __tag: 'None', some: false, value: null }; }
+  function __isOk(v) { return Boolean(v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')); }
+  function __isErr(v) { return Boolean(v && typeof v === 'object' && (v.__tag === 'Err' || v.__tag === 'None')); }
+  function __unwrapOr(v, fallback) {
+    if (v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')) return v.value;
+    return fallback === undefined ? null : fallback;
+  }
+  function __resultUnwrap(v) {
+    if (v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')) return v.value;
+    if (v && typeof v === 'object' && v.__tag === 'Err') throw new Error('Unwrapped Err: ' + String(v.error));
+    if (v && typeof v === 'object' && v.__tag === 'None') throw new Error('Unwrapped None value.');
+    throw new Error('result_unwrap() expects an Ok, Err, Some, or None value.');
+  }
+  function __rateLimiter(maxReqs, windowMs) {
+    const max = Math.max(1, Math.trunc(Number(maxReqs || 1)));
+    const win = Math.max(1, Math.trunc(Number(windowMs || 1000)));
+    return { max, window_ms: win, hits: {} };
+  }
+  function __allowRequest(limiter, key, nowMs) {
+    if (!limiter || typeof limiter !== 'object') throw new Error('allow_request() expects a limiter from rate_limiter().');
+    const k = String(key === undefined || key === null ? 'global' : key);
+    const now = nowMs === undefined || nowMs === null ? Date.now() : Number(nowMs);
+    const win = Math.max(1, Number(limiter.window_ms || 1000));
+    const max = Math.max(1, Number(limiter.max || 1));
+    if (!limiter.hits || typeof limiter.hits !== 'object') limiter.hits = {};
+    const cutoff = now - win;
+    const prev = Array.isArray(limiter.hits[k]) ? limiter.hits[k] : [];
+    const kept = prev.filter((ts) => ts > cutoff);
+    if (kept.length >= max) {
+      limiter.hits[k] = kept;
+      const resetMs = Math.max(0, Math.round(kept[0] + win - now));
+      return { allowed: false, remaining: 0, reset_ms: resetMs };
+    }
+    kept.push(now);
+    limiter.hits[k] = kept;
+    const resetMs = Math.max(0, Math.round(kept[0] + win - now));
+    return { allowed: true, remaining: Math.max(0, max - kept.length), reset_ms: resetMs };
+  }
+  function __eventBus() { return { __bus: true, handlers: {} }; }
+  function __onEvent(bus, topic, handler) {
+    if (!bus || typeof bus !== 'object') throw new Error('on_event() expects a bus from event_bus().');
+    const t = String(topic || '');
+    if (!bus.handlers || typeof bus.handlers !== 'object') bus.handlers = {};
+    if (!Array.isArray(bus.handlers[t])) bus.handlers[t] = [];
+    bus.handlers[t].push(handler);
+    return bus;
+  }
+  function __emitEvent(bus, topic, payload, callFn) {
+    if (!bus || typeof bus !== 'object') throw new Error('emit_event() expects a bus from event_bus().');
+    const t = String(topic || '');
+    const list = bus.handlers && Array.isArray(bus.handlers[t]) ? bus.handlers[t] : [];
+    const results = [];
+    for (let i = 0; i < list.length; i++) results.push(callFn(list[i], payload === undefined ? null : payload));
+    return results;
+  }
+  function __percentile(list, p) {
+    if (!Array.isArray(list) || list.length === 0) throw new Error('percentile() requires a non-empty list of numbers.');
+    const sorted = list.map((x) => Number(x)).sort((a, b) => a - b);
+    const clamped = Math.max(0, Math.min(100, Number(p)));
+    if (sorted.length === 1) return sorted[0];
+    const idx = (clamped / 100) * (sorted.length - 1);
+    const lo = Math.floor(idx);
+    const hi = Math.ceil(idx);
+    if (lo === hi) return sorted[lo];
+    return Number((sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo)).toFixed(10));
+  }
+  function __freq(list) {
+    if (!Array.isArray(list)) throw new Error('freq() requires a list.');
+    const out = {};
+    for (let i = 0; i < list.length; i++) {
+      const k = String(list[i]);
+      out[k] = (Object.prototype.hasOwnProperty.call(out, k) ? out[k] : 0) + 1;
+    }
+    return out;
+  }
+  function __take(list, n) {
+    const count = Math.max(0, Math.trunc(Number(n || 0)));
+    if (typeof list === 'string') return list.slice(0, count);
+    if (!Array.isArray(list)) throw new Error('take() requires a list or string.');
+    return list.slice(0, count);
+  }
+  function __drop(list, n) {
+    const count = Math.max(0, Math.trunc(Number(n || 0)));
+    if (typeof list === 'string') return list.slice(count);
+    if (!Array.isArray(list)) throw new Error('drop() requires a list or string.');
+    return list.slice(count);
+  }
+  function __escapeHtml(text) {
+    return String(text === undefined || text === null ? '' : text)
+      .split('&').join('&amp;')
+      .split('<').join('&lt;')
+      .split('>').join('&gt;')
+      .split('"').join('&quot;')
+      .split("'").join('&#39;');
+  }
+  function __template(str, vars) {
+    const src = String(str === undefined || str === null ? '' : str);
+    const data = vars && typeof vars === 'object' ? vars : {};
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const open = src.indexOf('{{', i);
+      if (open === -1) { out += src.slice(i); break; }
+      out += src.slice(i, open);
+      const close = src.indexOf('}}', open + 2);
+      if (close === -1) { out += src.slice(open); break; }
+      const key = src.slice(open + 2, close).trim();
+      const parts = key.split('.');
+      let cur = data;
+      for (let p = 0; p < parts.length; p++) {
+        if (cur && typeof cur === 'object' && Object.prototype.hasOwnProperty.call(cur, parts[p])) cur = cur[parts[p]];
+        else { cur = undefined; break; }
+      }
+      out += cur === undefined || cur === null ? '' : String(cur);
+      i = close + 2;
+    }
+    return out;
+  }
+  function __pathJoin(parts) {
+    const raw = [];
+    for (let i = 0; i < parts.length; i++) {
+      const s = String(parts[i] === undefined || parts[i] === null ? '' : parts[i]).split(String.fromCharCode(92)).join('/');
+      if (s) raw.push(s);
+    }
+    if (raw.length === 0) return '.';
+    const absolute = raw[0].startsWith('/');
+    const segs = [];
+    for (let i = 0; i < raw.length; i++) {
+      const pieces = raw[i].split('/');
+      for (let j = 0; j < pieces.length; j++) {
+        const seg = pieces[j];
+        if (!seg || seg === '.') continue;
+        if (seg === '..') {
+          if (segs.length > 0 && segs[segs.length - 1] !== '..') segs.pop();
+          else if (!absolute) segs.push('..');
+        } else {
+          segs.push(seg);
+        }
+      }
+    }
+    const joined = (absolute ? '/' : '') + segs.join('/');
+    return joined || (absolute ? '/' : '.');
+  }
+  function __semverCompare(a, b) {
+    const parse = (v) => {
+      const s = String(v || '').trim();
+      const noV = s.startsWith('v') || s.startsWith('V') ? s.slice(1) : s;
+      const base = noV.split('-')[0].split('+')[0].split('.');
+      return [Number(base[0] || 0), Number(base[1] || 0), Number(base[2] || 0)];
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] < pb[i]) return -1;
+      if (pa[i] > pb[i]) return 1;
+    }
+    return 0;
+  }
+  function __durationMs(spec) {
+    if (typeof spec === 'number' && Number.isFinite(spec)) return Math.round(spec);
+    const s = String(spec || '').trim().toLowerCase();
+    if (!s) throw new Error('duration_ms() requires a duration string like "5s" or "2m".');
+    let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if ((c >= '0' && c <= '9') || c === '.' || (i === 0 && c === '-')) i++;
+      else break;
+    }
+    const num = Number(s.slice(0, i));
+    const unit = s.slice(i).trim() || 'ms';
+    if (!Number.isFinite(num)) throw new Error('Invalid duration value: "' + s + '".');
+    const mult = unit === 'ms' ? 1 : unit === 's' ? 1000 : unit === 'm' ? 60000 : unit === 'h' ? 3600000 : unit === 'd' ? 86400000 : NaN;
+    if (Number.isNaN(mult)) throw new Error('Unknown duration unit "' + unit + '". Use ms, s, m, h, or d.');
+    return Math.round(num * mult);
+  }
+  function __bytesFormat(n) {
+    const num = Number(n);
+    if (!Number.isFinite(num)) return '0 B';
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let val = abs;
+    let u = 0;
+    while (val >= 1024 && u < units.length - 1) { val /= 1024; u++; }
+    return sign + (u === 0 ? String(Math.round(val)) : val.toFixed(1)) + ' ' + units[u];
+  }
+  function __globMatch(pattern, text) {
+    const p = String(pattern === undefined || pattern === null ? '' : pattern);
+    const t = String(text === undefined || text === null ? '' : text);
+    const memo = new Map();
+    const dp = (pi, ti) => {
+      const key = pi + ':' + ti;
+      if (memo.has(key)) return memo.get(key);
+      let res = false;
+      if (pi === p.length) res = ti === t.length;
+      else if (p[pi] === '*' && p[pi + 1] === '*') {
+        let np = pi;
+        while (p[np] === '*') np++;
+        res = dp(np, ti) || (ti < t.length && dp(pi, ti + 1));
+      } else if (p[pi] === '*') {
+        res = dp(pi + 1, ti) || (ti < t.length && t[ti] !== '/' && dp(pi, ti + 1));
+      } else if (p[pi] === '?') {
+        res = ti < t.length && t[ti] !== '/' && dp(pi + 1, ti + 1);
+      } else {
+        res = ti < t.length && p[pi] === t[ti] && dp(pi + 1, ti + 1);
+      }
+      memo.set(key, res);
+      return res;
+    };
+    return dp(0, 0);
+  }
+  function __tryProp(v) {
+    if (v && typeof v === 'object') {
+      if (v.__tag === 'Ok' || v.__tag === 'Some') return v.value;
+      if (v.__tag === 'Err' || v.__tag === 'None') {
+        const e = new Error('The "?" operator can only be used inside a function.');
+        e.__kovrent_prop = true;
+        e.value = v;
+        throw e;
+      }
+    }
+    throw new Error('The "?" operator requires a Result (ok/err) or Option (some/none) value.');
+  }
+  function __deepFreeze(val) {
+    if (!val || typeof val !== 'object') return val;
+    if (Object.isFrozen(val)) return val;
+    if (Array.isArray(val)) {
+      for (let i = 0; i < val.length; i++) __deepFreeze(val[i]);
+    } else {
+      const keys = Object.keys(val);
+      for (let i = 0; i < keys.length; i++) __deepFreeze(val[keys[i]]);
+    }
+    return Object.freeze(val);
+  }
+  function __isFrozen(val) {
+    if (!val || typeof val !== 'object') return true;
+    return Object.isFrozen(val);
+  }
+  function __deepClone(val) {
+    if (val === null || val === undefined || typeof val !== 'object') return val;
+    if (Array.isArray(val)) return val.map(__deepClone);
+    const out = {};
+    const keys = Object.keys(val);
+    for (let i = 0; i < keys.length; i++) out[keys[i]] = __deepClone(val[keys[i]]);
+    return out;
+  }
+  function __deepEqual(a, b) {
+    if (a === b) return true;
+    if (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (!__deepEqual(a[i], b[i])) return false;
+      return true;
+    }
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) {
+      const k = ka[i];
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+      if (!__deepEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  function __optionFrom(val) {
+    return val === null || val === undefined ? __none() : __some(val);
+  }
+  function __tableCreate(name, columns) {
+    const cols = Array.isArray(columns) ? columns.map((c) => String(c)) : [];
+    return { __kovrent_table: true, name: String(name || 'table'), columns: cols, rows: [], next_id: 1 };
+  }
+  function __tableMatchWhere(row, where) {
+    if (where === null || where === undefined) return true;
+    if (typeof where === 'function') return Boolean(where(row));
+    if (typeof where === 'object' && !Array.isArray(where)) {
+      const keys = Object.keys(where);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (!__deepEqual(row[k], where[k])) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+  function __tableInsert(tbl, row) {
+    if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_insert() expects a table created by table_create().');
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('table_insert() expects a row map.');
+    const rec = {};
+    const cols = Array.isArray(tbl.columns) ? tbl.columns : [];
+    for (let i = 0; i < cols.length; i++) rec[cols[i]] = null;
+    const keys = Object.keys(row);
+    for (let i = 0; i < keys.length; i++) rec[keys[i]] = __deepClone(row[keys[i]]);
+    if (rec.id === undefined || rec.id === null) {
+      rec.id = tbl.next_id || 1;
+      tbl.next_id = rec.id + 1;
+    } else if (typeof rec.id === 'number' && rec.id >= (tbl.next_id || 1)) {
+      tbl.next_id = rec.id + 1;
+    }
+    tbl.rows.push(rec);
+    return __deepClone(rec);
+  }
+  function __tableSelect(tbl, opts) {
+    if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_select() expects a table created by table_create().');
+    const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+    let res = tbl.rows.filter((r) => __tableMatchWhere(r, o.where));
+    if (o.order_by) {
+      const col = String(o.order_by);
+      const dir = o.desc ? -1 : 1;
+      res = res.slice().sort((a, b) => {
+        const va = a[col], vb = b[col];
+        if (va === vb) return 0;
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+        return String(va).localeCompare(String(vb)) * dir;
+      });
+    }
+    const offset = typeof o.offset === 'number' && o.offset > 0 ? Math.trunc(o.offset) : 0;
+    if (offset > 0) res = res.slice(offset);
+    if (typeof o.limit === 'number' && o.limit >= 0) res = res.slice(0, Math.trunc(o.limit));
+    if (Array.isArray(o.columns) && o.columns.length > 0) {
+      const proj = o.columns.map((c) => String(c));
+      return res.map((r) => {
+        const out = {};
+        for (let i = 0; i < proj.length; i++) out[proj[i]] = __deepClone(r[proj[i]] ?? null);
+        return out;
+      });
+    }
+    return res.map((r) => __deepClone(r));
+  }
+  function __tableUpdate(tbl, where, patch) {
+    if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_update() expects a table created by table_create().');
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('table_update() expects a patch map.');
+    let count = 0;
+    const pkeys = Object.keys(patch);
+    for (let i = 0; i < tbl.rows.length; i++) {
+      const r = tbl.rows[i];
+      if (__tableMatchWhere(r, where)) {
+        for (let j = 0; j < pkeys.length; j++) r[pkeys[j]] = __deepClone(patch[pkeys[j]]);
+        count++;
+      }
+    }
+    return count;
+  }
+  function __tableDelete(tbl, where) {
+    if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_delete() expects a table created by table_create().');
+    const before = tbl.rows.length;
+    tbl.rows = tbl.rows.filter((r) => !__tableMatchWhere(r, where));
+    return before - tbl.rows.length;
+  }
+  function __tableJoin(leftTbl, rightTbl, leftKey, rightKey, kind) {
+    if (!leftTbl || !Array.isArray(leftTbl.rows) || !rightTbl || !Array.isArray(rightTbl.rows)) {
+      throw new Error('table_join() expects two tables created by table_create().');
+    }
+    const lk = String(leftKey), rk = String(rightKey || leftKey);
+    const mode = kind ? String(kind).toLowerCase() : 'inner';
+    const rPrefix = String(rightTbl.name || 'right') + '_';
+    const out = [];
+    for (let i = 0; i < leftTbl.rows.length; i++) {
+      const lr = leftTbl.rows[i];
+      let matched = false;
+      for (let j = 0; j < rightTbl.rows.length; j++) {
+        const rr = rightTbl.rows[j];
+        if (__deepEqual(lr[lk], rr[rk])) {
+          matched = true;
+          const merged = __deepClone(lr);
+          const rkeys = Object.keys(rr);
+          for (let k = 0; k < rkeys.length; k++) {
+            const key = rkeys[k];
+            merged[Object.prototype.hasOwnProperty.call(merged, key) ? rPrefix + key : key] = __deepClone(rr[key]);
+          }
+          out.push(merged);
+        }
+      }
+      if (!matched && mode === 'left') out.push(__deepClone(lr));
+    }
+    return out;
+  }
+  function __htmlRaw(html) {
+    return { __raw_html: true, html: String(html ?? '') };
+  }
+  function __htmlRenderChild(c) {
+    if (c === null || c === undefined || c === false) return '';
+    if (Array.isArray(c)) return c.map(__htmlRenderChild).join('');
+    if (typeof c === 'object' && c.__raw_html) return String(c.html);
+    return __escapeHtml(String(c));
+  }
+  function __htmlEl(tag, attrs, children) {
+    const rawTag = String(tag || 'div').toLowerCase();
+    let safeTag = '';
+    for (let i = 0; i < rawTag.length; i++) {
+      const ch = rawTag[i];
+      if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-') safeTag += ch;
+    }
+    if (!safeTag) safeTag = 'div';
+    let attrStr = '';
+    if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+      const keys = Object.keys(attrs);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (v === true) attrStr += ' ' + __escapeHtml(k);
+        else attrStr += ' ' + __escapeHtml(k) + '="' + __escapeHtml(String(v)) + '"';
+      }
+    }
+    const voids = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, source: 1, track: 1, wbr: 1 };
+    if (voids[safeTag]) return __htmlRaw('<' + safeTag + attrStr + '>');
+    const inner = children === undefined ? '' : __htmlRenderChild(children);
+    return __htmlRaw('<' + safeTag + attrStr + '>' + inner + '</' + safeTag + '>');
+  }
+  function __htmlDoc(title, body, opts) {
+    const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+    const lang = o.lang ? __escapeHtml(String(o.lang)) : 'en';
+    const desc = o.description ? '<meta name="description" content="' + __escapeHtml(String(o.description)) + '">' : '';
+    const style = o.css ? '<style>' + String(o.css) + '</style>' : '';
+    const script = o.script ? '<script>' + String(o.script) + '</script>' : '';
+    const bodyHtml = body && typeof body === 'object' && body.__raw_html ? String(body.html) : __htmlRenderChild(body);
+    return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + __escapeHtml(String(title ?? '')) + '</title>' + desc + style + '</head><body>' + bodyHtml + script + '</body></html>';
+  }
+  function __mdInline(src) {
+    const bt = String.fromCharCode(96);
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      if (src[i] === bt) {
+        const end = src.indexOf(bt, i + 1);
+        if (end > i) {
+          out += '<code>' + __escapeHtml(src.slice(i + 1, end)) + '</code>';
+          i = end + 1;
+          continue;
+        }
+      }
+      if (src[i] === '*' && src[i + 1] === '*') {
+        const end = src.indexOf('**', i + 2);
+        if (end > i + 1) {
+          out += '<strong>' + __mdInline(src.slice(i + 2, end)) + '</strong>';
+          i = end + 2;
+          continue;
+        }
+      }
+      if (src[i] === '*') {
+        const end = src.indexOf('*', i + 1);
+        if (end > i) {
+          out += '<em>' + __mdInline(src.slice(i + 1, end)) + '</em>';
+          i = end + 1;
+          continue;
+        }
+      }
+      if (src[i] === '[') {
+        const mid = src.indexOf('](', i + 1);
+        const end = mid > i ? src.indexOf(')', mid + 2) : -1;
+        if (mid > i && end > mid + 1) {
+          const label = src.slice(i + 1, mid);
+          const rawUrl = src.slice(mid + 2, end).trim();
+          const lower = rawUrl.toLowerCase();
+          const safe = lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('/') || lower.startsWith('#') || lower.startsWith('./') || lower.startsWith('../');
+          const href = safe ? __escapeHtml(rawUrl) : '#';
+          out += '<a href="' + href + '">' + __mdInline(label) + '</a>';
+          i = end + 1;
+          continue;
+        }
+      }
+      out += __escapeHtml(src[i]);
+      i++;
+    }
+    return out;
+  }
+  function __markdownToHtml(md) {
+    const nl = String.fromCharCode(10);
+    const cr = String.fromCharCode(13);
+    const fence = String.fromCharCode(96, 96, 96);
+    const lines = String(md ?? '').split(cr).join('').split(nl);
+    const out = [];
+    let inCode = false;
+    let codeLines = [];
+    let inList = false;
+    const closeList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim().startsWith(fence)) {
+        closeList();
+        if (!inCode) { inCode = true; codeLines = []; }
+        else { inCode = false; out.push('<pre><code>' + __escapeHtml(codeLines.join(nl)) + '</code></pre>'); }
+        continue;
+      }
+      if (inCode) { codeLines.push(line); continue; }
+      const tr = line.trim();
+      if (!tr) { closeList(); continue; }
+      if (tr.startsWith('#### ')) { closeList(); out.push('<h4>' + __mdInline(tr.slice(5)) + '</h4>'); }
+      else if (tr.startsWith('### ')) { closeList(); out.push('<h3>' + __mdInline(tr.slice(4)) + '</h3>'); }
+      else if (tr.startsWith('## ')) { closeList(); out.push('<h2>' + __mdInline(tr.slice(3)) + '</h2>'); }
+      else if (tr.startsWith('# ')) { closeList(); out.push('<h1>' + __mdInline(tr.slice(2)) + '</h1>'); }
+      else if (tr.startsWith('- ') || tr.startsWith('* ')) {
+        if (!inList) { out.push('<ul>'); inList = true; }
+        out.push('<li>' + __mdInline(tr.slice(2)) + '</li>');
+      } else {
+        closeList();
+        out.push('<p>' + __mdInline(tr) + '</p>');
+      }
+    }
+    closeList();
+    if (inCode) out.push('<pre><code>' + __escapeHtml(codeLines.join(nl)) + '</code></pre>');
+    return out.join(nl);
+  }
+  function __cssRule(selector, props) {
+    const decls = [];
+    if (props && typeof props === 'object' && !Array.isArray(props)) {
+      const keys = Object.keys(props);
+      for (let i = 0; i < keys.length; i++) {
+        decls.push(String(keys[i]) + ': ' + String(props[keys[i]]) + ';');
+      }
+    }
+    return String(selector) + ' { ' + decls.join(' ') + ' }';
+  }
+  function __csvEscapeCell(val) {
+    const nl = String.fromCharCode(10);
+    const cr = String.fromCharCode(13);
+    const s = val === null || val === undefined ? '' : String(val);
+    if (s.includes(',') || s.includes('"') || s.includes(nl) || s.includes(cr)) {
+      return '"' + s.split('"').join('""') + '"';
+    }
+    return s;
+  }
+  function __csvStringify(rows, headers) {
+    const nl = String.fromCharCode(10);
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return Array.isArray(headers) ? headers.map(__csvEscapeCell).join(',') : '';
+    }
+    const first = rows[0];
+    if (Array.isArray(first)) {
+      const lines = [];
+      if (Array.isArray(headers) && headers.length > 0) lines.push(headers.map(__csvEscapeCell).join(','));
+      for (let i = 0; i < rows.length; i++) lines.push((Array.isArray(rows[i]) ? rows[i] : [rows[i]]).map(__csvEscapeCell).join(','));
+      return lines.join(nl);
+    }
+    const cols = Array.isArray(headers) && headers.length > 0 ? headers.map(String) : Object.keys(first || {});
+    const lines = [cols.map(__csvEscapeCell).join(',')];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i] || {};
+      lines.push(cols.map((c) => __csvEscapeCell(r[c])).join(','));
+    }
+    return lines.join(nl);
+  }
+  function __chunk(list, size) {
+    if (!Array.isArray(list)) return [];
+    const n = Math.max(1, Math.trunc(Number(size) || 1));
+    const out = [];
+    for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+    return out;
+  }
+  function __pivotSum(rows, groupKey, valueKey) {
+    const out = {};
+    if (!Array.isArray(rows)) return out;
+    const gk = String(groupKey), vk = String(valueKey);
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || typeof r !== 'object') continue;
+      const g = String(r[gk] ?? 'null');
+      const v = Number(r[vk] ?? 0);
+      out[g] = Number(((out[g] || 0) + (Number.isFinite(v) ? v : 0)).toFixed(10));
+    }
+    return out;
+  }
+  function __pluck(rows, key) {
+    if (!Array.isArray(rows)) return [];
+    const k = String(key);
+    return rows.map((r) => (r && typeof r === 'object' ? (r[k] ?? null) : null));
+  }
+  function __flattenDeep(list) {
+    if (!Array.isArray(list)) return [list];
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i];
+      if (Array.isArray(el)) {
+        const sub = __flattenDeep(el);
+        for (let j = 0; j < sub.length; j++) out.push(sub[j]);
+      } else out.push(el);
+    }
+    return out;
+  }
+  function __slugify(text) {
+    const s = String(text ?? '').toLowerCase();
+    let out = '';
+    let lastDash = false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { out += c; lastDash = false; }
+      else if (!lastDash && out.length > 0) { out += '-'; lastDash = true; }
+    }
+    while (out.endsWith('-')) out = out.slice(0, -1);
+    return out;
+  }
+  function __cronFieldVals(part, min, max) {
+    const set = {};
+    const chunks = String(part || '').split(',');
+    for (let i = 0; i < chunks.length; i++) {
+      const raw = chunks[i].trim();
+      if (!raw) return null;
+      let rangePart = raw;
+      let step = 1;
+      if (raw.includes('/')) {
+        const sp = raw.split('/');
+        if (sp.length !== 2) return null;
+        rangePart = sp[0];
+        step = Number(sp[1]);
+        if (!Number.isInteger(step) || step <= 0) return null;
+      }
+      let lo = min, hi = max;
+      if (rangePart !== '*') {
+        if (rangePart.includes('-')) {
+          const rp = rangePart.split('-');
+          if (rp.length !== 2) return null;
+          lo = Number(rp[0]); hi = Number(rp[1]);
+        } else {
+          lo = Number(rangePart); hi = raw.includes('/') ? max : lo;
+        }
+        if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < min || hi > max || lo > hi) return null;
+      }
+      for (let v = lo; v <= hi; v += step) set[v] = true;
+    }
+    return Object.keys(set).map(Number).sort((a, b) => a - b);
+  }
+  function __cronParse(expr) {
+    const parts = String(expr ?? '').trim().split(' ').filter((x) => x.length > 0);
+    if (parts.length !== 5) return { valid: false, error: 'Cron expression must have 5 fields (min hour dom month dow).' };
+    const minute = __cronFieldVals(parts[0], 0, 59);
+    const hour = __cronFieldVals(parts[1], 0, 23);
+    const dom = __cronFieldVals(parts[2], 1, 31);
+    const month = __cronFieldVals(parts[3], 1, 12);
+    const dow = __cronFieldVals(parts[4], 0, 6);
+    if (!minute || !hour || !dom || !month || !dow) return { valid: false, error: 'Invalid cron field value.' };
+    return { valid: true, minute, hour, dom, month, dow };
+  }
+  function __cronMatches(expr, isoOrMs) {
+    const parsed = __cronParse(expr);
+    if (!parsed.valid) return false;
+    const d = isoOrMs === undefined || isoOrMs === null ? new Date() : new Date(isoOrMs);
+    if (Number.isNaN(d.getTime())) return false;
+    return (
+      parsed.minute.includes(d.getUTCMinutes()) &&
+      parsed.hour.includes(d.getUTCHours()) &&
+      parsed.dom.includes(d.getUTCDate()) &&
+      parsed.month.includes(d.getUTCMonth() + 1) &&
+      parsed.dow.includes(d.getUTCDay())
+    );
+  }
+  function __diffLines(oldText, newText) {
+    const nl = String.fromCharCode(10);
+    const cr = String.fromCharCode(13);
+    const a = String(oldText ?? '').split(cr).join('').split(nl);
+    const b = String(newText ?? '').split(cr).join('').split(nl);
+    const m = a.length, n = b.length;
+    const dp = [];
+    for (let i = 0; i <= m; i++) dp.push(new Array(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const out = [];
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+      if (a[i] === b[j]) { out.push({ type: 'same', line: j + 1, text: a[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: 'del', line: i + 1, text: a[i] }); i++; }
+      else { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
+    }
+    while (i < m) { out.push({ type: 'del', line: i + 1, text: a[i] }); i++; }
+    while (j < n) { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
+    return out;
   }
   env.set('sha256', (t) => __sha256Hex(t ?? ''));
   env.set('hmac_sha256', (k, t) => __hmacSha256Hex(k ?? '', t ?? ''));
@@ -979,12 +1765,122 @@ function createRuntime() {
     if (typeof handler !== 'function') throw new Error('route() expects (router, method, pattern, handlerFn).');
     return __addRoute(r, method, pattern, handler);
   });
+  env.set('use', (r, handler) => {
+    if (typeof handler !== 'function') throw new Error('use() expects (router, middlewareFn).');
+    return __addMiddleware(r, handler);
+  });
+  env.set('group', (r, prefix, setupFn) => __createGroup(r, prefix, setupFn, (fn, grp) => { if (typeof fn === 'function') fn(grp); }));
   env.set('json_response', (status, data, headers) => __jsonResponse(status, data, headers));
+  env.set('text_response', (status, text, headers) => __textResponse(status, text, headers));
+  env.set('html_response', (status, html, headers) => __htmlResponse(status, html, headers));
+  env.set('validate', (data, schema) => __validatePayload(data, schema));
+  env.set('url_encode', (text) => __urlEncode(text));
+  env.set('url_decode', (text) => __urlDecode(text));
+  env.set('query_parse', (qs) => __queryParse(qs));
+  env.set('query_stringify', (obj) => __queryStringify(obj));
+  env.set('ok', (v) => __ok(v));
+  env.set('err', (e) => __err(e));
+  env.set('some', (v) => __some(v));
+  env.set('none', () => __none());
+  env.set('is_ok', (v) => __isOk(v));
+  env.set('is_err', (v) => __isErr(v));
+  env.set('unwrap_or', (v, fb) => __unwrapOr(v, fb));
+  env.set('result_unwrap', (v) => __resultUnwrap(v));
+  env.set('result_map', (v, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_map() expects a function as its second argument.');
+    if (v && typeof v === 'object' && v.__tag === 'Ok') return __ok(fn(v.value));
+    if (v && typeof v === 'object' && v.__tag === 'Some') return __some(fn(v.value));
+    return v;
+  });
+  env.set('try_call', (fn) => {
+    if (typeof fn !== 'function') throw new Error('try_call() expects a function.');
+    try { return __ok(fn()); }
+    catch (e) { return __err(e instanceof ThrowSig ? String(e.value) : (e && e.message ? e.message : String(e))); }
+  });
+  env.set('rate_limiter', (maxReqs, winMs) => __rateLimiter(maxReqs, winMs));
+  env.set('allow_request', (lim, key, nowMs) => __allowRequest(lim, key, nowMs));
+  env.set('event_bus', () => __eventBus());
+  env.set('on_event', (bus, topic, handler) => __onEvent(bus, topic, handler));
+  env.set('emit_event', (bus, topic, payload) => __emitEvent(bus, topic, payload, (fn, p) => fn(p)));
+  env.set('percentile', (list, p) => __percentile(list, p));
+  env.set('freq', (list) => __freq(list));
+  env.set('take', (list, n) => __take(list, n));
+  env.set('drop', (list, n) => __drop(list, n));
+  env.set('escape_html', (text) => __escapeHtml(text));
+  env.set('template', (str, vars) => __template(str, vars));
+  env.set('path_join', (...parts) => __pathJoin(parts));
+  env.set('semver_compare', (a, b) => __semverCompare(a, b));
+  env.set('duration_ms', (spec) => __durationMs(spec));
+  env.set('bytes_format', (n) => __bytesFormat(n));
+  env.set('glob_match', (pat, text) => __globMatch(pat, text));
+  env.set('freeze', (v) => __deepFreeze(v));
+  env.set('is_frozen', (v) => __isFrozen(v));
+  env.set('clone', (v) => __deepClone(v));
+  env.set('deep_equal', (a, b) => __deepEqual(a, b));
+  env.set('dbg', (...vals) => {
+    const fmtDbg = (v) => (typeof v === 'string' ? v : (v === null || v === undefined ? 'null' : JSON.stringify(v)));
+    if (vals.length >= 2) {
+      console.log('[dbg] ' + String(vals[0]) + ' = ' + fmtDbg(vals[1]));
+      return vals[1];
+    }
+    console.log('[dbg] ' + fmtDbg(vals[0]));
+    return vals[0];
+  });
+  env.set('tap', (val, fn) => {
+    if (typeof fn === 'function') fn(val);
+    return val;
+  });
+  env.set('result_and_then', (r, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_and_then() expects (result, function).');
+    if (r && typeof r === 'object' && (r.__tag === 'Ok' || r.__tag === 'Some')) return fn(r.value);
+    return r;
+  });
+  env.set('result_or_else', (r, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_or_else() expects (result, function).');
+    if (r && typeof r === 'object' && r.__tag === 'Err') return fn(r.error);
+    if (r && typeof r === 'object' && r.__tag === 'None') return fn(null);
+    return r;
+  });
+  env.set('option_from', (v) => __optionFrom(v));
+  env.set('pipe_result', (initial, fns) => {
+    let cur = initial;
+    const list = Array.isArray(fns) ? fns : [];
+    if (cur && typeof cur === 'object' && (cur.__tag === 'Err' || cur.__tag === 'None')) return cur;
+    if (cur && typeof cur === 'object' && (cur.__tag === 'Ok' || cur.__tag === 'Some')) cur = cur.value;
+    for (const fn of list) {
+      if (typeof fn !== 'function') throw new Error('pipe_result() expects a list of functions as its second argument.');
+      const next = fn(cur);
+      if (next && typeof next === 'object' && (next.__tag === 'Err' || next.__tag === 'None')) return next;
+      if (next && typeof next === 'object' && (next.__tag === 'Ok' || next.__tag === 'Some')) cur = next.value;
+      else cur = next;
+    }
+    return __ok(cur);
+  });
+  env.set('table_create', (name, cols) => __tableCreate(name, cols));
+  env.set('table_insert', (tbl, row) => __tableInsert(tbl, row));
+  env.set('table_select', (tbl, opts) => __tableSelect(tbl, opts));
+  env.set('table_update', (tbl, where, patch) => __tableUpdate(tbl, where, patch));
+  env.set('table_delete', (tbl, where) => __tableDelete(tbl, where));
+  env.set('table_join', (lt, rt, lk, rk, kind) => __tableJoin(lt, rt, lk, rk, kind));
+  env.set('html_el', (tag, attrs, children) => __htmlEl(tag, attrs, children));
+  env.set('html_raw', (html) => __htmlRaw(html));
+  env.set('html_doc', (title, body, opts) => __htmlDoc(title, body, opts));
+  env.set('markdown_to_html', (md) => __markdownToHtml(md));
+  env.set('css_rule', (sel, props) => __cssRule(sel, props));
+  env.set('csv_stringify', (rows, headers) => __csvStringify(rows, headers));
+  env.set('chunk', (list, size) => __chunk(list, size));
+  env.set('pivot_sum', (rows, gk, vk) => __pivotSum(rows, gk, vk));
+  env.set('pluck', (rows, key) => __pluck(rows, key));
+  env.set('flatten_deep', (list) => __flattenDeep(list));
+  env.set('slugify', (text) => __slugify(text));
+  env.set('cron_parse', (expr) => __cronParse(expr));
+  env.set('cron_matches', (expr, t) => __cronMatches(expr, t));
+  env.set('diff_lines', (a, b) => __diffLines(a, b));
   env.set('dispatch', (r, a, b, c) => {
     const req = typeof a === 'string' && typeof b === 'string'
       ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
       : a;
-    return __dispatchRouter(r, req, (fn, rq) => fn(rq));
+    return __dispatchRouter(r, req, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
   });
   env.set('cpu_count', () => Math.max(1, (os.cpus() || []).length));
   env.set('parallel_map', (list, fn) => {
@@ -1102,9 +1998,31 @@ function parseProgram(source) {
   function parseParams() {
     expectP('(');
     const ps = [];
-    if (!checkP(')')) { do { const name = adv().lexeme; const typeAnn = skipType(); ps.push({ name, typeAnn }); } while (matchP(',')); }
+    if (!checkP(')')) {
+      do {
+        if (checkP(')')) break;
+        const name = adv().lexeme;
+        const typeAnn = skipType();
+        const defaultValue = matchOp('=') ? parseExpr() : null;
+        ps.push({ name, typeAnn, defaultValue });
+      } while (matchP(','));
+    }
     expectP(')');
     return ps;
+  }
+
+  function parseBindingPattern() {
+    if (matchP('[')) {
+      const names = [];
+      if (!checkP(']')) { do { if (checkP(']')) break; names.push(adv().lexeme); } while (matchP(',')); }
+      expectP(']');
+      return { kind: 'ListPat', names };
+    }
+    expectP('{');
+    const keys = [];
+    if (!checkP('}')) { do { if (checkP('}')) break; keys.push(adv().lexeme); } while (matchP(',')); }
+    expectP('}');
+    return { kind: 'MapPat', keys };
   }
 
   function parseNeedsClause() {
@@ -1148,10 +2066,18 @@ function parseProgram(source) {
 
   function parseStmt() {
     skipNL();
-    if (matchKw('let')) {
+    const curTok = peek();
+    const isConst = curTok.kind === 'IDENT' && curTok.lexeme === 'const' && (peek(1).kind === 'IDENT' || (peek(1).kind === 'PUNCT' && (peek(1).lexeme === '[' || peek(1).lexeme === '{')));
+    if (matchKw('let') || (isConst && adv())) {
+      if (checkP('[') || checkP('{')) {
+        const pattern = parseBindingPattern();
+        matchOp('=');
+        const init = parseExpr(); matchP(';'); skipNL();
+        return { kind: 'DestructLet', pattern, isConst, init };
+      }
       const name = adv().lexeme; const typeAnn = skipType(); matchOp('=');
       const init = parseExpr(); matchP(';'); skipNL();
-      return { kind: 'Let', name, typeAnn, init };
+      return { kind: 'Let', name, typeAnn, isConst, init };
     }
     if (matchKw('fn')) return parseFnDecl();
     if (matchKw('class')) {
@@ -1183,11 +2109,19 @@ function parseProgram(source) {
       return { kind: 'If', branches, elseBody };
     }
     if (matchKw('for')) {
-      const v = adv().lexeme; matchKw('in');
+      let v = '_';
+      let pattern = null;
+      if (checkP('[') || checkP('{')) {
+        pattern = parseBindingPattern();
+        v = pattern.kind === 'ListPat' ? (pattern.names[0] ?? '_') : (pattern.keys[0] ?? '_');
+      } else {
+        v = adv().lexeme;
+      }
+      matchKw('in');
       const iter = parseExpr(); const body = parseBlock();
       if (CONFIG.blockStyle === 'keywords') matchKw('end');
       skipNL();
-      return { kind: 'For', v, iter, body };
+      return { kind: 'For', v, pattern, iter, body };
     }
     if (matchKw('while')) {
       const test = parseExpr(); const body = parseBlock();
@@ -1228,6 +2162,33 @@ function parseProgram(source) {
       skipNL();
       return { kind: 'Try', tryBody, catchVar, catchBody, finallyBody };
     }
+    if (
+      peek().kind === 'IDENT' &&
+      peek().lexeme === 'defer' &&
+      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek(1).lexeme)) &&
+      !(peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(peek(1).lexeme))
+    ) {
+      adv();
+      let bodyStmt;
+      if (matchKw('print')) {
+        const args = [];
+        if (matchP('(')) { if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); }
+        else if (peek().kind !== 'NEWLINE' && peek().kind !== 'EOF' && !checkP(';')) { do { args.push(parseExpr()); } while (matchP(',')); }
+        matchP(';'); skipNL();
+        bodyStmt = { kind: 'Print', args };
+      } else {
+        const dexpr = parseExpr();
+        if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+          const op = adv().lexeme;
+          const val = parseExpr(); matchP(';'); skipNL();
+          bodyStmt = { kind: 'Assign', target: dexpr, op, val };
+        } else {
+          matchP(';'); skipNL();
+          bodyStmt = { kind: 'Expr', expr: dexpr };
+        }
+      }
+      return { kind: 'Defer', body: bodyStmt };
+    }
     const expr = parseExpr();
     if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
       const op = adv().lexeme;
@@ -1266,13 +2227,46 @@ function parseProgram(source) {
     if (checkOp('-') || checkOp('!') || checkKw('not')) { const o = adv(); return { kind: 'Un', op: o.kind === 'KEYWORD' ? 'not' : o.lexeme, x: parseUnary() }; }
     return parsePost();
   }
+  function isTernaryQ() {
+    const next = peek(1);
+    if (
+      next.kind === 'EOF' ||
+      next.kind === 'NEWLINE' ||
+      (next.kind === 'PUNCT' && (next.lexeme === ':' || next.lexeme === ';' || next.lexeme === ',' || next.lexeme === ')' || next.lexeme === ']' || next.lexeme === '}' || next.lexeme === '.')) ||
+      (next.kind === 'OP' && ['+','*','/','%','**','==','!=','<','<=','>','>=','&&','||','??','|>','..','..=','?','?.','=>'].includes(next.lexeme)) ||
+      (next.kind === 'KEYWORD' && (next.lexeme === CONFIG.keywords.and || next.lexeme === CONFIG.keywords.or))
+    ) return false;
+    let depth = 0;
+    for (let off = 1; off < 256; off++) {
+      const t = peek(off);
+      if (t.kind === 'EOF') return false;
+      if (depth === 0) {
+        if (t.kind === 'NEWLINE') return false;
+        if (t.kind === 'PUNCT' && (t.lexeme === ';' || t.lexeme === ',' || t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}')) return false;
+        if (t.kind === 'OP' && t.lexeme === '=>') return false;
+        if (t.kind === 'PUNCT' && t.lexeme === ':') return true;
+      }
+      if (t.kind === 'PUNCT') {
+        if (t.lexeme === '(' || t.lexeme === '[' || t.lexeme === '{') depth++;
+        else if (t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}') {
+          if (depth === 0) return false;
+          depth--;
+        }
+      }
+    }
+    return false;
+  }
   function parsePost() {
     let e = parsePrim();
     while (true) {
       if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
       else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
-      else if (matchOp('?.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
+      else if (matchOp('?.')) {
+        if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx, optional: true }; }
+        else { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
+      }
+      else if (checkOp('?') && !isTernaryQ()) { adv(); e = { kind: 'TryProp', operand: e }; }
       else break;
     }
     return e;
@@ -1293,6 +2287,10 @@ function parseProgram(source) {
       if (CONFIG.blockStyle === 'keywords') matchKw('end');
       return { kind: 'FnExpr', params, body };
     }
+    if (t.kind === 'IDENT' && t.lexeme === 'match' && looksLikeMatchExpr()) {
+      adv();
+      return parseMatchExpr();
+    }
     if (t.kind === 'IDENT' || (t.kind === 'KEYWORD' && t.value === 'print')) { adv(); return { kind: 'Id', name: t.lexeme }; }
     if (matchP('(')) { const e = parseExpr(); expectP(')'); return e; }
     if (matchP('[')) { const els = []; if (!checkP(']')) { do { if (checkP(']')) break; els.push(parseExpr()); } while (matchP(',')); } expectP(']'); return { kind: 'List', els }; }
@@ -1303,6 +2301,89 @@ function parseProgram(source) {
     }
     throw new Error(`Line ${t.line}: unexpected token "${t.lexeme}"`);
   }
+  function looksLikeMatchExpr() {
+    const next = peek(1);
+    if (next.kind === 'EOF' || next.kind === 'NEWLINE') return false;
+    if (next.kind === 'PUNCT' && [',', ';', ')', ']', '}', '.', ':'].includes(next.lexeme)) return false;
+    if (next.kind === 'OP' && next.lexeme !== '-') return false;
+    let d = 0;
+    for (let k = 1; k < 60; k++) {
+      const tk = peek(k);
+      if (tk.kind === 'EOF') return false;
+      if (tk.kind === 'PUNCT') {
+        if (tk.lexeme === '(' || tk.lexeme === '[') d++;
+        else if (tk.lexeme === ')' || tk.lexeme === ']') { if (d === 0) return false; d--; }
+        else if (tk.lexeme === '{' && d === 0) return true;
+        else if (tk.lexeme === ';' && d === 0) return false;
+      }
+      if (tk.kind === 'NEWLINE' && d === 0) return false;
+    }
+    return false;
+  }
+  function parseMatchAtomPat() {
+    const t = peek();
+    if (t.kind === 'IDENT' && t.lexeme === '_') { adv(); return { kind: 'Wild' }; }
+    if (t.kind === 'NUMBER' || (t.kind === 'OP' && t.lexeme === '-' && peek(1).kind === 'NUMBER')) {
+      let neg = false;
+      if (t.kind === 'OP') { adv(); neg = true; }
+      const nTok = adv();
+      const start = neg ? -Number(nTok.value) : Number(nTok.value);
+      if (matchOp('..=') || checkOp('..')) {
+        const inc = tokens[pos - 1]?.lexeme === '..=';
+        if (!inc) adv();
+        const endNeg = matchOp('-');
+        const eTok = adv();
+        const end = endNeg ? -Number(eTok.value) : Number(eTok.value);
+        return { kind: 'Range', start, end, inclusive: inc };
+      }
+      return { kind: 'Lit', value: start };
+    }
+    if (t.kind === 'STRING') { adv(); return { kind: 'Lit', value: String(t.value ?? '') }; }
+    if (matchKw('true')) return { kind: 'Lit', value: true };
+    if (matchKw('false')) return { kind: 'Lit', value: false };
+    if (matchKw('null')) return { kind: 'Lit', value: null };
+    if (t.kind === 'IDENT' && (t.lexeme === 'Ok' || t.lexeme === 'Err' || t.lexeme === 'Some' || t.lexeme === 'None')) {
+      const tag = adv().lexeme;
+      let binding = null;
+      if (tag !== 'None' && matchP('(')) {
+        if (!checkP(')')) { const b = adv().lexeme; binding = b === '_' ? null : b; }
+        expectP(')');
+      }
+      return { kind: 'Tag', tag, binding };
+    }
+    if (t.kind === 'IDENT') { adv(); return { kind: 'Bind', name: t.lexeme }; }
+    throw new Error(`Line ${t.line}: invalid match pattern "${t.lexeme}"`);
+  }
+  function parseMatchPat() {
+    const first = parseMatchAtomPat();
+    if (!checkOp('|')) return first;
+    const patterns = [first];
+    while (matchOp('|')) patterns.push(parseMatchAtomPat());
+    return { kind: 'Or', patterns };
+  }
+  function parseMatchExpr() {
+    const subject = parseExpr();
+    expectP('{'); skipNL();
+    const arms = [];
+    while (!checkP('}') && peek().kind !== 'EOF') {
+      const pattern = parseMatchPat();
+      const guard = matchKw('if') ? parseExpr() : null;
+      if (!matchOp('=>')) throw new Error(`Line ${peek().line}: expected "=>" in match arm`);
+      skipNL();
+      if (checkP('{')) {
+        adv(); skipNL();
+        const bodyStmts = [];
+        while (!checkP('}') && peek().kind !== 'EOF') { bodyStmts.push(parseStmt()); skipNL(); }
+        expectP('}');
+        arms.push({ pattern, guard, body: bodyStmts, isBlock: true });
+      } else {
+        arms.push({ pattern, guard, body: parseExpr(), isBlock: false });
+      }
+      matchP(','); skipNL();
+    }
+    expectP('}');
+    return { kind: 'Match', subject, arms };
+  }
 
   const body = [];
   skipNL();
@@ -1310,8 +2391,9 @@ function parseProgram(source) {
   return body;
 }
 
-function transpile(stmts, lvl = 0) {
+function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
   const pad = '  '.repeat(lvl);
+  const declKw = topVar ? 'var' : 'let';
   const emitE = (e) => {
     if (e.kind === 'Lit') return JSON.stringify(e.v);
     if (e.kind === 'Str') return CONFIG.stringInterpolation && e.v.includes('{')
@@ -1329,6 +2411,7 @@ function transpile(stmts, lvl = 0) {
     if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v]) => JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
     if (e.kind === 'Un') return (e.op === 'not' ? '!' : e.op) + emitE(e.x);
     if (e.kind === 'Ternary') return '(' + emitE(e.test) + ' ? ' + emitE(e.consequent) + ' : ' + emitE(e.alternate) + ')';
+    if (e.kind === 'TryProp') return '__tryProp(' + emitE(e.operand) + ')';
     if (e.kind === 'Pipe') return e.r.kind === 'Call'
       ? emitE(e.r.fn) + '(' + [emitE(e.l), ...e.r.args.map(emitE)].join(', ') + ')'
       : emitE(e.r) + '(' + emitE(e.l) + ')';
@@ -1342,34 +2425,127 @@ function transpile(stmts, lvl = 0) {
       return '(' + emitE(e.l) + ' ' + op + ' ' + emitE(e.r) + ')';
     }
     if (e.kind === 'Call') return emitE(e.fn) + '(' + e.args.map(emitE).join(', ') + ')';
-    if (e.kind === 'Idx') return emitE(e.tgt) + '[' + emitE(e.idx) + ']';
+    if (e.kind === 'Idx') return e.optional ? '(' + emitE(e.tgt) + '?.[' + emitE(e.idx) + '] ?? null)' : emitE(e.tgt) + '[' + emitE(e.idx) + ']';
     if (e.kind === 'Mem') return e.optional ? '(' + emitE(e.tgt) + '?.' + e.prop + ' ?? null)' : emitE(e.tgt) + '.' + e.prop;
-    if (e.kind === 'FnExpr') return '(' + e.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') => {\n' + transpile(e.body, lvl + 1) + '\n' + pad + '}';
+    if (e.kind === 'Match') {
+      const emitPC = (pat) => {
+        if (pat.kind === 'Wild') return { cond: 'true', binds: [] };
+        if (pat.kind === 'Lit') return { cond: '__m === ' + JSON.stringify(pat.value), binds: [] };
+        if (pat.kind === 'Range') return { cond: '(typeof __m === "number" && __m >= ' + pat.start + ' && __m ' + (pat.inclusive ? '<=' : '<') + ' ' + pat.end + ')', binds: [] };
+        if (pat.kind === 'Or') return { cond: '(' + pat.patterns.map((sub) => emitPC(sub).cond).join(' || ') + ')', binds: [] };
+        if (pat.kind === 'Tag') return { cond: '(__m && typeof __m === "object" && __m.__tag === ' + JSON.stringify(pat.tag) + ')', binds: pat.binding ? ['const ' + pat.binding + ' = __m.' + (pat.tag === 'Err' ? 'error' : 'value') + ';'] : [] };
+        return { cond: 'true', binds: ['const ' + pat.name + ' = __m;'] };
+      };
+      const arms = e.arms.map((arm) => {
+        const { cond, binds } = emitPC(arm.pattern);
+        const bp = binds.length ? binds.join(' ') + ' ' : '';
+        const go = arm.guard ? 'if (' + emitE(arm.guard) + ') { ' : '';
+        const gc = arm.guard ? ' }' : '';
+        if (arm.isBlock) {
+          const inner = arm.body.map((st, idx) => (idx === arm.body.length - 1 && st.kind === 'Expr') ? 'return ' + emitE(st.expr) + ';' : transpile([st], 0, false, false).trim()).join(' ');
+          return '  if (' + cond + ') { ' + bp + go + inner + gc + ' }';
+        }
+        return '  if (' + cond + ') { ' + bp + go + 'return ' + emitE(arm.body) + ';' + gc + ' }';
+      }).join('\n');
+      return '(() => {\n  const __m = ' + emitE(e.subject) + ';\n' + arms + '\n  throw new Error("Non-exhaustive match: " + String(__m));\n})()';
+    }
+    if (e.kind === 'FnExpr') return '(' + emitPs(e.params) + ') => {\n' + emitDeferBlock(e.body, lvl + 1) + '\n' + pad + '}';
     return 'null';
   };
+  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
+  const emitPat = (pat) => pat.kind === 'ListPat'
+    ? '[' + pat.names.map((n) => (n === '_' ? '' : n + ' = null')).join(', ') + ']'
+    : '{ ' + pat.keys.filter((k) => k !== '_').map((k) => k + ' = null').join(', ') + ' }';
+  const hasDefer = (list) => {
+    for (const st of list) {
+      if (st.kind === 'Defer') return true;
+      if (st.kind === 'If' && ((st.branches || []).some((b) => hasDefer(b.body)) || (st.elseBody && hasDefer(st.elseBody)))) return true;
+      if ((st.kind === 'For' || st.kind === 'While') && hasDefer(st.body)) return true;
+      if (st.kind === 'Try' && (hasDefer(st.tryBody) || (st.catchBody && hasDefer(st.catchBody)) || (st.finallyBody && hasDefer(st.finallyBody)))) return true;
+    }
+    return false;
+  };
+  const hasTryPropE = (e) => {
+    if (!e || typeof e !== 'object') return false;
+    if (e.kind === 'TryProp') return true;
+    if (e.kind === 'Un') return hasTryPropE(e.x);
+    if (e.kind === 'Bin' || e.kind === 'Pipe') return hasTryPropE(e.l) || hasTryPropE(e.r);
+    if (e.kind === 'Ternary') return hasTryPropE(e.test) || hasTryPropE(e.consequent) || hasTryPropE(e.alternate);
+    if (e.kind === 'Call') return hasTryPropE(e.fn) || (e.args || []).some(hasTryPropE);
+    if (e.kind === 'Idx') return hasTryPropE(e.tgt) || hasTryPropE(e.idx);
+    if (e.kind === 'Mem') return hasTryPropE(e.tgt);
+    if (e.kind === 'List') return (e.els || []).some(hasTryPropE);
+    if (e.kind === 'Map') return (e.ents || []).some(([, v]) => hasTryPropE(v));
+    if (e.kind === 'Match') return hasTryPropE(e.subject) || (e.arms || []).some((a) => (a.guard ? hasTryPropE(a.guard) : false) || (a.isBlock ? hasTryPropS(a.body || []) : hasTryPropE(a.body)));
+    return false;
+  };
+  const hasTryPropS = (list) => {
+    for (const st of list) {
+      if (st.kind === 'Fn' || st.kind === 'Class') continue;
+      if (st.kind === 'Let' || st.kind === 'DestructLet') { if (hasTryPropE(st.init)) return true; }
+      else if (st.kind === 'Assign') { if (hasTryPropE(st.target) || hasTryPropE(st.val)) return true; }
+      else if (st.kind === 'Return' || st.kind === 'Throw') { if (st.val && hasTryPropE(st.val)) return true; }
+      else if (st.kind === 'Expr') { if (hasTryPropE(st.expr)) return true; }
+      else if (st.kind === 'Print') { if ((st.args || []).some(hasTryPropE)) return true; }
+      else if (st.kind === 'Defer') { if (hasTryPropS([st.body])) return true; }
+      else if (st.kind === 'If' && ((st.branches || []).some((b) => hasTryPropE(b.test) || hasTryPropS(b.body)) || (st.elseBody && hasTryPropS(st.elseBody)))) return true;
+      else if (st.kind === 'For' && (hasTryPropE(st.iter) || hasTryPropS(st.body))) return true;
+      else if (st.kind === 'While' && (hasTryPropE(st.test) || hasTryPropS(st.body))) return true;
+      else if (st.kind === 'Try' && (hasTryPropS(st.tryBody) || (st.catchBody && hasTryPropS(st.catchBody)) || (st.finallyBody && hasTryPropS(st.finallyBody)))) return true;
+    }
+    return false;
+  };
+  const emitDeferBlock = (list, l) => {
+    const p = '  '.repeat(l);
+    const wrapProp = l > 0 && hasTryPropS(list);
+    const bl = wrapProp ? l + 1 : l;
+    const bp = '  '.repeat(bl);
+    let innerBlock;
+    if (!hasDefer(list)) {
+      innerBlock = transpile(list, bl, false, false);
+    } else if (l === 0) {
+      const fns = list.filter((st) => st.kind === 'Fn');
+      const rest = list.filter((st) => st.kind !== 'Fn');
+      const fnCode = fns.length ? transpile(fns, 0, false, false) + '\n' : '';
+      innerBlock = fnCode + 'var __defers = [];\ntry {\n' + transpile(rest, 1, false, true) + '\n} finally {\n  while (__defers.length > 0) __defers.pop()();\n}';
+    } else {
+      innerBlock = bp + 'const __defers = [];\n' + bp + 'try {\n' + transpile(list, bl + 1, false, false) + '\n' + bp + '} finally {\n' + bp + '  while (__defers.length > 0) __defers.pop()();\n' + bp + '}';
+    }
+    if (wrapProp) {
+      return p + 'try {\n' + innerBlock + '\n' + p + '} catch (__propErr) {\n' + bp + 'if (__propErr && __propErr.__kovrent_prop) return __propErr.value;\n' + bp + 'throw __propErr;\n' + p + '}';
+    }
+    return innerBlock;
+  };
+  if (topWrap && hasDefer(stmts)) return emitDeferBlock(stmts, lvl);
   return stmts.map((s) => {
-    if (s.kind === 'Let') return pad + 'let ' + s.name + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'Let') return pad + (topVar ? 'var' : s.isConst ? 'const' : 'let') + ' ' + s.name + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'DestructLet') return pad + (topVar ? 'var' : s.isConst ? 'const' : 'let') + ' ' + emitPat(s.pattern) + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'Defer') return pad + '__defers.push(() => { ' + transpile([s.body], 0, false, false).trim() + ' });';
     if (s.kind === 'Assign') return pad + emitE(s.target) + ' ' + s.op + ' ' + emitE(s.val) + ';';
-    if (s.kind === 'Fn') return pad + 'function ' + s.name + '(' + s.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') {\n' + transpile(s.body, lvl + 1) + '\n' + pad + '}';
+    if (s.kind === 'Fn') return pad + 'function ' + s.name + '(' + emitPs(s.params) + ') {\n' + emitDeferBlock(s.body, lvl + 1) + '\n' + pad + '}';
     if (s.kind === 'Class') {
-      const ms = s.methods.map((m) => '  ' + pad + (m.name === 'init' ? 'constructor' : m.name) + '(' + m.params.map((p) => typeof p === 'string' ? p : p.name).join(', ') + ') {\n' + transpile(m.body, lvl + 2) + '\n  ' + pad + '}').join('\n\n');
-      return pad + 'class ' + s.name + ' {\n' + ms + '\n' + pad + '}';
+      const ms = s.methods.map((m) => '  ' + pad + (m.name === 'init' ? 'constructor' : m.name) + '(' + emitPs(m.params) + ') {\n' + emitDeferBlock(m.body, lvl + 2) + '\n  ' + pad + '}').join('\n\n');
+      return topVar ? pad + 'var ' + s.name + ' = class ' + s.name + ' {\n' + ms + '\n' + pad + '};' : pad + 'class ' + s.name + ' {\n' + ms + '\n' + pad + '}';
     }
     if (s.kind === 'If') {
-      const head = s.branches.map((b, idx) => (idx === 0 ? pad + 'if (' : pad + '} else if (') + emitE(b.test) + ') {\n' + transpile(b.body, lvl + 1)).join('\n');
-      return head + (s.elseBody ? '\n' + pad + '} else {\n' + transpile(s.elseBody, lvl + 1) : '') + '\n' + pad + '}';
+      const head = s.branches.map((b, idx) => (idx === 0 ? pad + 'if (' : pad + '} else if (') + emitE(b.test) + ') {\n' + transpile(b.body, lvl + 1, false)).join('\n');
+      return head + (s.elseBody ? '\n' + pad + '} else {\n' + transpile(s.elseBody, lvl + 1, false) : '') + '\n' + pad + '}';
     }
-    if (s.kind === 'For') return pad + 'for (const ' + s.v + ' of ' + emitE(s.iter) + ') {\n' + transpile(s.body, lvl + 1) + '\n' + pad + '}';
-    if (s.kind === 'While') return pad + 'while (' + emitE(s.test) + ') {\n' + transpile(s.body, lvl + 1) + '\n' + pad + '}';
+    if (s.kind === 'For') return pad + 'for (const ' + (s.pattern ? emitPat(s.pattern) : s.v) + ' of ' + emitE(s.iter) + ') {\n' + transpile(s.body, lvl + 1, false) + '\n' + pad + '}';
+    if (s.kind === 'While') return pad + 'while (' + emitE(s.test) + ') {\n' + transpile(s.body, lvl + 1, false) + '\n' + pad + '}';
     if (s.kind === 'Return') return pad + 'return' + (s.val ? ' ' + emitE(s.val) : '') + ';';
     if (s.kind === 'Print') return pad + 'console.log(' + s.args.map(emitE).join(', ') + ');';
     if (s.kind === 'Break') return pad + 'break;';
     if (s.kind === 'Continue') return pad + 'continue;';
     if (s.kind === 'Throw') return pad + 'throw ' + emitE(s.val) + ';';
     if (s.kind === 'Try') {
-      let out = pad + 'try {\n' + transpile(s.tryBody, lvl + 1) + '\n' + pad + '}';
-      if (s.catchBody) out += ' catch' + (s.catchVar ? ' (' + s.catchVar + ')' : '') + ' {\n' + transpile(s.catchBody, lvl + 1) + '\n' + pad + '}';
-      if (s.finallyBody) out += ' finally {\n' + transpile(s.finallyBody, lvl + 1) + '\n' + pad + '}';
+      let out = pad + 'try {\n' + transpile(s.tryBody, lvl + 1, false) + '\n' + pad + '}';
+      if (s.catchBody) {
+        const errV = s.catchVar || '__kovrent_e';
+        const guard = '  '.repeat(lvl + 1) + 'if (' + errV + ' && ' + errV + '.__kovrent_prop) throw ' + errV + ';\n';
+        out += ' catch (' + errV + ') {\n' + guard + transpile(s.catchBody, lvl + 1, false) + '\n' + pad + '}';
+      }
+      if (s.finallyBody) out += ' finally {\n' + transpile(s.finallyBody, lvl + 1, false) + '\n' + pad + '}';
       return out;
     }
     if (s.kind === 'Import') return pad + '// import ' + JSON.stringify(s.path);
@@ -1386,11 +2562,36 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     for (let c = env; c; c = c.__parent) if (c.has(name)) return c.get(name);
     throw new Error(`Unknown name "${name}"`);
   };
+  const defVar = (env, name, val, isConst = false) => {
+    env.set(name, val);
+    if (isConst) {
+      if (!env.__consts) env.__consts = new Set();
+      env.__consts.add(name);
+    } else if (env.__consts) {
+      env.__consts.delete(name);
+    }
+  };
   const assign = (env, name, val) => {
-    for (let c = env; c; c = c.__parent) if (c.has(name)) { c.set(name, val); return; }
+    for (let c = env; c; c = c.__parent) {
+      if (c.has(name)) {
+        if (c.__consts && c.__consts.has(name)) throw new Error(`Cannot reassign immutable const "${name}".`);
+        c.set(name, val);
+        return;
+      }
+    }
     throw new Error(`Cannot assign undeclared "${name}"`);
   };
   const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : rhs;
+  const deferStacks = [[]];
+  const bindPattern = (pat, val, targetEnv, isConst = false) => {
+    if (pat.kind === 'ListPat') {
+      if (!Array.isArray(val)) throw new Error(`Cannot array-destructure value of type "${typeof val}".`);
+      pat.names.forEach((n, i) => { if (n !== '_') defVar(targetEnv, n, i < val.length ? val[i] : null, isConst); });
+      return;
+    }
+    if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error(`Cannot map-destructure value of type "${typeof val}".`);
+    pat.keys.forEach((k) => { if (k !== '_') defVar(targetEnv, k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null, isConst); });
+  };
 
   const makeFn = (params, body, env, selfObj, returnType, fnName = 'fn', requires = null, ensures = null) => (...args) => {
     const local = new Map(); local.__parent = env;
@@ -1398,7 +2599,8 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     params.forEach((p, idx) => {
       const pname = typeof p === 'string' ? p : p.name;
       const ptype = typeof p === 'string' ? null : p.typeAnn;
-      const val = args[idx] ?? null;
+      const pdef = typeof p === 'string' ? null : p.defaultValue;
+      const val = (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
       checkType(val, ptype, `parameter "${pname}" of ${fnName}()`);
       local.set(pname, val);
     });
@@ -1410,13 +2612,23 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const pe = new Map(); pe.__parent = local; pe.set('result', retVal);
       if (!evalE(ensures, pe)) throw new Error(`Postcondition (ensures) failed for ${fnName}() with result ${JSON.stringify(retVal)}.`);
     };
-    try { for (const b of body) evalS(b, local); } catch (sig) {
-      if (sig instanceof ReturnSig) {
-        checkType(sig.value, returnType, `return value of ${fnName}()`);
-        checkPost(sig.value);
-        return sig.value;
-      }
-      throw sig;
+    const fnDefers = [];
+    deferStacks.push(fnDefers);
+    let retVal = null, hasRet = false, caughtErr = null, hasErr = false;
+    try {
+      for (const b of body) evalS(b, local);
+    } catch (sig) {
+      if (sig instanceof ReturnSig) { retVal = sig.value; hasRet = true; }
+      else { caughtErr = sig; hasErr = true; }
+    } finally {
+      try { while (fnDefers.length > 0) fnDefers.pop()(); }
+      finally { deferStacks.pop(); }
+    }
+    if (hasErr) throw caughtErr;
+    if (hasRet) {
+      checkType(retVal, returnType, `return value of ${fnName}()`);
+      checkPost(retVal);
+      return retVal;
     }
     if (returnType && returnType !== 'void' && returnType !== 'any' && returnType !== 'null') {
       checkType(null, returnType, `return value of ${fnName}()`);
@@ -1429,8 +2641,17 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (s.kind === 'Let') {
       const v = evalE(s.init, env);
       checkType(v, s.typeAnn, `variable "${s.name}"`);
-      env.set(s.name, v);
+      defVar(env, s.name, v, Boolean(s.isConst));
       return v;
+    }
+    if (s.kind === 'DestructLet') {
+      const v = evalE(s.init, env);
+      bindPattern(s.pattern, v, env, Boolean(s.isConst));
+      return v;
+    }
+    if (s.kind === 'Defer') {
+      deferStacks[deferStacks.length - 1].push(() => { evalS(s.body, env); });
+      return null;
     }
     if (s.kind === 'Assign') {
       const rhs = evalE(s.val, env);
@@ -1448,7 +2669,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
       try {
         const ps = (s.params || []).map((p) => (typeof p === 'string' ? p : p.name)).join(', ');
-        fn.__kovrentJsSource = `function (${ps}) {\n${transpile(s.body, 1)}\n}`;
+        fn.__kovrentJsSource = `function (${ps}) {\n${transpile(s.body, 1, false)}\n}`;
       } catch { /* non-transpilable closure */ }
       env.set(s.name, fn);
       return fn;
@@ -1473,9 +2694,11 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'For') {
+      const loopEnv = new Map(); loopEnv.__parent = env;
       for (const item of evalE(s.iter, env)) {
-        env.set(s.v, item);
-        try { for (const b of s.body) evalS(b, env); } catch (sig) { if (sig instanceof BreakSig) break; if (sig instanceof ContSig) continue; throw sig; }
+        if (s.pattern) bindPattern(s.pattern, item, loopEnv);
+        else loopEnv.set(s.v, item);
+        try { for (const b of s.body) evalS(b, loopEnv); } catch (sig) { if (sig instanceof BreakSig) break; if (sig instanceof ContSig) continue; throw sig; }
       }
       return null;
     }
@@ -1560,6 +2783,14 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
     if (e.kind === 'Ternary') return evalE(e.test, env) ? evalE(e.consequent, env) : evalE(e.alternate, env);
+    if (e.kind === 'TryProp') {
+      const val = evalE(e.operand, env);
+      if (val && typeof val === 'object') {
+        if (val.__tag === 'Ok' || val.__tag === 'Some') return val.value;
+        if (val.__tag === 'Err' || val.__tag === 'None') throw new ReturnSig(val);
+      }
+      throw new Error('The "?" operator requires a Result (ok/err) or Option (some/none) value.');
+    }
     if (e.kind === 'Pipe') {
       const val = evalE(e.l, env);
       if (e.r.kind === 'Call') return evalE(e.r.fn, env)(val, ...e.r.args.map((a) => evalE(a, env)));
@@ -1581,7 +2812,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
     }
     if (e.kind === 'Call') return evalE(e.fn, env)(...e.args.map((a) => evalE(a, env)));
-    if (e.kind === 'Idx') return evalE(e.tgt, env)[evalE(e.idx, env)];
+    if (e.kind === 'Idx') { const t = evalE(e.tgt, env); if (e.optional && (t === null || t === undefined)) return null; const v = t[evalE(e.idx, env)]; return e.optional && v === undefined ? null : v; }
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
       if (e.optional && (t === null || t === undefined)) return null;
@@ -1597,11 +2828,50 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (t === null || t === undefined) return null;
       return t[e.prop];
     }
+    if (e.kind === 'Match') {
+      const subj = evalE(e.subject, env);
+      const matchP = (pat, val) => {
+        if (pat.kind === 'Wild') return {};
+        if (pat.kind === 'Lit') return val === pat.value ? {} : null;
+        if (pat.kind === 'Range') return (typeof val === 'number' && val >= pat.start && (pat.inclusive ? val <= pat.end : val < pat.end)) ? {} : null;
+        if (pat.kind === 'Or') { for (const sub of pat.patterns) { const m = matchP(sub, val); if (m) return m; } return null; }
+        if (pat.kind === 'Tag') {
+          if (val && typeof val === 'object' && val.__tag === pat.tag) {
+            const b = {};
+            if (pat.binding) b[pat.binding] = pat.tag === 'Err' ? val.error : val.value;
+            return b;
+          }
+          return null;
+        }
+        return { [pat.name]: val };
+      };
+      for (const arm of e.arms) {
+        const binds = matchP(arm.pattern, subj);
+        if (!binds) continue;
+        const armEnv = new Map(); armEnv.__parent = env;
+        for (const [k, v] of Object.entries(binds)) defVar(armEnv, k, v, true);
+        if (arm.guard && !evalE(arm.guard, armEnv)) continue;
+        if (arm.isBlock) {
+          let last = null;
+          for (const st of arm.body) last = evalS(st, armEnv);
+          return last;
+        }
+        return evalE(arm.body, armEnv);
+      }
+      throw new Error(`Non-exhaustive match: no arm matched value ${JSON.stringify(subj)}.`);
+    }
     return null;
   }
 
   let last = null;
-  for (const s of stmts) last = evalS(s, globalEnv);
+  try {
+    for (const s of stmts) last = evalS(s, globalEnv);
+  } catch (err) {
+    if (err instanceof ReturnSig) throw new Error('The "?" operator can only be used inside a function.');
+    throw err;
+  } finally {
+    while (deferStacks[0].length > 0) deferStacks[0].pop()();
+  }
   return last;
 }
 
@@ -1734,7 +3004,7 @@ function analyzeEffectsCli(stmts) {
     db_open: 'db', db_set: 'db', db_get: 'db', db_del: 'db', db_keys: 'db', db_all: 'db',
     time: 'time', date_iso: 'time', now: 'time', sleep: 'time', clock: 'time',
     random: 'rand', rand_int: 'rand', uuid: 'rand', prop_test: 'rand',
-    use_npm: 'io',
+    use_npm: 'io', dbg: 'io',
   };
   EFF_MAP[CONFIG.keywords.print] = 'io';
   const ORDER = ['io', 'fs', 'net', 'db', 'time', 'rand'];
@@ -1754,15 +3024,28 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Idx') { scanE(e.tgt, effs, calls); scanE(e.idx, effs, calls); }
     else if (e.kind === 'Mem') scanE(e.tgt, effs, calls);
     else if (e.kind === 'Ternary') { scanE(e.test, effs, calls); scanE(e.consequent, effs, calls); scanE(e.alternate, effs, calls); }
+    else if (e.kind === 'TryProp') scanE(e.operand, effs, calls);
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
-    else if (e.kind === 'FnExpr') (e.body || []).forEach((s) => scanS(s, effs, calls));
+    else if (e.kind === 'Match') {
+      scanE(e.subject, effs, calls);
+      (e.arms || []).forEach((arm) => {
+        if (arm.guard) scanE(arm.guard, effs, calls);
+        if (arm.isBlock) (arm.body || []).forEach((s) => scanS(s, effs, calls));
+        else scanE(arm.body, effs, calls);
+      });
+    }
+    else if (e.kind === 'FnExpr') {
+      (e.params || []).forEach((p) => { if (p && p.defaultValue) scanE(p.defaultValue, effs, calls); });
+      (e.body || []).forEach((s) => scanS(s, effs, calls));
+    }
   };
   const scanS = (s, effs, calls) => {
     if (!s || typeof s !== 'object') return;
     if (s.kind === 'Print') { effs.add('io'); (s.args || []).forEach((a) => scanE(a, effs, calls)); }
-    else if (s.kind === 'Let') scanE(s.init, effs, calls);
+    else if (s.kind === 'Let' || s.kind === 'DestructLet') scanE(s.init, effs, calls);
+    else if (s.kind === 'Defer') scanS(s.body, effs, calls);
     else if (s.kind === 'Assign') { scanE(s.target, effs, calls); scanE(s.val, effs, calls); }
     else if (s.kind === 'Return' && s.val) scanE(s.val, effs, calls);
     else if (s.kind === 'Throw') scanE(s.val, effs, calls);
@@ -1783,6 +3066,7 @@ function analyzeEffectsCli(stmts) {
   stmts.forEach((st) => scanS(st, progEffs, progCalls));
   for (const fn of fnDefs) {
     const fe = new Set(), fc = new Set();
+    (fn.params || []).forEach((p) => { if (p && p.defaultValue) scanE(p.defaultValue, fe, fc); });
     fn.body.forEach((st) => scanS(st, fe, fc));
     fnEffs.set(fn.name, fe); fnCalls.set(fn.name, fc);
   }
@@ -2205,11 +3489,43 @@ function __jsonResponse(status, data, extraHeaders) {
   const headers = Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
   return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: JSON.stringify(data), json: data };
 }
-function __createRouter() { return { __kovrent_router: true, routes: [] }; }
+function __textResponse(status, text, extraHeaders) {
+  const headers = Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+  return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(text ?? ''), json: null };
+}
+function __htmlResponse(status, html, extraHeaders) {
+  const headers = Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, (extraHeaders && typeof extraHeaders === 'object') ? extraHeaders : {});
+  return { status: Number(status || 200), type: String(headers['Content-Type']), headers, body: String(html ?? ''), json: null };
+}
+function __createRouter() { return { __kovrent_router: true, routes: [], middlewares: [] }; }
+function __joinRoutePrefix(prefix, pattern) {
+  const p = String(prefix || '').split('/').filter(Boolean);
+  const pat = String(pattern || '').split('/').filter(Boolean);
+  return '/' + p.concat(pat).join('/');
+}
 function __addRoute(r, method, pattern, handler) {
-  if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('route() expects a router created by router().');
+  if (!r || !r.__kovrent_router) throw new Error('route() expects a router created by router().');
+  if (r.__target) return __addRoute(r.__target, method, __joinRoutePrefix(r.__prefix, pattern), handler), r;
   r.routes.push({ method: String(method || 'GET').toUpperCase(), pattern: String(pattern || '/'), handler });
   return r;
+}
+function __addMiddleware(r, handler) {
+  if (!r || !r.__kovrent_router) throw new Error('use() expects a router created by router().');
+  if (r.__target) return __addMiddlewareTarget(r.__target, r.__prefix || '', handler), r;
+  return __addMiddlewareTarget(r, '', handler), r;
+}
+function __addMiddlewareTarget(target, prefix, handler) {
+  if (!Array.isArray(target.middlewares)) target.middlewares = [];
+  target.middlewares.push({ prefix: String(prefix || ''), handler });
+  return target;
+}
+function __createGroup(r, prefix, setupFn, callFn) {
+  if (!r || !r.__kovrent_router) throw new Error('group() expects a router created by router().');
+  const target = r.__target || r;
+  const fullPrefix = r.__prefix ? __joinRoutePrefix(r.__prefix, prefix) : __joinRoutePrefix(prefix, '');
+  const grp = { __kovrent_router: true, __prefix: fullPrefix, __target: target };
+  if (setupFn && callFn) callFn(setupFn, grp);
+  return grp;
 }
 function __matchPath(pattern, actual) {
   const pSegs = pattern.split('/').filter(Boolean);
@@ -2223,6 +3539,21 @@ function __matchPath(pattern, actual) {
     else if (p !== aSegs[i]) return null;
   }
   return pSegs.length === aSegs.length ? params : null;
+}
+function __normalizeHttpOut(out) {
+  if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
+    const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
+    const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
+    if (!headers['Content-Type']) headers['Content-Type'] = ctype;
+    const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
+    let resJson = out.json !== undefined ? out.json : null;
+    if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
+      try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
+    }
+    return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  }
+  if (out && typeof out === 'object') return __jsonResponse(200, out);
+  return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
 }
 function __dispatchRouter(r, reqInput, callFn) {
   if (!r || !r.__kovrent_router || !Array.isArray(r.routes)) throw new Error('dispatch() expects a router created by router().');
@@ -2241,27 +3572,766 @@ function __dispatchRouter(r, reqInput, callFn) {
     const trimmed = raw.body.trim();
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) { try { parsedJson = JSON.parse(trimmed); } catch { /* ignore */ } }
   }
-  for (const rt of r.routes) {
-    if (rt.method !== '*' && rt.method !== method) continue;
-    const params = __matchPath(rt.pattern, cleanPath);
-    if (!params) continue;
-    const req = { method, path: cleanPath, url: rawUrl, params, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
-    const out = callFn(rt.handler, req);
-    if (out && typeof out === 'object' && !Array.isArray(out) && ('status' in out || 'body' in out)) {
-      const headers = out.headers && typeof out.headers === 'object' ? { ...out.headers } : {};
-      const ctype = String(out.type || headers['Content-Type'] || 'application/json; charset=utf-8');
-      if (!headers['Content-Type']) headers['Content-Type'] = ctype;
-      const bodyStr = typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '');
-      let resJson = out.json !== undefined ? out.json : null;
-      if (resJson === null && typeof bodyStr === 'string' && (bodyStr.startsWith('{') || bodyStr.startsWith('['))) {
-        try { resJson = JSON.parse(bodyStr); } catch { /* ignore */ }
-      }
-      return { status: Number(out.status || 200), type: ctype, headers, body: bodyStr, json: resJson };
+  const baseReq = { method, path: cleanPath, url: rawUrl, params: {}, query, headers: raw.headers || {}, body: raw.body ?? '', json: parsedJson };
+  const runRoutes = (curReq) => {
+    const curPath = String(curReq.path || cleanPath);
+    const curMethod = String(curReq.method || method).toUpperCase();
+    for (const rt of r.routes) {
+      if (rt.method !== '*' && rt.method !== curMethod) continue;
+      const params = __matchPath(rt.pattern, curPath);
+      if (!params) continue;
+      const matchedReq = Object.assign({}, curReq, { params });
+      return __normalizeHttpOut(callFn(rt.handler, matchedReq));
     }
-    if (out && typeof out === 'object') return __jsonResponse(200, out);
-    return { status: 200, type: 'text/plain; charset=utf-8', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: String(out ?? ''), json: null };
+    return __jsonResponse(404, { error: 'Not Found', method: curMethod, path: curPath });
+  };
+  const allMws = Array.isArray(r.middlewares) ? r.middlewares : [];
+  const activeMws = allMws.filter((m) => !m.prefix || m.prefix === '/' || cleanPath === m.prefix || cleanPath.startsWith(m.prefix + '/'));
+  const step = (idx, curReq) => {
+    if (idx >= activeMws.length) return runRoutes(curReq);
+    const nextFn = (nextReq) => step(idx + 1, (nextReq && typeof nextReq === 'object' && !Array.isArray(nextReq)) ? nextReq : curReq);
+    return __normalizeHttpOut(callFn(activeMws[idx].handler, curReq, nextFn));
+  };
+  return step(0, baseReq);
+}
+function __urlEncode(text) { return encodeURIComponent(String(text ?? '')); }
+function __urlDecode(text) { return decodeURIComponent(String(text ?? '').split('+').join(' ')); }
+function __queryParse(qs) {
+  const raw = String(qs ?? '').trim();
+  const clean = raw.startsWith('?') ? raw.slice(1) : raw;
+  const out = {};
+  if (!clean) return out;
+  new URLSearchParams(clean).forEach((v, k) => { out[k] = v; });
+  return out;
+}
+function __queryStringify(obj) {
+  const usp = new URLSearchParams();
+  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined && v !== null) usp.set(k, String(v));
+    }
   }
-  return __jsonResponse(404, { error: 'Not Found', method, path: cleanPath });
+  return usp.toString();
+}
+function __validatePayload(data, schema) {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
+    throw new Error('validate() expects (dataMap, schemaMap).');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, errors: ['Expected an object payload.'], data: {} };
+  }
+  const errors = [];
+  for (const [field, rawRule] of Object.entries(schema)) {
+    const rule = typeof rawRule === 'string' ? { type: rawRule, required: true } : (rawRule && typeof rawRule === 'object' ? rawRule : {});
+    const val = Object.prototype.hasOwnProperty.call(data, field) ? data[field] : undefined;
+    const missing = val === undefined || val === null || val === '';
+    if (missing) {
+      if (rule.required) errors.push(field + ' is required');
+      continue;
+    }
+    if (rule.type) {
+      let typeOk = true;
+      if (rule.type === 'str') typeOk = typeof val === 'string';
+      else if (rule.type === 'int') typeOk = typeof val === 'number' && Number.isInteger(val);
+      else if (rule.type === 'float' || rule.type === 'num') typeOk = typeof val === 'number' && Number.isFinite(val);
+      else if (rule.type === 'bool') typeOk = typeof val === 'boolean';
+      else if (rule.type === 'list') typeOk = Array.isArray(val);
+      else if (rule.type === 'map') typeOk = Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+      if (!typeOk) { errors.push(field + ' must be ' + rule.type); continue; }
+    }
+    if (typeof val === 'number') {
+      if (rule.min !== undefined && val < Number(rule.min)) errors.push(field + ' must be >= ' + rule.min);
+      if (rule.max !== undefined && val > Number(rule.max)) errors.push(field + ' must be <= ' + rule.max);
+    }
+    if (typeof val === 'string' || Array.isArray(val)) {
+      if (rule.min_len !== undefined && val.length < Number(rule.min_len)) errors.push(field + ' length must be >= ' + rule.min_len);
+      if (rule.max_len !== undefined && val.length > Number(rule.max_len)) errors.push(field + ' length must be <= ' + rule.max_len);
+    }
+    if (typeof val === 'string') {
+      if (rule.contains !== undefined && !val.includes(String(rule.contains))) errors.push(field + ' must contain "' + rule.contains + '"');
+      if (rule.pattern !== undefined && !(new RegExp(String(rule.pattern))).test(val)) errors.push(field + ' format is invalid');
+    }
+    if (Array.isArray(rule.enum) && !rule.enum.includes(val)) {
+      errors.push(field + ' must be one of: ' + rule.enum.join(', '));
+    }
+  }
+  return { ok: errors.length === 0, errors, data };
+}
+function __ok(value) { return { __tag: 'Ok', ok: true, value: value === undefined ? null : value }; }
+function __err(error) { return { __tag: 'Err', ok: false, error: error === undefined ? null : error }; }
+function __some(value) { return { __tag: 'Some', some: true, value: value === undefined ? null : value }; }
+function __none() { return { __tag: 'None', some: false, value: null }; }
+function __isOk(v) { return Boolean(v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')); }
+function __isErr(v) { return Boolean(v && typeof v === 'object' && (v.__tag === 'Err' || v.__tag === 'None')); }
+function __unwrapOr(v, fallback) {
+  if (v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')) return v.value;
+  return fallback === undefined ? null : fallback;
+}
+function __resultUnwrap(v) {
+  if (v && typeof v === 'object' && (v.__tag === 'Ok' || v.__tag === 'Some')) return v.value;
+  if (v && typeof v === 'object' && v.__tag === 'Err') throw new Error('Unwrapped Err: ' + String(v.error));
+  if (v && typeof v === 'object' && v.__tag === 'None') throw new Error('Unwrapped None value.');
+  throw new Error('result_unwrap() expects an Ok, Err, Some, or None value.');
+}
+function __rateLimiter(maxReqs, windowMs) {
+  const max = Math.max(1, Math.trunc(Number(maxReqs || 1)));
+  const win = Math.max(1, Math.trunc(Number(windowMs || 1000)));
+  return { max, window_ms: win, hits: {} };
+}
+function __allowRequest(limiter, key, nowMs) {
+  if (!limiter || typeof limiter !== 'object') throw new Error('allow_request() expects a limiter from rate_limiter().');
+  const k = String(key === undefined || key === null ? 'global' : key);
+  const now = nowMs === undefined || nowMs === null ? Date.now() : Number(nowMs);
+  const win = Math.max(1, Number(limiter.window_ms || 1000));
+  const max = Math.max(1, Number(limiter.max || 1));
+  if (!limiter.hits || typeof limiter.hits !== 'object') limiter.hits = {};
+  const cutoff = now - win;
+  const prev = Array.isArray(limiter.hits[k]) ? limiter.hits[k] : [];
+  const kept = prev.filter((ts) => ts > cutoff);
+  if (kept.length >= max) {
+    limiter.hits[k] = kept;
+    const resetMs = Math.max(0, Math.round(kept[0] + win - now));
+    return { allowed: false, remaining: 0, reset_ms: resetMs };
+  }
+  kept.push(now);
+  limiter.hits[k] = kept;
+  const resetMs = Math.max(0, Math.round(kept[0] + win - now));
+  return { allowed: true, remaining: Math.max(0, max - kept.length), reset_ms: resetMs };
+}
+function __eventBus() { return { __bus: true, handlers: {} }; }
+function __onEvent(bus, topic, handler) {
+  if (!bus || typeof bus !== 'object') throw new Error('on_event() expects a bus from event_bus().');
+  const t = String(topic || '');
+  if (!bus.handlers || typeof bus.handlers !== 'object') bus.handlers = {};
+  if (!Array.isArray(bus.handlers[t])) bus.handlers[t] = [];
+  bus.handlers[t].push(handler);
+  return bus;
+}
+function __emitEvent(bus, topic, payload, callFn) {
+  if (!bus || typeof bus !== 'object') throw new Error('emit_event() expects a bus from event_bus().');
+  const t = String(topic || '');
+  const list = bus.handlers && Array.isArray(bus.handlers[t]) ? bus.handlers[t] : [];
+  const results = [];
+  for (let i = 0; i < list.length; i++) results.push(callFn(list[i], payload === undefined ? null : payload));
+  return results;
+}
+function __percentile(list, p) {
+  if (!Array.isArray(list) || list.length === 0) throw new Error('percentile() requires a non-empty list of numbers.');
+  const sorted = list.map((x) => Number(x)).sort((a, b) => a - b);
+  const clamped = Math.max(0, Math.min(100, Number(p)));
+  if (sorted.length === 1) return sorted[0];
+  const idx = (clamped / 100) * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return Number((sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo)).toFixed(10));
+}
+function __freq(list) {
+  if (!Array.isArray(list)) throw new Error('freq() requires a list.');
+  const out = {};
+  for (let i = 0; i < list.length; i++) {
+    const k = String(list[i]);
+    out[k] = (Object.prototype.hasOwnProperty.call(out, k) ? out[k] : 0) + 1;
+  }
+  return out;
+}
+function __take(list, n) {
+  const count = Math.max(0, Math.trunc(Number(n || 0)));
+  if (typeof list === 'string') return list.slice(0, count);
+  if (!Array.isArray(list)) throw new Error('take() requires a list or string.');
+  return list.slice(0, count);
+}
+function __drop(list, n) {
+  const count = Math.max(0, Math.trunc(Number(n || 0)));
+  if (typeof list === 'string') return list.slice(count);
+  if (!Array.isArray(list)) throw new Error('drop() requires a list or string.');
+  return list.slice(count);
+}
+function __escapeHtml(text) {
+  return String(text === undefined || text === null ? '' : text)
+    .split('&').join('&amp;')
+    .split('<').join('&lt;')
+    .split('>').join('&gt;')
+    .split('"').join('&quot;')
+    .split("'").join('&#39;');
+}
+function __template(str, vars) {
+  const src = String(str === undefined || str === null ? '' : str);
+  const data = vars && typeof vars === 'object' ? vars : {};
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const open = src.indexOf('{{', i);
+    if (open === -1) { out += src.slice(i); break; }
+    out += src.slice(i, open);
+    const close = src.indexOf('}}', open + 2);
+    if (close === -1) { out += src.slice(open); break; }
+    const key = src.slice(open + 2, close).trim();
+    const parts = key.split('.');
+    let cur = data;
+    for (let p = 0; p < parts.length; p++) {
+      if (cur && typeof cur === 'object' && Object.prototype.hasOwnProperty.call(cur, parts[p])) cur = cur[parts[p]];
+      else { cur = undefined; break; }
+    }
+    out += cur === undefined || cur === null ? '' : String(cur);
+    i = close + 2;
+  }
+  return out;
+}
+function __pathJoin(parts) {
+  const raw = [];
+  for (let i = 0; i < parts.length; i++) {
+    const s = String(parts[i] === undefined || parts[i] === null ? '' : parts[i]).split(String.fromCharCode(92)).join('/');
+    if (s) raw.push(s);
+  }
+  if (raw.length === 0) return '.';
+  const absolute = raw[0].startsWith('/');
+  const segs = [];
+  for (let i = 0; i < raw.length; i++) {
+    const pieces = raw[i].split('/');
+    for (let j = 0; j < pieces.length; j++) {
+      const seg = pieces[j];
+      if (!seg || seg === '.') continue;
+      if (seg === '..') {
+        if (segs.length > 0 && segs[segs.length - 1] !== '..') segs.pop();
+        else if (!absolute) segs.push('..');
+      } else {
+        segs.push(seg);
+      }
+    }
+  }
+  const joined = (absolute ? '/' : '') + segs.join('/');
+  return joined || (absolute ? '/' : '.');
+}
+function __semverCompare(a, b) {
+  const parse = (v) => {
+    const s = String(v || '').trim();
+    const noV = s.startsWith('v') || s.startsWith('V') ? s.slice(1) : s;
+    const base = noV.split('-')[0].split('+')[0].split('.');
+    return [Number(base[0] || 0), Number(base[1] || 0), Number(base[2] || 0)];
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] < pb[i]) return -1;
+    if (pa[i] > pb[i]) return 1;
+  }
+  return 0;
+}
+function __durationMs(spec) {
+  if (typeof spec === 'number' && Number.isFinite(spec)) return Math.round(spec);
+  const s = String(spec || '').trim().toLowerCase();
+  if (!s) throw new Error('duration_ms() requires a duration string like "5s" or "2m".');
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if ((c >= '0' && c <= '9') || c === '.' || (i === 0 && c === '-')) i++;
+    else break;
+  }
+  const num = Number(s.slice(0, i));
+  const unit = s.slice(i).trim() || 'ms';
+  if (!Number.isFinite(num)) throw new Error('Invalid duration value: "' + s + '".');
+  const mult = unit === 'ms' ? 1 : unit === 's' ? 1000 : unit === 'm' ? 60000 : unit === 'h' ? 3600000 : unit === 'd' ? 86400000 : NaN;
+  if (Number.isNaN(mult)) throw new Error('Unknown duration unit "' + unit + '". Use ms, s, m, h, or d.');
+  return Math.round(num * mult);
+}
+function __bytesFormat(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return '0 B';
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let val = abs;
+  let u = 0;
+  while (val >= 1024 && u < units.length - 1) { val /= 1024; u++; }
+  return sign + (u === 0 ? String(Math.round(val)) : val.toFixed(1)) + ' ' + units[u];
+}
+function __globMatch(pattern, text) {
+  const p = String(pattern === undefined || pattern === null ? '' : pattern);
+  const t = String(text === undefined || text === null ? '' : text);
+  const memo = new Map();
+  const dp = (pi, ti) => {
+    const key = pi + ':' + ti;
+    if (memo.has(key)) return memo.get(key);
+    let res = false;
+    if (pi === p.length) res = ti === t.length;
+    else if (p[pi] === '*' && p[pi + 1] === '*') {
+      let np = pi;
+      while (p[np] === '*') np++;
+      res = dp(np, ti) || (ti < t.length && dp(pi, ti + 1));
+    } else if (p[pi] === '*') {
+      res = dp(pi + 1, ti) || (ti < t.length && t[ti] !== '/' && dp(pi, ti + 1));
+    } else if (p[pi] === '?') {
+      res = ti < t.length && t[ti] !== '/' && dp(pi + 1, ti + 1);
+    } else {
+      res = ti < t.length && p[pi] === t[ti] && dp(pi + 1, ti + 1);
+    }
+    memo.set(key, res);
+    return res;
+  };
+  return dp(0, 0);
+}
+function __tryProp(v) {
+  if (v && typeof v === 'object') {
+    if (v.__tag === 'Ok' || v.__tag === 'Some') return v.value;
+    if (v.__tag === 'Err' || v.__tag === 'None') {
+      const e = new Error('The "?" operator can only be used inside a function.');
+      e.__kovrent_prop = true;
+      e.value = v;
+      throw e;
+    }
+  }
+  throw new Error('The "?" operator requires a Result (ok/err) or Option (some/none) value.');
+}
+function __deepFreeze(val) {
+  if (!val || typeof val !== 'object') return val;
+  if (Object.isFrozen(val)) return val;
+  if (Array.isArray(val)) {
+    for (let i = 0; i < val.length; i++) __deepFreeze(val[i]);
+  } else {
+    const keys = Object.keys(val);
+    for (let i = 0; i < keys.length; i++) __deepFreeze(val[keys[i]]);
+  }
+  return Object.freeze(val);
+}
+function __isFrozen(val) {
+  if (!val || typeof val !== 'object') return true;
+  return Object.isFrozen(val);
+}
+function __deepClone(val) {
+  if (val === null || val === undefined || typeof val !== 'object') return val;
+  if (Array.isArray(val)) return val.map(__deepClone);
+  const out = {};
+  const keys = Object.keys(val);
+  for (let i = 0; i < keys.length; i++) out[keys[i]] = __deepClone(val[keys[i]]);
+  return out;
+}
+function __deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!__deepEqual(a[i], b[i])) return false;
+    return true;
+  }
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (let i = 0; i < ka.length; i++) {
+    const k = ka[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!__deepEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+function __optionFrom(val) {
+  return val === null || val === undefined ? __none() : __some(val);
+}
+function __tableCreate(name, columns) {
+  const cols = Array.isArray(columns) ? columns.map((c) => String(c)) : [];
+  return { __kovrent_table: true, name: String(name || 'table'), columns: cols, rows: [], next_id: 1 };
+}
+function __tableMatchWhere(row, where) {
+  if (where === null || where === undefined) return true;
+  if (typeof where === 'function') return Boolean(where(row));
+  if (typeof where === 'object' && !Array.isArray(where)) {
+    const keys = Object.keys(where);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!__deepEqual(row[k], where[k])) return false;
+    }
+    return true;
+  }
+  return false;
+}
+function __tableInsert(tbl, row) {
+  if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_insert() expects a table created by table_create().');
+  if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('table_insert() expects a row map.');
+  const rec = {};
+  const cols = Array.isArray(tbl.columns) ? tbl.columns : [];
+  for (let i = 0; i < cols.length; i++) rec[cols[i]] = null;
+  const keys = Object.keys(row);
+  for (let i = 0; i < keys.length; i++) rec[keys[i]] = __deepClone(row[keys[i]]);
+  if (rec.id === undefined || rec.id === null) {
+    rec.id = tbl.next_id || 1;
+    tbl.next_id = rec.id + 1;
+  } else if (typeof rec.id === 'number' && rec.id >= (tbl.next_id || 1)) {
+    tbl.next_id = rec.id + 1;
+  }
+  tbl.rows.push(rec);
+  return __deepClone(rec);
+}
+function __tableSelect(tbl, opts) {
+  if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_select() expects a table created by table_create().');
+  const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+  let res = tbl.rows.filter((r) => __tableMatchWhere(r, o.where));
+  if (o.order_by) {
+    const col = String(o.order_by);
+    const dir = o.desc ? -1 : 1;
+    res = res.slice().sort((a, b) => {
+      const va = a[col], vb = b[col];
+      if (va === vb) return 0;
+      if (va === null || va === undefined) return 1;
+      if (vb === null || vb === undefined) return -1;
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+      return String(va).localeCompare(String(vb)) * dir;
+    });
+  }
+  const offset = typeof o.offset === 'number' && o.offset > 0 ? Math.trunc(o.offset) : 0;
+  if (offset > 0) res = res.slice(offset);
+  if (typeof o.limit === 'number' && o.limit >= 0) res = res.slice(0, Math.trunc(o.limit));
+  if (Array.isArray(o.columns) && o.columns.length > 0) {
+    const proj = o.columns.map((c) => String(c));
+    return res.map((r) => {
+      const out = {};
+      for (let i = 0; i < proj.length; i++) out[proj[i]] = __deepClone(r[proj[i]] ?? null);
+      return out;
+    });
+  }
+  return res.map((r) => __deepClone(r));
+}
+function __tableUpdate(tbl, where, patch) {
+  if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_update() expects a table created by table_create().');
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('table_update() expects a patch map.');
+  let count = 0;
+  const pkeys = Object.keys(patch);
+  for (let i = 0; i < tbl.rows.length; i++) {
+    const r = tbl.rows[i];
+    if (__tableMatchWhere(r, where)) {
+      for (let j = 0; j < pkeys.length; j++) r[pkeys[j]] = __deepClone(patch[pkeys[j]]);
+      count++;
+    }
+  }
+  return count;
+}
+function __tableDelete(tbl, where) {
+  if (!tbl || !Array.isArray(tbl.rows)) throw new Error('table_delete() expects a table created by table_create().');
+  const before = tbl.rows.length;
+  tbl.rows = tbl.rows.filter((r) => !__tableMatchWhere(r, where));
+  return before - tbl.rows.length;
+}
+function __tableJoin(leftTbl, rightTbl, leftKey, rightKey, kind) {
+  if (!leftTbl || !Array.isArray(leftTbl.rows) || !rightTbl || !Array.isArray(rightTbl.rows)) {
+    throw new Error('table_join() expects two tables created by table_create().');
+  }
+  const lk = String(leftKey), rk = String(rightKey || leftKey);
+  const mode = kind ? String(kind).toLowerCase() : 'inner';
+  const rPrefix = String(rightTbl.name || 'right') + '_';
+  const out = [];
+  for (let i = 0; i < leftTbl.rows.length; i++) {
+    const lr = leftTbl.rows[i];
+    let matched = false;
+    for (let j = 0; j < rightTbl.rows.length; j++) {
+      const rr = rightTbl.rows[j];
+      if (__deepEqual(lr[lk], rr[rk])) {
+        matched = true;
+        const merged = __deepClone(lr);
+        const rkeys = Object.keys(rr);
+        for (let k = 0; k < rkeys.length; k++) {
+          const key = rkeys[k];
+          merged[Object.prototype.hasOwnProperty.call(merged, key) ? rPrefix + key : key] = __deepClone(rr[key]);
+        }
+        out.push(merged);
+      }
+    }
+    if (!matched && mode === 'left') out.push(__deepClone(lr));
+  }
+  return out;
+}
+function __htmlRaw(html) {
+  return { __raw_html: true, html: String(html ?? '') };
+}
+function __htmlRenderChild(c) {
+  if (c === null || c === undefined || c === false) return '';
+  if (Array.isArray(c)) return c.map(__htmlRenderChild).join('');
+  if (typeof c === 'object' && c.__raw_html) return String(c.html);
+  return __escapeHtml(String(c));
+}
+function __htmlEl(tag, attrs, children) {
+  const rawTag = String(tag || 'div').toLowerCase();
+  let safeTag = '';
+  for (let i = 0; i < rawTag.length; i++) {
+    const ch = rawTag[i];
+    if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '-') safeTag += ch;
+  }
+  if (!safeTag) safeTag = 'div';
+  let attrStr = '';
+  if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+    const keys = Object.keys(attrs);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const v = attrs[k];
+      if (v === null || v === undefined || v === false) continue;
+      if (v === true) attrStr += ' ' + __escapeHtml(k);
+      else attrStr += ' ' + __escapeHtml(k) + '="' + __escapeHtml(String(v)) + '"';
+    }
+  }
+  const voids = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, source: 1, track: 1, wbr: 1 };
+  if (voids[safeTag]) return __htmlRaw('<' + safeTag + attrStr + '>');
+  const inner = children === undefined ? '' : __htmlRenderChild(children);
+  return __htmlRaw('<' + safeTag + attrStr + '>' + inner + '</' + safeTag + '>');
+}
+function __htmlDoc(title, body, opts) {
+  const o = opts && typeof opts === 'object' && !Array.isArray(opts) ? opts : {};
+  const lang = o.lang ? __escapeHtml(String(o.lang)) : 'en';
+  const desc = o.description ? '<meta name="description" content="' + __escapeHtml(String(o.description)) + '">' : '';
+  const style = o.css ? '<style>' + String(o.css) + '</style>' : '';
+  const script = o.script ? '<script>' + String(o.script) + '</script>' : '';
+  const bodyHtml = body && typeof body === 'object' && body.__raw_html ? String(body.html) : __htmlRenderChild(body);
+  return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + __escapeHtml(String(title ?? '')) + '</title>' + desc + style + '</head><body>' + bodyHtml + script + '</body></html>';
+}
+function __mdInline(src) {
+  const bt = String.fromCharCode(96);
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] === bt) {
+      const end = src.indexOf(bt, i + 1);
+      if (end > i) {
+        out += '<code>' + __escapeHtml(src.slice(i + 1, end)) + '</code>';
+        i = end + 1;
+        continue;
+      }
+    }
+    if (src[i] === '*' && src[i + 1] === '*') {
+      const end = src.indexOf('**', i + 2);
+      if (end > i + 1) {
+        out += '<strong>' + __mdInline(src.slice(i + 2, end)) + '</strong>';
+        i = end + 2;
+        continue;
+      }
+    }
+    if (src[i] === '*') {
+      const end = src.indexOf('*', i + 1);
+      if (end > i) {
+        out += '<em>' + __mdInline(src.slice(i + 1, end)) + '</em>';
+        i = end + 1;
+        continue;
+      }
+    }
+    if (src[i] === '[') {
+      const mid = src.indexOf('](', i + 1);
+      const end = mid > i ? src.indexOf(')', mid + 2) : -1;
+      if (mid > i && end > mid + 1) {
+        const label = src.slice(i + 1, mid);
+        const rawUrl = src.slice(mid + 2, end).trim();
+        const lower = rawUrl.toLowerCase();
+        const safe = lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('/') || lower.startsWith('#') || lower.startsWith('./') || lower.startsWith('../');
+        const href = safe ? __escapeHtml(rawUrl) : '#';
+        out += '<a href="' + href + '">' + __mdInline(label) + '</a>';
+        i = end + 1;
+        continue;
+      }
+    }
+    out += __escapeHtml(src[i]);
+    i++;
+  }
+  return out;
+}
+function __markdownToHtml(md) {
+  const nl = String.fromCharCode(10);
+  const cr = String.fromCharCode(13);
+  const fence = String.fromCharCode(96, 96, 96);
+  const lines = String(md ?? '').split(cr).join('').split(nl);
+  const out = [];
+  let inCode = false;
+  let codeLines = [];
+  let inList = false;
+  const closeList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith(fence)) {
+      closeList();
+      if (!inCode) { inCode = true; codeLines = []; }
+      else { inCode = false; out.push('<pre><code>' + __escapeHtml(codeLines.join(nl)) + '</code></pre>'); }
+      continue;
+    }
+    if (inCode) { codeLines.push(line); continue; }
+    const tr = line.trim();
+    if (!tr) { closeList(); continue; }
+    if (tr.startsWith('#### ')) { closeList(); out.push('<h4>' + __mdInline(tr.slice(5)) + '</h4>'); }
+    else if (tr.startsWith('### ')) { closeList(); out.push('<h3>' + __mdInline(tr.slice(4)) + '</h3>'); }
+    else if (tr.startsWith('## ')) { closeList(); out.push('<h2>' + __mdInline(tr.slice(3)) + '</h2>'); }
+    else if (tr.startsWith('# ')) { closeList(); out.push('<h1>' + __mdInline(tr.slice(2)) + '</h1>'); }
+    else if (tr.startsWith('- ') || tr.startsWith('* ')) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push('<li>' + __mdInline(tr.slice(2)) + '</li>');
+    } else {
+      closeList();
+      out.push('<p>' + __mdInline(tr) + '</p>');
+    }
+  }
+  closeList();
+  if (inCode) out.push('<pre><code>' + __escapeHtml(codeLines.join(nl)) + '</code></pre>');
+  return out.join(nl);
+}
+function __cssRule(selector, props) {
+  const decls = [];
+  if (props && typeof props === 'object' && !Array.isArray(props)) {
+    const keys = Object.keys(props);
+    for (let i = 0; i < keys.length; i++) {
+      decls.push(String(keys[i]) + ': ' + String(props[keys[i]]) + ';');
+    }
+  }
+  return String(selector) + ' { ' + decls.join(' ') + ' }';
+}
+function __csvEscapeCell(val) {
+  const nl = String.fromCharCode(10);
+  const cr = String.fromCharCode(13);
+  const s = val === null || val === undefined ? '' : String(val);
+  if (s.includes(',') || s.includes('"') || s.includes(nl) || s.includes(cr)) {
+    return '"' + s.split('"').join('""') + '"';
+  }
+  return s;
+}
+function __csvStringify(rows, headers) {
+  const nl = String.fromCharCode(10);
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return Array.isArray(headers) ? headers.map(__csvEscapeCell).join(',') : '';
+  }
+  const first = rows[0];
+  if (Array.isArray(first)) {
+    const lines = [];
+    if (Array.isArray(headers) && headers.length > 0) lines.push(headers.map(__csvEscapeCell).join(','));
+    for (let i = 0; i < rows.length; i++) lines.push((Array.isArray(rows[i]) ? rows[i] : [rows[i]]).map(__csvEscapeCell).join(','));
+    return lines.join(nl);
+  }
+  const cols = Array.isArray(headers) && headers.length > 0 ? headers.map(String) : Object.keys(first || {});
+  const lines = [cols.map(__csvEscapeCell).join(',')];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i] || {};
+    lines.push(cols.map((c) => __csvEscapeCell(r[c])).join(','));
+  }
+  return lines.join(nl);
+}
+function __chunk(list, size) {
+  if (!Array.isArray(list)) return [];
+  const n = Math.max(1, Math.trunc(Number(size) || 1));
+  const out = [];
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  return out;
+}
+function __pivotSum(rows, groupKey, valueKey) {
+  const out = {};
+  if (!Array.isArray(rows)) return out;
+  const gk = String(groupKey), vk = String(valueKey);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || typeof r !== 'object') continue;
+    const g = String(r[gk] ?? 'null');
+    const v = Number(r[vk] ?? 0);
+    out[g] = Number(((out[g] || 0) + (Number.isFinite(v) ? v : 0)).toFixed(10));
+  }
+  return out;
+}
+function __pluck(rows, key) {
+  if (!Array.isArray(rows)) return [];
+  const k = String(key);
+  return rows.map((r) => (r && typeof r === 'object' ? (r[k] ?? null) : null));
+}
+function __flattenDeep(list) {
+  if (!Array.isArray(list)) return [list];
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const el = list[i];
+    if (Array.isArray(el)) {
+      const sub = __flattenDeep(el);
+      for (let j = 0; j < sub.length; j++) out.push(sub[j]);
+    } else out.push(el);
+  }
+  return out;
+}
+function __slugify(text) {
+  const s = String(text ?? '').toLowerCase();
+  let out = '';
+  let lastDash = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { out += c; lastDash = false; }
+    else if (!lastDash && out.length > 0) { out += '-'; lastDash = true; }
+  }
+  while (out.endsWith('-')) out = out.slice(0, -1);
+  return out;
+}
+function __cronFieldVals(part, min, max) {
+  const set = {};
+  const chunks = String(part || '').split(',');
+  for (let i = 0; i < chunks.length; i++) {
+    const raw = chunks[i].trim();
+    if (!raw) return null;
+    let rangePart = raw;
+    let step = 1;
+    if (raw.includes('/')) {
+      const sp = raw.split('/');
+      if (sp.length !== 2) return null;
+      rangePart = sp[0];
+      step = Number(sp[1]);
+      if (!Number.isInteger(step) || step <= 0) return null;
+    }
+    let lo = min, hi = max;
+    if (rangePart !== '*') {
+      if (rangePart.includes('-')) {
+        const rp = rangePart.split('-');
+        if (rp.length !== 2) return null;
+        lo = Number(rp[0]); hi = Number(rp[1]);
+      } else {
+        lo = Number(rangePart); hi = raw.includes('/') ? max : lo;
+      }
+      if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < min || hi > max || lo > hi) return null;
+    }
+    for (let v = lo; v <= hi; v += step) set[v] = true;
+  }
+  return Object.keys(set).map(Number).sort((a, b) => a - b);
+}
+function __cronParse(expr) {
+  const parts = String(expr ?? '').trim().split(' ').filter((x) => x.length > 0);
+  if (parts.length !== 5) return { valid: false, error: 'Cron expression must have 5 fields (min hour dom month dow).' };
+  const minute = __cronFieldVals(parts[0], 0, 59);
+  const hour = __cronFieldVals(parts[1], 0, 23);
+  const dom = __cronFieldVals(parts[2], 1, 31);
+  const month = __cronFieldVals(parts[3], 1, 12);
+  const dow = __cronFieldVals(parts[4], 0, 6);
+  if (!minute || !hour || !dom || !month || !dow) return { valid: false, error: 'Invalid cron field value.' };
+  return { valid: true, minute, hour, dom, month, dow };
+}
+function __cronMatches(expr, isoOrMs) {
+  const parsed = __cronParse(expr);
+  if (!parsed.valid) return false;
+  const d = isoOrMs === undefined || isoOrMs === null ? new Date() : new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return false;
+  return (
+    parsed.minute.includes(d.getUTCMinutes()) &&
+    parsed.hour.includes(d.getUTCHours()) &&
+    parsed.dom.includes(d.getUTCDate()) &&
+    parsed.month.includes(d.getUTCMonth() + 1) &&
+    parsed.dow.includes(d.getUTCDay())
+  );
+}
+function __diffLines(oldText, newText) {
+  const nl = String.fromCharCode(10);
+  const cr = String.fromCharCode(13);
+  const a = String(oldText ?? '').split(cr).join('').split(nl);
+  const b = String(newText ?? '').split(cr).join('').split(nl);
+  const m = a.length, n = b.length;
+  const dp = [];
+  for (let i = 0; i <= m; i++) dp.push(new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const out = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { out.push({ type: 'same', line: j + 1, text: a[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: 'del', line: i + 1, text: a[i] }); i++; }
+    else { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
+  }
+  while (i < m) { out.push({ type: 'del', line: i + 1, text: a[i] }); i++; }
+  while (j < n) { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
+  return out;
 }
 const print = (...a) => { console.log(...a); return null; };
 const len = (v) => Array.isArray(v) || typeof v === 'string' ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
@@ -2280,6 +4350,7 @@ const avg = (xs) => xs.length ? sum(xs) / xs.length : 0;
 const upper = (s) => String(s).toUpperCase(), lower = (s) => String(s).toLowerCase(), trim = (s) => String(s).trim();
 const split = (s, sep) => String(s).split(sep), join = (xs, sep) => xs.join(sep), replace = (s, t, r) => String(s).split(t).join(r);
 const starts_with = (s, p) => String(s).startsWith(p), ends_with = (s, p) => String(s).endsWith(p);
+const contains = (c, x) => Array.isArray(c) || typeof c === 'string' ? c.includes(x) : Boolean(c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, String(x)));
 const pad_start = (s, w, f = ' ') => String(s).padStart(w, f || ' '), pad_end = (s, w, f = ' ') => String(s).padEnd(w, f || ' ');
 const slice = (v, a, b) => v.slice(a, b), keys = (m) => Object.keys(m), values = (m) => Object.values(m);
 const entries = (m) => (m && typeof m === 'object' && !Array.isArray(m)) ? Object.entries(m) : [], from_entries = (xs) => Object.fromEntries(xs || []);
@@ -2295,14 +4366,34 @@ const unique = (xs) => Array.from(new Set(xs));
 const json_parse = JSON.parse, json_stringify = (v, indent) => JSON.stringify(v, null, indent);
 const sha256 = (t) => __sha256Hex(t ?? ''), hmac_sha256 = (k, t) => __hmacSha256Hex(k ?? '', t ?? ''), hmac_verify = (k, p, s) => __hmacVerifyHex(k ?? '', p ?? '', s ?? '');
 const jwt_sign = (p, s, ttl) => __jwtSign(p, s ?? '', ttl), jwt_verify = (t, s) => __jwtVerify(t ?? '', s ?? '');
-const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), json_response = (st, d, h) => __jsonResponse(st, d, h), dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq) => fn(rq));
+const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), use = (r, h) => __addMiddleware(r, h), group = (r, p, fn) => __createGroup(r, p, fn, (f, g) => { if (typeof f === 'function') f(g); });
+const json_response = (st, d, h) => __jsonResponse(st, d, h), text_response = (st, t, h) => __textResponse(st, t, h), html_response = (st, t, h) => __htmlResponse(st, t, h);
+const validate = (d, s) => __validatePayload(d, s), url_encode = (t) => __urlEncode(t), url_decode = (t) => __urlDecode(t), query_parse = (q) => __queryParse(q), query_stringify = (o) => __queryStringify(o);
+const ok = (v) => __ok(v), err = (e) => __err(e), some = (v) => __some(v), none = () => __none(), is_ok = (v) => __isOk(v), is_err = (v) => __isErr(v), unwrap_or = (v, fb) => __unwrapOr(v, fb), result_unwrap = (v) => __resultUnwrap(v);
+const result_map = (v, fn) => { if (typeof fn !== 'function') throw new Error('result_map() expects a function.'); if (v && typeof v === 'object' && v.__tag === 'Ok') return __ok(fn(v.value)); if (v && typeof v === 'object' && v.__tag === 'Some') return __some(fn(v.value)); return v; };
+const try_call = (fn) => { if (typeof fn !== 'function') throw new Error('try_call() expects a function.'); try { return __ok(fn()); } catch (e) { return __err(e && e.message ? e.message : String(e)); } };
+const rate_limiter = (m, w) => __rateLimiter(m, w), allow_request = (l, k, n) => __allowRequest(l, k, n);
+const event_bus = () => __eventBus(), on_event = (b, t, h) => __onEvent(b, t, h), emit_event = (b, t, p) => __emitEvent(b, t, p, (fn, pl) => fn(pl));
+const percentile = (xs, p) => __percentile(xs, p), freq = (xs) => __freq(xs), take = (xs, n) => __take(xs, n), drop = (xs, n) => __drop(xs, n);
+const escape_html = (t) => __escapeHtml(t), template = (s, v) => __template(s, v), path_join = (...ps) => __pathJoin(ps), semver_compare = (a, b) => __semverCompare(a, b), duration_ms = (s) => __durationMs(s), bytes_format = (n) => __bytesFormat(n), glob_match = (p, t) => __globMatch(p, t);
+const freeze = (v) => __deepFreeze(v), is_frozen = (v) => __isFrozen(v), clone = (v) => __deepClone(v), deep_equal = (a, b) => __deepEqual(a, b), option_from = (v) => __optionFrom(v);
+const dbg = (...vals) => { if (vals.length >= 2) { console.log('[dbg] ' + String(vals[0]) + ' = ' + (typeof vals[1] === 'string' ? vals[1] : JSON.stringify(vals[1]))); return vals[1]; } console.log('[dbg] ' + (typeof vals[0] === 'string' ? vals[0] : JSON.stringify(vals[0]))); return vals[0]; };
+const tap = (val, fn) => { if (typeof fn === 'function') fn(val); return val; };
+const result_and_then = (r, fn) => { if (typeof fn !== 'function') throw new Error('result_and_then() expects (result, function).'); if (r && typeof r === 'object' && (r.__tag === 'Ok' || r.__tag === 'Some')) return fn(r.value); return r; };
+const result_or_else = (r, fn) => { if (typeof fn !== 'function') throw new Error('result_or_else() expects (result, function).'); if (r && typeof r === 'object' && r.__tag === 'Err') return fn(r.error); if (r && typeof r === 'object' && r.__tag === 'None') return fn(null); return r; };
+const pipe_result = (initial, fns) => { let cur = initial; const list = Array.isArray(fns) ? fns : []; if (cur && typeof cur === 'object' && (cur.__tag === 'Err' || cur.__tag === 'None')) return cur; if (cur && typeof cur === 'object' && (cur.__tag === 'Ok' || cur.__tag === 'Some')) cur = cur.value; for (const fn of list) { if (typeof fn !== 'function') throw new Error('pipe_result() expects a list of functions as its second argument.'); const next = fn(cur); if (next && typeof next === 'object' && (next.__tag === 'Err' || next.__tag === 'None')) return next; if (next && typeof next === 'object' && (next.__tag === 'Ok' || next.__tag === 'Some')) cur = next.value; else cur = next; } return __ok(cur); };
+const table_create = (n, c) => __tableCreate(n, c), table_insert = (t, r) => __tableInsert(t, r), table_select = (t, o) => __tableSelect(t, o), table_update = (t, w, p) => __tableUpdate(t, w, p), table_delete = (t, w) => __tableDelete(t, w), table_join = (l, r, lk, rk, k) => __tableJoin(l, r, lk, rk, k);
+const html_el = (t, a, c) => __htmlEl(t, a, c), html_raw = (h) => __htmlRaw(h), html_doc = (t, b, o) => __htmlDoc(t, b, o), markdown_to_html = (m) => __markdownToHtml(m), css_rule = (s, p) => __cssRule(s, p);
+const csv_stringify = (r, h) => __csvStringify(r, h), chunk = (l, n) => __chunk(l, n), pivot_sum = (r, g, v) => __pivotSum(r, g, v), pluck = (r, k) => __pluck(r, k), flatten_deep = (l) => __flattenDeep(l);
+const slugify = (t) => __slugify(t), cron_parse = (e) => __cronParse(e), cron_matches = (e, t) => __cronMatches(e, t), diff_lines = (a, b) => __diffLines(a, b);
+const dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
 const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
 const random = () => Math.random(), rand_int = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const read_file = (p) => fs.readFileSync(p, 'utf8'), write_file = (p, c) => { fs.writeFileSync(p, String(c), 'utf8'); return true; }, file_exists = (p) => fs.existsSync(p);
 const args = () => process.argv.slice(2), env = (k, fb = null) => process.env[k] ?? fb;
 const parse_args = (a, d) => Array.isArray(a) ? __parseArgs(a, d) : __parseArgs(process.argv.slice(2), a);
-const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q) => fn(q)) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
+const serve = (port, handler) => { const srv = http.createServer((req, res) => { let body = ''; req.on('data', (c) => body += c); req.on('end', () => { try { const url = new URL(req.url || '/', 'http://localhost:' + port); const rq = { method: req.method || 'GET', path: url.pathname, url: req.url || '/', headers: req.headers, body }; const out = handler && handler.__kovrent_router ? __dispatchRouter(handler, rq, (fn, q, nextFn) => (nextFn ? fn(q, nextFn) : fn(q))) : handler(rq); if (out && typeof out === 'object') { const h = { ...(out.headers || {}) }; if (!h['Content-Type']) h['Content-Type'] = String(out.type || 'text/plain; charset=utf-8'); res.writeHead(Number(out.status || 200), h); res.end(typeof out.body === 'string' ? out.body : JSON.stringify(out.body ?? '')); } else { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(out ?? '')); } } catch (e) { res.writeHead(500); res.end(String(e && e.message || e)); } }); }); srv.listen(Number(port)); return srv; };
 const cpu_count = () => Math.max(1, (os.cpus() || []).length);
 const use_npm = (spec) => createRequire(path.join(process.cwd(), 'package.json'))(String(spec));
 const parallel_map = (list, fn) => {

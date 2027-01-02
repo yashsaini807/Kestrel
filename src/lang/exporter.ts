@@ -15,6 +15,10 @@ import {
   buildEcosystemThreadsExample,
   buildModernV35Example,
   buildBackendApiExample,
+  buildPolyglotV36Example,
+  buildRustSafetyV37Example,
+  buildFullstackV38Example,
+  buildPowerV40Example,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
@@ -40,7 +44,7 @@ export function buildPackageJson(config: LanguageConfig): string {
     },
     files: ['bin', 'examples', 'README.md', 'LANGUAGE_SPEC.md', 'PUBLISHING_GUIDE.md'],
     scripts: {
-      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext} && node ./bin/${cli}.mjs examples/backend_api.${ext} && node ./bin/${cli}.mjs examples/modern_v35.${ext}`,
+      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext} && node ./bin/${cli}.mjs examples/backend_api.${ext} && node ./bin/${cli}.mjs examples/modern_v35.${ext} && node ./bin/${cli}.mjs examples/polyglot_v36.${ext} && node ./bin/${cli}.mjs examples/rust_safety_v37.${ext} && node ./bin/${cli}.mjs examples/fullstack_v38.${ext} && node ./bin/${cli}.mjs examples/power_v40.${ext}`,
       check: `node ./bin/${cli}.mjs --check examples/tic_tac_toe.${ext}`,
     },
     keywords: ['programming-language', 'compiler', 'interpreter', cli, ext],
@@ -169,14 +173,17 @@ function tokenize(source) {
     const two = ch + peek(1);
     if (two === '..') {
       const sl = line, sc = col; adv(); adv();
-      if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
+      if (peek() === '.') { adv(); tokens.push({ kind: 'OP', lexeme: '...', line: sl, col: sc }); }
+      else if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
       else tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
       continue;
     }
+    if (two === '??' && peek(2) === '=') { tokens.push({ kind: 'OP', lexeme: '??=', line, col }); adv(); adv(); adv(); continue; }
+    if (two === '**' && peek(2) === '=') { tokens.push({ kind: 'OP', lexeme: '**=', line, col }); adv(); adv(); adv(); continue; }
     if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/=', '??', '?.'].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
       tokens.push({ kind: 'OP', lexeme: two, line, col }); adv(); adv(); continue;
     }
-    if ('+-*/%<>=!?'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
+    if ('+-*/%<>=!?|'.includes(ch)) { tokens.push({ kind: 'OP', lexeme: adv(), line, col }); continue; }
     if ('(){}[],.:;'.includes(ch)) {
       if ('([{'.includes(ch)) depth++;
       if (')]}'.includes(ch) && depth > 0) depth--;
@@ -804,6 +811,124 @@ function createRuntime() {
   env.set('url_decode', (text) => __urlDecode(text));
   env.set('query_parse', (qs) => __queryParse(qs));
   env.set('query_stringify', (obj) => __queryStringify(obj));
+  env.set('ok', (v) => __ok(v));
+  env.set('err', (e) => __err(e));
+  env.set('some', (v) => __some(v));
+  env.set('none', () => __none());
+  env.set('is_ok', (v) => __isOk(v));
+  env.set('is_err', (v) => __isErr(v));
+  env.set('unwrap_or', (v, fb) => __unwrapOr(v, fb));
+  env.set('result_unwrap', (v) => __resultUnwrap(v));
+  env.set('result_map', (v, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_map() expects a function as its second argument.');
+    if (v && typeof v === 'object' && v.__tag === 'Ok') return __ok(fn(v.value));
+    if (v && typeof v === 'object' && v.__tag === 'Some') return __some(fn(v.value));
+    return v;
+  });
+  env.set('try_call', (fn) => {
+    if (typeof fn !== 'function') throw new Error('try_call() expects a function.');
+    try { return __ok(fn()); }
+    catch (e) { return __err(e instanceof ThrowSig ? String(e.value) : (e && e.message ? e.message : String(e))); }
+  });
+  env.set('rate_limiter', (maxReqs, winMs) => __rateLimiter(maxReqs, winMs));
+  env.set('allow_request', (lim, key, nowMs) => __allowRequest(lim, key, nowMs));
+  env.set('event_bus', () => __eventBus());
+  env.set('on_event', (bus, topic, handler) => __onEvent(bus, topic, handler));
+  env.set('emit_event', (bus, topic, payload) => __emitEvent(bus, topic, payload, (fn, p) => fn(p)));
+  env.set('percentile', (list, p) => __percentile(list, p));
+  env.set('freq', (list) => __freq(list));
+  env.set('take', (list, n) => __take(list, n));
+  env.set('drop', (list, n) => __drop(list, n));
+  env.set('escape_html', (text) => __escapeHtml(text));
+  env.set('template', (str, vars) => __template(str, vars));
+  env.set('path_join', (...parts) => __pathJoin(parts));
+  env.set('semver_compare', (a, b) => __semverCompare(a, b));
+  env.set('duration_ms', (spec) => __durationMs(spec));
+  env.set('bytes_format', (n) => __bytesFormat(n));
+  env.set('glob_match', (pat, text) => __globMatch(pat, text));
+  env.set('freeze', (v) => __deepFreeze(v));
+  env.set('is_frozen', (v) => __isFrozen(v));
+  env.set('clone', (v) => __deepClone(v));
+  env.set('deep_equal', (a, b) => __deepEqual(a, b));
+  env.set('dbg', (...vals) => {
+    const fmtDbg = (v) => (typeof v === 'string' ? v : (v === null || v === undefined ? 'null' : JSON.stringify(v)));
+    if (vals.length >= 2) {
+      console.log('[dbg] ' + String(vals[0]) + ' = ' + fmtDbg(vals[1]));
+      return vals[1];
+    }
+    console.log('[dbg] ' + fmtDbg(vals[0]));
+    return vals[0];
+  });
+  env.set('tap', (val, fn) => {
+    if (typeof fn === 'function') fn(val);
+    return val;
+  });
+  env.set('result_and_then', (r, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_and_then() expects (result, function).');
+    if (r && typeof r === 'object' && (r.__tag === 'Ok' || r.__tag === 'Some')) return fn(r.value);
+    return r;
+  });
+  env.set('result_or_else', (r, fn) => {
+    if (typeof fn !== 'function') throw new Error('result_or_else() expects (result, function).');
+    if (r && typeof r === 'object' && r.__tag === 'Err') return fn(r.error);
+    if (r && typeof r === 'object' && r.__tag === 'None') return fn(null);
+    return r;
+  });
+  env.set('option_from', (v) => __optionFrom(v));
+  env.set('pipe_result', (initial, fns) => {
+    let cur = initial;
+    const list = Array.isArray(fns) ? fns : [];
+    if (cur && typeof cur === 'object' && (cur.__tag === 'Err' || cur.__tag === 'None')) return cur;
+    if (cur && typeof cur === 'object' && (cur.__tag === 'Ok' || cur.__tag === 'Some')) cur = cur.value;
+    for (const fn of list) {
+      if (typeof fn !== 'function') throw new Error('pipe_result() expects a list of functions as its second argument.');
+      const next = fn(cur);
+      if (next && typeof next === 'object' && (next.__tag === 'Err' || next.__tag === 'None')) return next;
+      if (next && typeof next === 'object' && (next.__tag === 'Ok' || next.__tag === 'Some')) cur = next.value;
+      else cur = next;
+    }
+    return __ok(cur);
+  });
+  env.set('table_create', (name, cols) => __tableCreate(name, cols));
+  env.set('table_insert', (tbl, row) => __tableInsert(tbl, row));
+  env.set('table_select', (tbl, opts) => __tableSelect(tbl, opts));
+  env.set('table_update', (tbl, where, patch) => __tableUpdate(tbl, where, patch));
+  env.set('table_delete', (tbl, where) => __tableDelete(tbl, where));
+  env.set('table_join', (lt, rt, lk, rk, kind) => __tableJoin(lt, rt, lk, rk, kind));
+  env.set('html_el', (tag, attrs, children) => __htmlEl(tag, attrs, children));
+  env.set('html_raw', (html) => __htmlRaw(html));
+  env.set('html_doc', (title, body, opts) => __htmlDoc(title, body, opts));
+  env.set('markdown_to_html', (md) => __markdownToHtml(md));
+  env.set('css_rule', (sel, props) => __cssRule(sel, props));
+  env.set('csv_stringify', (rows, headers) => __csvStringify(rows, headers));
+  env.set('chunk', (list, size) => __chunk(list, size));
+  env.set('pivot_sum', (rows, gk, vk) => __pivotSum(rows, gk, vk));
+  env.set('pluck', (rows, key) => __pluck(rows, key));
+  env.set('flatten_deep', (list) => __flattenDeep(list));
+  env.set('slugify', (text) => __slugify(text));
+  env.set('cron_parse', (expr) => __cronParse(expr));
+  env.set('cron_matches', (expr, t) => __cronMatches(expr, t));
+  env.set('diff_lines', (a, b) => __diffLines(a, b));
+  env.set('graph_new', (d) => __graphNew(d));
+  env.set('graph_add_edge', (g, u, v, w) => __graphAddEdge(g, u, v, w));
+  env.set('graph_bfs', (g, s) => __graphBfs(g, s));
+  env.set('graph_shortest_path', (g, s, t) => __graphShortestPath(g, s, t));
+  env.set('graph_topo_sort', (g) => __graphTopoSort(g));
+  env.set('fsm_create', (i, tr) => __fsmCreate(i, tr));
+  env.set('fsm_can', (f, e) => __fsmCan(f, e));
+  env.set('fsm_send', (f, e) => __fsmSend(f, e));
+  env.set('cache_create', (cap) => __cacheCreate(cap));
+  env.set('cache_set', (c, k, v) => __cacheSet(c, k, v));
+  env.set('cache_get', (c, k) => __cacheGet(c, k));
+  env.set('levenshtein', (a, b) => __levenshtein(a, b));
+  env.set('fuzzy_search', (items, q, key) => __fuzzySearch(items, q, key));
+  env.set('tokenize_words', (t) => __tokenizeWords(t));
+  env.set('bm25_search', (docs, q, lim) => __bm25Search(docs, q, lim));
+  env.set('mat_mul', (a, b) => __matMul(a, b));
+  env.set('mat_transpose', (m) => __matTranspose(m));
+  env.set('rle_encode', (t) => __rleEncode(t));
+  env.set('rle_decode', (e) => __rleDecode(e));
+  env.set('histogram', (nums, bins) => __histogram(nums, bins));
   env.set('dispatch', (r, a, b, c) => {
     const req = typeof a === 'string' && typeof b === 'string'
       ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
@@ -929,10 +1054,15 @@ function parseProgram(source) {
     if (!checkP(')')) {
       do {
         if (checkP(')')) break;
+        const isRest = matchOp('...');
         const name = adv().lexeme;
         const typeAnn = skipType();
-        const defaultValue = matchOp('=') ? parseExpr() : null;
-        ps.push({ name, typeAnn, defaultValue });
+        const defaultValue = !isRest && matchOp('=') ? parseExpr() : null;
+        ps.push({ name, typeAnn, defaultValue, isRest });
+        if (isRest) {
+          if (checkP(',')) throw new Error('Rest parameter must be the last parameter.');
+          break;
+        }
       } while (matchP(','));
     }
     expectP(')');
@@ -994,16 +1124,18 @@ function parseProgram(source) {
 
   function parseStmt() {
     skipNL();
-    if (matchKw('let')) {
+    const curTok = peek();
+    const isConst = curTok.kind === 'IDENT' && curTok.lexeme === 'const' && (peek(1).kind === 'IDENT' || (peek(1).kind === 'PUNCT' && (peek(1).lexeme === '[' || peek(1).lexeme === '{')));
+    if (matchKw('let') || (isConst && adv())) {
       if (checkP('[') || checkP('{')) {
         const pattern = parseBindingPattern();
         matchOp('=');
         const init = parseExpr(); matchP(';'); skipNL();
-        return { kind: 'DestructLet', pattern, init };
+        return { kind: 'DestructLet', pattern, isConst, init };
       }
       const name = adv().lexeme; const typeAnn = skipType(); matchOp('=');
       const init = parseExpr(); matchP(';'); skipNL();
-      return { kind: 'Let', name, typeAnn, init };
+      return { kind: 'Let', name, typeAnn, isConst, init };
     }
     if (matchKw('fn')) return parseFnDecl();
     if (matchKw('class')) {
@@ -1091,7 +1223,7 @@ function parseProgram(source) {
     if (
       peek().kind === 'IDENT' &&
       peek().lexeme === 'defer' &&
-      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek(1).lexeme)) &&
+      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/=', '**=', '??='].includes(peek(1).lexeme)) &&
       !(peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(peek(1).lexeme))
     ) {
       adv();
@@ -1104,7 +1236,7 @@ function parseProgram(source) {
         bodyStmt = { kind: 'Print', args };
       } else {
         const dexpr = parseExpr();
-        if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+        if (['=', '+=', '-=', '*=', '/=', '**=', '??='].some(checkOp)) {
           const op = adv().lexeme;
           const val = parseExpr(); matchP(';'); skipNL();
           bodyStmt = { kind: 'Assign', target: dexpr, op, val };
@@ -1116,7 +1248,7 @@ function parseProgram(source) {
       return { kind: 'Defer', body: bodyStmt };
     }
     const expr = parseExpr();
-    if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+    if (['=', '+=', '-=', '*=', '/=', '**=', '??='].some(checkOp)) {
       const op = adv().lexeme;
       const val = parseExpr(); matchP(';'); skipNL();
       return { kind: 'Assign', target: expr, op, val };
@@ -1153,16 +1285,46 @@ function parseProgram(source) {
     if (checkOp('-') || checkOp('!') || checkKw('not')) { const o = adv(); return { kind: 'Un', op: o.kind === 'KEYWORD' ? 'not' : o.lexeme, x: parseUnary() }; }
     return parsePost();
   }
+  function isTernaryQ() {
+    const next = peek(1);
+    if (
+      next.kind === 'EOF' ||
+      next.kind === 'NEWLINE' ||
+      (next.kind === 'PUNCT' && (next.lexeme === ':' || next.lexeme === ';' || next.lexeme === ',' || next.lexeme === ')' || next.lexeme === ']' || next.lexeme === '}' || next.lexeme === '.')) ||
+      (next.kind === 'OP' && ['+','*','/','%','**','==','!=','<','<=','>','>=','&&','||','??','|>','..','..=','?','?.','=>'].includes(next.lexeme)) ||
+      (next.kind === 'KEYWORD' && (next.lexeme === CONFIG.keywords.and || next.lexeme === CONFIG.keywords.or))
+    ) return false;
+    let depth = 0;
+    for (let off = 1; off < 256; off++) {
+      const t = peek(off);
+      if (t.kind === 'EOF') return false;
+      if (depth === 0) {
+        if (t.kind === 'NEWLINE') return false;
+        if (t.kind === 'PUNCT' && (t.lexeme === ';' || t.lexeme === ',' || t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}')) return false;
+        if (t.kind === 'OP' && t.lexeme === '=>') return false;
+        if (t.kind === 'PUNCT' && t.lexeme === ':') return true;
+      }
+      if (t.kind === 'PUNCT') {
+        if (t.lexeme === '(' || t.lexeme === '[' || t.lexeme === '{') depth++;
+        else if (t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}') {
+          if (depth === 0) return false;
+          depth--;
+        }
+      }
+    }
+    return false;
+  }
   function parsePost() {
     let e = parsePrim();
     while (true) {
-      if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
+      if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(matchOp('...') ? { kind: 'Spread', arg: parseExpr() } : parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
       else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
       else if (matchOp('?.')) {
         if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx, optional: true }; }
         else { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: true }; }
       }
+      else if (checkOp('?') && !isTernaryQ()) { adv(); e = { kind: 'TryProp', operand: e }; }
       else break;
     }
     return e;
@@ -1183,15 +1345,111 @@ function parseProgram(source) {
       if (CONFIG.blockStyle === 'keywords') matchKw('end');
       return { kind: 'FnExpr', params, body };
     }
+    if (t.kind === 'IDENT' && t.lexeme === 'match' && looksLikeMatchExpr()) {
+      adv();
+      return parseMatchExpr();
+    }
     if (t.kind === 'IDENT' || (t.kind === 'KEYWORD' && t.value === 'print')) { adv(); return { kind: 'Id', name: t.lexeme }; }
     if (matchP('(')) { const e = parseExpr(); expectP(')'); return e; }
-    if (matchP('[')) { const els = []; if (!checkP(']')) { do { if (checkP(']')) break; els.push(parseExpr()); } while (matchP(',')); } expectP(']'); return { kind: 'List', els }; }
+    if (matchP('[')) { const els = []; if (!checkP(']')) { do { if (checkP(']')) break; els.push(matchOp('...') ? { kind: 'Spread', arg: parseExpr() } : parseExpr()); } while (matchP(',')); } expectP(']'); return { kind: 'List', els }; }
     if (matchP('{')) {
       const ents = [];
-      if (!checkP('}')) { do { if (checkP('}')) break; const kt = adv(); expectP(':'); ents.push([kt.kind === 'STRING' ? kt.value : kt.lexeme, parseExpr()]); } while (matchP(',')); }
+      if (!checkP('}')) {
+        do {
+          if (checkP('}')) break;
+          if (matchOp('...')) { ents.push([null, parseExpr(), true]); continue; }
+          const kt = adv();
+          const key = kt.kind === 'STRING' ? kt.value : kt.lexeme;
+          if (kt.kind === 'IDENT' && (checkP(',') || checkP('}'))) ents.push([key, { kind: 'Id', name: kt.lexeme }, false]);
+          else { expectP(':'); ents.push([key, parseExpr(), false]); }
+        } while (matchP(','));
+      }
       expectP('}'); return { kind: 'Map', ents };
     }
     throw new Error(\`Line \${t.line}: unexpected token "\${t.lexeme}"\`);
+  }
+  function looksLikeMatchExpr() {
+    const next = peek(1);
+    if (next.kind === 'EOF' || next.kind === 'NEWLINE') return false;
+    if (next.kind === 'PUNCT' && [',', ';', ')', ']', '}', '.', ':'].includes(next.lexeme)) return false;
+    if (next.kind === 'OP' && next.lexeme !== '-') return false;
+    let d = 0;
+    for (let k = 1; k < 60; k++) {
+      const tk = peek(k);
+      if (tk.kind === 'EOF') return false;
+      if (tk.kind === 'PUNCT') {
+        if (tk.lexeme === '(' || tk.lexeme === '[') d++;
+        else if (tk.lexeme === ')' || tk.lexeme === ']') { if (d === 0) return false; d--; }
+        else if (tk.lexeme === '{' && d === 0) return true;
+        else if (tk.lexeme === ';' && d === 0) return false;
+      }
+      if (tk.kind === 'NEWLINE' && d === 0) return false;
+    }
+    return false;
+  }
+  function parseMatchAtomPat() {
+    const t = peek();
+    if (t.kind === 'IDENT' && t.lexeme === '_') { adv(); return { kind: 'Wild' }; }
+    if (t.kind === 'NUMBER' || (t.kind === 'OP' && t.lexeme === '-' && peek(1).kind === 'NUMBER')) {
+      let neg = false;
+      if (t.kind === 'OP') { adv(); neg = true; }
+      const nTok = adv();
+      const start = neg ? -Number(nTok.value) : Number(nTok.value);
+      if (matchOp('..=') || checkOp('..')) {
+        const inc = tokens[pos - 1]?.lexeme === '..=';
+        if (!inc) adv();
+        const endNeg = matchOp('-');
+        const eTok = adv();
+        const end = endNeg ? -Number(eTok.value) : Number(eTok.value);
+        return { kind: 'Range', start, end, inclusive: inc };
+      }
+      return { kind: 'Lit', value: start };
+    }
+    if (t.kind === 'STRING') { adv(); return { kind: 'Lit', value: String(t.value ?? '') }; }
+    if (matchKw('true')) return { kind: 'Lit', value: true };
+    if (matchKw('false')) return { kind: 'Lit', value: false };
+    if (matchKw('null')) return { kind: 'Lit', value: null };
+    if (t.kind === 'IDENT' && (t.lexeme === 'Ok' || t.lexeme === 'Err' || t.lexeme === 'Some' || t.lexeme === 'None')) {
+      const tag = adv().lexeme;
+      let binding = null;
+      if (tag !== 'None' && matchP('(')) {
+        if (!checkP(')')) { const b = adv().lexeme; binding = b === '_' ? null : b; }
+        expectP(')');
+      }
+      return { kind: 'Tag', tag, binding };
+    }
+    if (t.kind === 'IDENT') { adv(); return { kind: 'Bind', name: t.lexeme }; }
+    throw new Error(\`Line \${t.line}: invalid match pattern "\${t.lexeme}"\`);
+  }
+  function parseMatchPat() {
+    const first = parseMatchAtomPat();
+    if (!checkOp('|')) return first;
+    const patterns = [first];
+    while (matchOp('|')) patterns.push(parseMatchAtomPat());
+    return { kind: 'Or', patterns };
+  }
+  function parseMatchExpr() {
+    const subject = parseExpr();
+    expectP('{'); skipNL();
+    const arms = [];
+    while (!checkP('}') && peek().kind !== 'EOF') {
+      const pattern = parseMatchPat();
+      const guard = matchKw('if') ? parseExpr() : null;
+      if (!matchOp('=>')) throw new Error(\`Line \${peek().line}: expected "=>" in match arm\`);
+      skipNL();
+      if (checkP('{')) {
+        adv(); skipNL();
+        const bodyStmts = [];
+        while (!checkP('}') && peek().kind !== 'EOF') { bodyStmts.push(parseStmt()); skipNL(); }
+        expectP('}');
+        arms.push({ pattern, guard, body: bodyStmts, isBlock: true });
+      } else {
+        arms.push({ pattern, guard, body: parseExpr(), isBlock: false });
+      }
+      matchP(','); skipNL();
+    }
+    expectP('}');
+    return { kind: 'Match', subject, arms };
   }
 
   const body = [];
@@ -1217,9 +1475,11 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (e.kind === 'Id') return e.name;
     if (e.kind === 'This') return 'this';
     if (e.kind === 'List') return '[' + e.els.map(emitE).join(', ') + ']';
-    if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v]) => JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
+    if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v, sp]) => sp ? '...' + emitE(v) : JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
+    if (e.kind === 'Spread') return '...' + emitE(e.arg);
     if (e.kind === 'Un') return (e.op === 'not' ? '!' : e.op) + emitE(e.x);
     if (e.kind === 'Ternary') return '(' + emitE(e.test) + ' ? ' + emitE(e.consequent) + ' : ' + emitE(e.alternate) + ')';
+    if (e.kind === 'TryProp') return '__tryProp(' + emitE(e.operand) + ')';
     if (e.kind === 'Pipe') return e.r.kind === 'Call'
       ? emitE(e.r.fn) + '(' + [emitE(e.l), ...e.r.args.map(emitE)].join(', ') + ')'
       : emitE(e.r) + '(' + emitE(e.l) + ')';
@@ -1235,10 +1495,32 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (e.kind === 'Call') return emitE(e.fn) + '(' + e.args.map(emitE).join(', ') + ')';
     if (e.kind === 'Idx') return e.optional ? '(' + emitE(e.tgt) + '?.[' + emitE(e.idx) + '] ?? null)' : emitE(e.tgt) + '[' + emitE(e.idx) + ']';
     if (e.kind === 'Mem') return e.optional ? '(' + emitE(e.tgt) + '?.' + e.prop + ' ?? null)' : emitE(e.tgt) + '.' + e.prop;
+    if (e.kind === 'Match') {
+      const emitPC = (pat) => {
+        if (pat.kind === 'Wild') return { cond: 'true', binds: [] };
+        if (pat.kind === 'Lit') return { cond: '__m === ' + JSON.stringify(pat.value), binds: [] };
+        if (pat.kind === 'Range') return { cond: '(typeof __m === "number" && __m >= ' + pat.start + ' && __m ' + (pat.inclusive ? '<=' : '<') + ' ' + pat.end + ')', binds: [] };
+        if (pat.kind === 'Or') return { cond: '(' + pat.patterns.map((sub) => emitPC(sub).cond).join(' || ') + ')', binds: [] };
+        if (pat.kind === 'Tag') return { cond: '(__m && typeof __m === "object" && __m.__tag === ' + JSON.stringify(pat.tag) + ')', binds: pat.binding ? ['const ' + pat.binding + ' = __m.' + (pat.tag === 'Err' ? 'error' : 'value') + ';'] : [] };
+        return { cond: 'true', binds: ['const ' + pat.name + ' = __m;'] };
+      };
+      const arms = e.arms.map((arm) => {
+        const { cond, binds } = emitPC(arm.pattern);
+        const bp = binds.length ? binds.join(' ') + ' ' : '';
+        const go = arm.guard ? 'if (' + emitE(arm.guard) + ') { ' : '';
+        const gc = arm.guard ? ' }' : '';
+        if (arm.isBlock) {
+          const inner = arm.body.map((st, idx) => (idx === arm.body.length - 1 && st.kind === 'Expr') ? 'return ' + emitE(st.expr) + ';' : transpile([st], 0, false, false).trim()).join(' ');
+          return '  if (' + cond + ') { ' + bp + go + inner + gc + ' }';
+        }
+        return '  if (' + cond + ') { ' + bp + go + 'return ' + emitE(arm.body) + ';' + gc + ' }';
+      }).join('\\n');
+      return '(() => {\\n  const __m = ' + emitE(e.subject) + ';\\n' + arms + '\\n  throw new Error("Non-exhaustive match: " + String(__m));\\n})()';
+    }
     if (e.kind === 'FnExpr') return '(' + emitPs(e.params) + ') => {\\n' + emitDeferBlock(e.body, lvl + 1) + '\\n' + pad + '}';
     return 'null';
   };
-  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
+  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.isRest ? '...' + p.name : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
   const emitPat = (pat) => pat.kind === 'ListPat'
     ? '[' + pat.names.map((n) => (n === '_' ? '' : n + ' = null')).join(', ') + ']'
     : '{ ' + pat.keys.filter((k) => k !== '_').map((k) => k + ' = null').join(', ') + ' }';
@@ -1251,21 +1533,62 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     }
     return false;
   };
+  const hasTryPropE = (e) => {
+    if (!e || typeof e !== 'object') return false;
+    if (e.kind === 'TryProp') return true;
+    if (e.kind === 'Un') return hasTryPropE(e.x);
+    if (e.kind === 'Bin' || e.kind === 'Pipe') return hasTryPropE(e.l) || hasTryPropE(e.r);
+    if (e.kind === 'Ternary') return hasTryPropE(e.test) || hasTryPropE(e.consequent) || hasTryPropE(e.alternate);
+    if (e.kind === 'Call') return hasTryPropE(e.fn) || (e.args || []).some(hasTryPropE);
+    if (e.kind === 'Idx') return hasTryPropE(e.tgt) || hasTryPropE(e.idx);
+    if (e.kind === 'Mem') return hasTryPropE(e.tgt);
+    if (e.kind === 'List') return (e.els || []).some(hasTryPropE);
+    if (e.kind === 'Map') return (e.ents || []).some(([, v]) => hasTryPropE(v));
+    if (e.kind === 'Spread') return hasTryPropE(e.arg);
+    if (e.kind === 'Match') return hasTryPropE(e.subject) || (e.arms || []).some((a) => (a.guard ? hasTryPropE(a.guard) : false) || (a.isBlock ? hasTryPropS(a.body || []) : hasTryPropE(a.body)));
+    return false;
+  };
+  const hasTryPropS = (list) => {
+    for (const st of list) {
+      if (st.kind === 'Fn' || st.kind === 'Class') continue;
+      if (st.kind === 'Let' || st.kind === 'DestructLet') { if (hasTryPropE(st.init)) return true; }
+      else if (st.kind === 'Assign') { if (hasTryPropE(st.target) || hasTryPropE(st.val)) return true; }
+      else if (st.kind === 'Return' || st.kind === 'Throw') { if (st.val && hasTryPropE(st.val)) return true; }
+      else if (st.kind === 'Expr') { if (hasTryPropE(st.expr)) return true; }
+      else if (st.kind === 'Print') { if ((st.args || []).some(hasTryPropE)) return true; }
+      else if (st.kind === 'Defer') { if (hasTryPropS([st.body])) return true; }
+      else if (st.kind === 'If' && ((st.branches || []).some((b) => hasTryPropE(b.test) || hasTryPropS(b.body)) || (st.elseBody && hasTryPropS(st.elseBody)))) return true;
+      else if (st.kind === 'For' && (hasTryPropE(st.iter) || hasTryPropS(st.body))) return true;
+      else if (st.kind === 'While' && (hasTryPropE(st.test) || hasTryPropS(st.body))) return true;
+      else if (st.kind === 'Try' && (hasTryPropS(st.tryBody) || (st.catchBody && hasTryPropS(st.catchBody)) || (st.finallyBody && hasTryPropS(st.finallyBody)))) return true;
+    }
+    return false;
+  };
   const emitDeferBlock = (list, l) => {
     const p = '  '.repeat(l);
-    if (!hasDefer(list)) return transpile(list, l, false, false);
-    if (l === 0) {
+    const wrapProp = l > 0 && hasTryPropS(list);
+    const bl = wrapProp ? l + 1 : l;
+    const bp = '  '.repeat(bl);
+    let innerBlock;
+    if (!hasDefer(list)) {
+      innerBlock = transpile(list, bl, false, false);
+    } else if (l === 0) {
       const fns = list.filter((st) => st.kind === 'Fn');
       const rest = list.filter((st) => st.kind !== 'Fn');
       const fnCode = fns.length ? transpile(fns, 0, false, false) + '\\n' : '';
-      return fnCode + 'var __defers = [];\\ntry {\\n' + transpile(rest, 1, false, true) + '\\n} finally {\\n  while (__defers.length > 0) __defers.pop()();\\n}';
+      innerBlock = fnCode + 'var __defers = [];\\ntry {\\n' + transpile(rest, 1, false, true) + '\\n} finally {\\n  while (__defers.length > 0) __defers.pop()();\\n}';
+    } else {
+      innerBlock = bp + 'const __defers = [];\\n' + bp + 'try {\\n' + transpile(list, bl + 1, false, false) + '\\n' + bp + '} finally {\\n' + bp + '  while (__defers.length > 0) __defers.pop()();\\n' + bp + '}';
     }
-    return p + 'const __defers = [];\\n' + p + 'try {\\n' + transpile(list, l + 1, false, false) + '\\n' + p + '} finally {\\n' + p + '  while (__defers.length > 0) __defers.pop()();\\n' + p + '}';
+    if (wrapProp) {
+      return p + 'try {\\n' + innerBlock + '\\n' + p + '} catch (__propErr) {\\n' + bp + 'if (__propErr && __propErr.__kovrent_prop) return __propErr.value;\\n' + bp + 'throw __propErr;\\n' + p + '}';
+    }
+    return innerBlock;
   };
   if (topWrap && hasDefer(stmts)) return emitDeferBlock(stmts, lvl);
   return stmts.map((s) => {
-    if (s.kind === 'Let') return pad + declKw + ' ' + s.name + ' = ' + emitE(s.init) + ';';
-    if (s.kind === 'DestructLet') return pad + declKw + ' ' + emitPat(s.pattern) + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'Let') return pad + (topVar ? 'var' : s.isConst ? 'const' : 'let') + ' ' + s.name + ' = ' + emitE(s.init) + ';';
+    if (s.kind === 'DestructLet') return pad + (topVar ? 'var' : s.isConst ? 'const' : 'let') + ' ' + emitPat(s.pattern) + ' = ' + emitE(s.init) + ';';
     if (s.kind === 'Defer') return pad + '__defers.push(() => { ' + transpile([s.body], 0, false, false).trim() + ' });';
     if (s.kind === 'Assign') return pad + emitE(s.target) + ' ' + s.op + ' ' + emitE(s.val) + ';';
     if (s.kind === 'Fn') return pad + 'function ' + s.name + '(' + emitPs(s.params) + ') {\\n' + emitDeferBlock(s.body, lvl + 1) + '\\n' + pad + '}';
@@ -1286,7 +1609,11 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (s.kind === 'Throw') return pad + 'throw ' + emitE(s.val) + ';';
     if (s.kind === 'Try') {
       let out = pad + 'try {\\n' + transpile(s.tryBody, lvl + 1, false) + '\\n' + pad + '}';
-      if (s.catchBody) out += ' catch' + (s.catchVar ? ' (' + s.catchVar + ')' : '') + ' {\\n' + transpile(s.catchBody, lvl + 1, false) + '\\n' + pad + '}';
+      if (s.catchBody) {
+        const errV = s.catchVar || '__kovrent_e';
+        const guard = '  '.repeat(lvl + 1) + 'if (' + errV + ' && ' + errV + '.__kovrent_prop) throw ' + errV + ';\\n';
+        out += ' catch (' + errV + ') {\\n' + guard + transpile(s.catchBody, lvl + 1, false) + '\\n' + pad + '}';
+      }
       if (s.finallyBody) out += ' finally {\\n' + transpile(s.finallyBody, lvl + 1, false) + '\\n' + pad + '}';
       return out;
     }
@@ -1304,20 +1631,35 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     for (let c = env; c; c = c.__parent) if (c.has(name)) return c.get(name);
     throw new Error(\`Unknown name "\${name}"\`);
   };
+  const defVar = (env, name, val, isConst = false) => {
+    env.set(name, val);
+    if (isConst) {
+      if (!env.__consts) env.__consts = new Set();
+      env.__consts.add(name);
+    } else if (env.__consts) {
+      env.__consts.delete(name);
+    }
+  };
   const assign = (env, name, val) => {
-    for (let c = env; c; c = c.__parent) if (c.has(name)) { c.set(name, val); return; }
+    for (let c = env; c; c = c.__parent) {
+      if (c.has(name)) {
+        if (c.__consts && c.__consts.has(name)) throw new Error(\`Cannot reassign immutable const "\${name}".\`);
+        c.set(name, val);
+        return;
+      }
+    }
     throw new Error(\`Cannot assign undeclared "\${name}"\`);
   };
-  const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : rhs;
+  const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : op === '**=' ? Math.pow(Number(cur), Number(rhs)) : op === '??=' ? (cur === null || cur === undefined ? rhs : cur) : rhs;
   const deferStacks = [[]];
-  const bindPattern = (pat, val, targetEnv) => {
+  const bindPattern = (pat, val, targetEnv, isConst = false) => {
     if (pat.kind === 'ListPat') {
       if (!Array.isArray(val)) throw new Error(\`Cannot array-destructure value of type "\${typeof val}".\`);
-      pat.names.forEach((n, i) => { if (n !== '_') targetEnv.set(n, i < val.length ? val[i] : null); });
+      pat.names.forEach((n, i) => { if (n !== '_') defVar(targetEnv, n, i < val.length ? val[i] : null, isConst); });
       return;
     }
     if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error(\`Cannot map-destructure value of type "\${typeof val}".\`);
-    pat.keys.forEach((k) => { if (k !== '_') targetEnv.set(k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null); });
+    pat.keys.forEach((k) => { if (k !== '_') defVar(targetEnv, k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null, isConst); });
   };
 
   const makeFn = (params, body, env, selfObj, returnType, fnName = 'fn', requires = null, ensures = null) => (...args) => {
@@ -1327,7 +1669,8 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const pname = typeof p === 'string' ? p : p.name;
       const ptype = typeof p === 'string' ? null : p.typeAnn;
       const pdef = typeof p === 'string' ? null : p.defaultValue;
-      const val = (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
+      const pRest = typeof p !== 'string' && Boolean(p.isRest);
+      const val = pRest ? args.slice(idx) : (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
       checkType(val, ptype, \`parameter "\${pname}" of \${fnName}()\`);
       local.set(pname, val);
     });
@@ -1368,12 +1711,12 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     if (s.kind === 'Let') {
       const v = evalE(s.init, env);
       checkType(v, s.typeAnn, \`variable "\${s.name}"\`);
-      env.set(s.name, v);
+      defVar(env, s.name, v, Boolean(s.isConst));
       return v;
     }
     if (s.kind === 'DestructLet') {
       const v = evalE(s.init, env);
-      bindPattern(s.pattern, v, env);
+      bindPattern(s.pattern, v, env, Boolean(s.isConst));
       return v;
     }
     if (s.kind === 'Defer') {
@@ -1381,16 +1724,34 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'Assign') {
-      const rhs = evalE(s.val, env);
-      if (s.target.kind === 'Id') assign(env, s.target.name, s.op === '=' ? rhs : applyOp(lookup(env, s.target.name), s.op, rhs));
-      else if (s.target.kind === 'Idx') {
-        const t = evalE(s.target.tgt, env), k = evalE(s.target.idx, env);
-        t[k] = s.op === '=' ? rhs : applyOp(t[k], s.op, rhs);
-      } else if (s.target.kind === 'Mem') {
-        const t = evalE(s.target.tgt, env);
-        t[s.target.prop] = s.op === '=' ? rhs : applyOp(t[s.target.prop], s.op, rhs);
+      if (s.target.kind === 'Id') {
+        if (s.op === '??=') {
+          const cur = lookup(env, s.target.name);
+          if (cur !== null && cur !== undefined) return cur;
+          const rhs = evalE(s.val, env);
+          assign(env, s.target.name, rhs);
+          return rhs;
+        }
+        const rhs = evalE(s.val, env);
+        const next = s.op === '=' ? rhs : applyOp(lookup(env, s.target.name), s.op, rhs);
+        assign(env, s.target.name, next);
+        return next;
       }
-      return rhs;
+      if (s.target.kind === 'Idx') {
+        const t = evalE(s.target.tgt, env), k = evalE(s.target.idx, env);
+        if (s.op === '??=' && t[k] !== null && t[k] !== undefined) return t[k];
+        const rhs = evalE(s.val, env);
+        t[k] = s.op === '=' ? rhs : applyOp(t[k], s.op, rhs);
+        return t[k];
+      }
+      if (s.target.kind === 'Mem') {
+        const t = evalE(s.target.tgt, env);
+        if (s.op === '??=' && t[s.target.prop] !== null && t[s.target.prop] !== undefined) return t[s.target.prop];
+        const rhs = evalE(s.val, env);
+        t[s.target.prop] = s.op === '=' ? rhs : applyOp(t[s.target.prop], s.op, rhs);
+        return t[s.target.prop];
+      }
+      return null;
     }
     if (s.kind === 'Fn') {
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
@@ -1506,10 +1867,39 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       } catch { /* non-transpilable closure */ }
       return fn;
     }
-    if (e.kind === 'List') return e.els.map((x) => evalE(x, env));
-    if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
+    if (e.kind === 'List') {
+      const out = [];
+      for (const x of e.els) {
+        if (x && x.kind === 'Spread') {
+          const v = evalE(x.arg, env);
+          if (!Array.isArray(v)) throw new Error('Spread element (...) requires a list.');
+          out.push(...v);
+        } else out.push(evalE(x, env));
+      }
+      return out;
+    }
+    if (e.kind === 'Map') {
+      const obj = {};
+      for (const [k, v, sp] of e.ents) {
+        if (sp) {
+          const mv = evalE(v, env);
+          if (mv && typeof mv === 'object' && !Array.isArray(mv)) Object.assign(obj, mv);
+          else if (mv !== null && mv !== undefined) throw new Error('Spread property (...) requires a map.');
+        } else obj[k] = evalE(v, env);
+      }
+      return obj;
+    }
+    if (e.kind === 'Spread') throw new Error('Spread syntax (...) can only be used inside lists, maps, or calls.');
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
     if (e.kind === 'Ternary') return evalE(e.test, env) ? evalE(e.consequent, env) : evalE(e.alternate, env);
+    if (e.kind === 'TryProp') {
+      const val = evalE(e.operand, env);
+      if (val && typeof val === 'object') {
+        if (val.__tag === 'Ok' || val.__tag === 'Some') return val.value;
+        if (val.__tag === 'Err' || val.__tag === 'None') throw new ReturnSig(val);
+      }
+      throw new Error('The "?" operator requires a Result (ok/err) or Option (some/none) value.');
+    }
     if (e.kind === 'Pipe') {
       const val = evalE(e.l, env);
       if (e.r.kind === 'Call') return evalE(e.r.fn, env)(val, ...e.r.args.map((a) => evalE(a, env)));
@@ -1530,7 +1920,17 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (e.op === '**') return Math.pow(l, r);
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
     }
-    if (e.kind === 'Call') return evalE(e.fn, env)(...e.args.map((a) => evalE(a, env)));
+    if (e.kind === 'Call') {
+      const args = [];
+      for (const a of e.args) {
+        if (a && a.kind === 'Spread') {
+          const v = evalE(a.arg, env);
+          if (!Array.isArray(v)) throw new Error('Spread argument (...) requires a list.');
+          args.push(...v);
+        } else args.push(evalE(a, env));
+      }
+      return evalE(e.fn, env)(...args);
+    }
     if (e.kind === 'Idx') { const t = evalE(e.tgt, env); if (e.optional && (t === null || t === undefined)) return null; const v = t[evalE(e.idx, env)]; return e.optional && v === undefined ? null : v; }
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
@@ -1547,12 +1947,47 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (t === null || t === undefined) return null;
       return t[e.prop];
     }
+    if (e.kind === 'Match') {
+      const subj = evalE(e.subject, env);
+      const matchP = (pat, val) => {
+        if (pat.kind === 'Wild') return {};
+        if (pat.kind === 'Lit') return val === pat.value ? {} : null;
+        if (pat.kind === 'Range') return (typeof val === 'number' && val >= pat.start && (pat.inclusive ? val <= pat.end : val < pat.end)) ? {} : null;
+        if (pat.kind === 'Or') { for (const sub of pat.patterns) { const m = matchP(sub, val); if (m) return m; } return null; }
+        if (pat.kind === 'Tag') {
+          if (val && typeof val === 'object' && val.__tag === pat.tag) {
+            const b = {};
+            if (pat.binding) b[pat.binding] = pat.tag === 'Err' ? val.error : val.value;
+            return b;
+          }
+          return null;
+        }
+        return { [pat.name]: val };
+      };
+      for (const arm of e.arms) {
+        const binds = matchP(arm.pattern, subj);
+        if (!binds) continue;
+        const armEnv = new Map(); armEnv.__parent = env;
+        for (const [k, v] of Object.entries(binds)) defVar(armEnv, k, v, true);
+        if (arm.guard && !evalE(arm.guard, armEnv)) continue;
+        if (arm.isBlock) {
+          let last = null;
+          for (const st of arm.body) last = evalS(st, armEnv);
+          return last;
+        }
+        return evalE(arm.body, armEnv);
+      }
+      throw new Error(\`Non-exhaustive match: no arm matched value \${JSON.stringify(subj)}.\`);
+    }
     return null;
   }
 
   let last = null;
   try {
     for (const s of stmts) last = evalS(s, globalEnv);
+  } catch (err) {
+    if (err instanceof ReturnSig) throw new Error('The "?" operator can only be used inside a function.');
+    throw err;
   } finally {
     while (deferStacks[0].length > 0) deferStacks[0].pop()();
   }
@@ -1688,7 +2123,7 @@ function analyzeEffectsCli(stmts) {
     db_open: 'db', db_set: 'db', db_get: 'db', db_del: 'db', db_keys: 'db', db_all: 'db',
     time: 'time', date_iso: 'time', now: 'time', sleep: 'time', clock: 'time',
     random: 'rand', rand_int: 'rand', uuid: 'rand', prop_test: 'rand',
-    use_npm: 'io',
+    use_npm: 'io', dbg: 'io',
   };
   EFF_MAP[CONFIG.keywords.print] = 'io';
   const ORDER = ['io', 'fs', 'net', 'db', 'time', 'rand'];
@@ -1708,9 +2143,19 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Idx') { scanE(e.tgt, effs, calls); scanE(e.idx, effs, calls); }
     else if (e.kind === 'Mem') scanE(e.tgt, effs, calls);
     else if (e.kind === 'Ternary') { scanE(e.test, effs, calls); scanE(e.consequent, effs, calls); scanE(e.alternate, effs, calls); }
+    else if (e.kind === 'TryProp') scanE(e.operand, effs, calls);
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
+    else if (e.kind === 'Spread') scanE(e.arg, effs, calls);
+    else if (e.kind === 'Match') {
+      scanE(e.subject, effs, calls);
+      (e.arms || []).forEach((arm) => {
+        if (arm.guard) scanE(arm.guard, effs, calls);
+        if (arm.isBlock) (arm.body || []).forEach((s) => scanS(s, effs, calls));
+        else scanE(arm.body, effs, calls);
+      });
+    }
     else if (e.kind === 'FnExpr') {
       (e.params || []).forEach((p) => { if (p && p.defaultValue) scanE(p.defaultValue, effs, calls); });
       (e.body || []).forEach((s) => scanS(s, effs, calls));
@@ -2032,6 +2477,7 @@ const avg = (xs) => xs.length ? sum(xs) / xs.length : 0;
 const upper = (s) => String(s).toUpperCase(), lower = (s) => String(s).toLowerCase(), trim = (s) => String(s).trim();
 const split = (s, sep) => String(s).split(sep), join = (xs, sep) => xs.join(sep), replace = (s, t, r) => String(s).split(t).join(r);
 const starts_with = (s, p) => String(s).startsWith(p), ends_with = (s, p) => String(s).endsWith(p);
+const contains = (c, x) => Array.isArray(c) || typeof c === 'string' ? c.includes(x) : Boolean(c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, String(x)));
 const pad_start = (s, w, f = ' ') => String(s).padStart(w, f || ' '), pad_end = (s, w, f = ' ') => String(s).padEnd(w, f || ' ');
 const slice = (v, a, b) => v.slice(a, b), keys = (m) => Object.keys(m), values = (m) => Object.values(m);
 const entries = (m) => (m && typeof m === 'object' && !Array.isArray(m)) ? Object.entries(m) : [], from_entries = (xs) => Object.fromEntries(xs || []);
@@ -2050,6 +2496,28 @@ const jwt_sign = (p, s, ttl) => __jwtSign(p, s ?? '', ttl), jwt_verify = (t, s) 
 const router = () => __createRouter(), route = (r, m, p, h) => __addRoute(r, m, p, h), use = (r, h) => __addMiddleware(r, h), group = (r, p, fn) => __createGroup(r, p, fn, (f, g) => { if (typeof f === 'function') f(g); });
 const json_response = (st, d, h) => __jsonResponse(st, d, h), text_response = (st, t, h) => __textResponse(st, t, h), html_response = (st, t, h) => __htmlResponse(st, t, h);
 const validate = (d, s) => __validatePayload(d, s), url_encode = (t) => __urlEncode(t), url_decode = (t) => __urlDecode(t), query_parse = (q) => __queryParse(q), query_stringify = (o) => __queryStringify(o);
+const ok = (v) => __ok(v), err = (e) => __err(e), some = (v) => __some(v), none = () => __none(), is_ok = (v) => __isOk(v), is_err = (v) => __isErr(v), unwrap_or = (v, fb) => __unwrapOr(v, fb), result_unwrap = (v) => __resultUnwrap(v);
+const result_map = (v, fn) => { if (typeof fn !== 'function') throw new Error('result_map() expects a function.'); if (v && typeof v === 'object' && v.__tag === 'Ok') return __ok(fn(v.value)); if (v && typeof v === 'object' && v.__tag === 'Some') return __some(fn(v.value)); return v; };
+const try_call = (fn) => { if (typeof fn !== 'function') throw new Error('try_call() expects a function.'); try { return __ok(fn()); } catch (e) { return __err(e && e.message ? e.message : String(e)); } };
+const rate_limiter = (m, w) => __rateLimiter(m, w), allow_request = (l, k, n) => __allowRequest(l, k, n);
+const event_bus = () => __eventBus(), on_event = (b, t, h) => __onEvent(b, t, h), emit_event = (b, t, p) => __emitEvent(b, t, p, (fn, pl) => fn(pl));
+const percentile = (xs, p) => __percentile(xs, p), freq = (xs) => __freq(xs), take = (xs, n) => __take(xs, n), drop = (xs, n) => __drop(xs, n);
+const escape_html = (t) => __escapeHtml(t), template = (s, v) => __template(s, v), path_join = (...ps) => __pathJoin(ps), semver_compare = (a, b) => __semverCompare(a, b), duration_ms = (s) => __durationMs(s), bytes_format = (n) => __bytesFormat(n), glob_match = (p, t) => __globMatch(p, t);
+const freeze = (v) => __deepFreeze(v), is_frozen = (v) => __isFrozen(v), clone = (v) => __deepClone(v), deep_equal = (a, b) => __deepEqual(a, b), option_from = (v) => __optionFrom(v);
+const dbg = (...vals) => { if (vals.length >= 2) { console.log('[dbg] ' + String(vals[0]) + ' = ' + (typeof vals[1] === 'string' ? vals[1] : JSON.stringify(vals[1]))); return vals[1]; } console.log('[dbg] ' + (typeof vals[0] === 'string' ? vals[0] : JSON.stringify(vals[0]))); return vals[0]; };
+const tap = (val, fn) => { if (typeof fn === 'function') fn(val); return val; };
+const result_and_then = (r, fn) => { if (typeof fn !== 'function') throw new Error('result_and_then() expects (result, function).'); if (r && typeof r === 'object' && (r.__tag === 'Ok' || r.__tag === 'Some')) return fn(r.value); return r; };
+const result_or_else = (r, fn) => { if (typeof fn !== 'function') throw new Error('result_or_else() expects (result, function).'); if (r && typeof r === 'object' && r.__tag === 'Err') return fn(r.error); if (r && typeof r === 'object' && r.__tag === 'None') return fn(null); return r; };
+const pipe_result = (initial, fns) => { let cur = initial; const list = Array.isArray(fns) ? fns : []; if (cur && typeof cur === 'object' && (cur.__tag === 'Err' || cur.__tag === 'None')) return cur; if (cur && typeof cur === 'object' && (cur.__tag === 'Ok' || cur.__tag === 'Some')) cur = cur.value; for (const fn of list) { if (typeof fn !== 'function') throw new Error('pipe_result() expects a list of functions as its second argument.'); const next = fn(cur); if (next && typeof next === 'object' && (next.__tag === 'Err' || next.__tag === 'None')) return next; if (next && typeof next === 'object' && (next.__tag === 'Ok' || next.__tag === 'Some')) cur = next.value; else cur = next; } return __ok(cur); };
+const table_create = (n, c) => __tableCreate(n, c), table_insert = (t, r) => __tableInsert(t, r), table_select = (t, o) => __tableSelect(t, o), table_update = (t, w, p) => __tableUpdate(t, w, p), table_delete = (t, w) => __tableDelete(t, w), table_join = (l, r, lk, rk, k) => __tableJoin(l, r, lk, rk, k);
+const html_el = (t, a, c) => __htmlEl(t, a, c), html_raw = (h) => __htmlRaw(h), html_doc = (t, b, o) => __htmlDoc(t, b, o), markdown_to_html = (m) => __markdownToHtml(m), css_rule = (s, p) => __cssRule(s, p);
+const csv_stringify = (r, h) => __csvStringify(r, h), chunk = (l, n) => __chunk(l, n), pivot_sum = (r, g, v) => __pivotSum(r, g, v), pluck = (r, k) => __pluck(r, k), flatten_deep = (l) => __flattenDeep(l);
+const slugify = (t) => __slugify(t), cron_parse = (e) => __cronParse(e), cron_matches = (e, t) => __cronMatches(e, t), diff_lines = (a, b) => __diffLines(a, b);
+const graph_new = (d) => __graphNew(d), graph_add_edge = (g, u, v, w) => __graphAddEdge(g, u, v, w), graph_bfs = (g, s) => __graphBfs(g, s), graph_shortest_path = (g, s, t) => __graphShortestPath(g, s, t), graph_topo_sort = (g) => __graphTopoSort(g);
+const fsm_create = (i, tr) => __fsmCreate(i, tr), fsm_can = (f, e) => __fsmCan(f, e), fsm_send = (f, e) => __fsmSend(f, e);
+const cache_create = (cap) => __cacheCreate(cap), cache_set = (c, k, v) => __cacheSet(c, k, v), cache_get = (c, k) => __cacheGet(c, k);
+const levenshtein = (a, b) => __levenshtein(a, b), fuzzy_search = (items, q, key) => __fuzzySearch(items, q, key), tokenize_words = (t) => __tokenizeWords(t), bm25_search = (docs, q, lim) => __bm25Search(docs, q, lim);
+const mat_mul = (a, b) => __matMul(a, b), mat_transpose = (m) => __matTranspose(m), rle_encode = (t) => __rleEncode(t), rle_decode = (e) => __rleDecode(e), histogram = (nums, bins) => __histogram(nums, bins);
 const dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
 const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
@@ -2187,6 +2655,9 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
   const ext = sanitizeExtension(config.extension);
   const api = buildBackendApiExample(config);
   const v35 = buildModernV35Example(config);
+  const v36 = buildPolyglotV36Example(config);
+  const v37 = buildRustSafetyV37Example(config);
+  const v38 = buildFullstackV38Example(config);
 
   return `# ${config.name} v${config.version}
 
@@ -2194,11 +2665,14 @@ export function buildReadme(config: LanguageConfig, positioning: PositioningStat
 
 Built for **${positioning.audience}**. ${positioning.differentiator}
 
-- **HTTP Router, Middleware & Validation:** \`router()\`, \`use()\` middleware pipelines, \`group()\` route prefixes, \`validate()\` schema checks, \`json_response()\` / \`text_response()\` / \`html_response()\`, HS256 \`jwt_sign\`/\`jwt_verify\`, and \`hmac_verify()\`.
-- **Clean Service Ergonomics:** Default parameters, \`let [a, b]\` & \`let { k }\` destructuring (plus \`for [k, v] in entries(...)\`), and Go-style LIFO \`defer\` resource cleanup.
-- **Concurrent Workers & CLI Flags:** Multi-core \`worker_threads\` via \`parallel_map()\`, zero-config \`parse_args()\`, and single-file executables via \`${cli} build\`.
-- **Effects, Contracts & Mocks:** \`needs pure\`, \`requires\`, \`ensures\`, \`with_mock()\` service sandboxing, and \`--record\` / \`--replay\`.
-- **${STDLIB_ENTRIES.length} built-ins, JS & WASM:** Transpile to ES2022 JS (\`--compile\`), compile math to \`.wasm\` (\`--wasm\`), or launch LSP (\`${cli} lsp\`).
+- **Embedded Relational Tables (v3.8):** \`table_create()\`, \`table_insert()\`, \`table_select()\` (where map or predicate fn, \`order_by\`, \`limit\`, \`offset\`, column projection), \`table_update()\`, \`table_delete()\`, and \`table_join()\` (\`inner\` / \`left\`).
+- **SSR HTML, CSS & Markdown (v3.8):** XSS-safe \`html_el()\`, \`html_raw()\`, \`html_doc()\`, \`markdown_to_html()\`, \`css_rule()\`, and \`slugify()\`.
+- **ETL, CSV, Cron & Diff (v3.8):** \`csv_stringify()\`, \`pivot_sum()\`, \`chunk()\`, \`pluck()\`, \`flatten_deep()\`, UTC \`cron_parse()\`/\`cron_matches()\`, and LCS \`diff_lines()\`.
+- **Rust-Grade Safety, Zero Borrow-Checker Friction:** Postfix \`?\` error propagation (unwraps \`Ok\`/\`Some\`, returns \`Err\`/\`None\` early with LIFO \`defer\` cleanup and never swallowed by \`try/catch\`), expression-level \`match\`, immutable \`const\`, deep \`freeze()\`, \`is_frozen()\`, \`clone()\`, \`deep_equal()\`, \`dbg()\` (tracked as \`io\`), \`tap()\`, \`option_from()\`, \`result_and_then()\`, \`result_or_else()\`, and railway \`pipe_result()\`.
+- **Backend, Events & Rate Limiting:** \`router()\`, \`use()\` middleware, \`group()\`, \`validate()\`, HS256 \`jwt_sign\`/\`jwt_verify\`, \`hmac_verify()\`, sliding-window \`rate_limiter()\`, and pub/sub \`event_bus()\`.
+- **Data, Stats, Web & DevOps:** \`percentile()\`, \`freq()\`, \`take()\`/\`drop()\`, \`template()\`, \`escape_html()\`, \`path_join()\`, \`glob_match()\`, \`semver_compare()\`, \`duration_ms()\`, and \`bytes_format()\`.
+- **Concurrent Workers, Effects & WASM:** \`parallel_map()\`, \`defer\`, \`needs pure\`, \`requires\`/\`ensures\`, \`with_mock()\`, \`--record\`/\`--replay\`, ES2022 JS (\`--compile\`), \`.wasm\` (\`--wasm\`), and LSP.
+- **${STDLIB_ENTRIES.length} built-ins** with zero external dependencies. (Kovrent runs on V8/Node.js and WebAssembly rather than replacing Rust/C++ for bare-metal manual memory management or PostgreSQL for massive multi-user ACID clusters.)
 
 ## Get started
 
@@ -2207,9 +2681,30 @@ Requires **Node.js 18+** with zero external dependencies:
 \`\`\`bash
 npm install -g ${cli}
 # or run directly from this folder:
+node ./bin/${cli}.mjs examples/fullstack_v38.${ext}
+node ./bin/${cli}.mjs examples/rust_safety_v37.${ext}
+node ./bin/${cli}.mjs examples/polyglot_v36.${ext}
 node ./bin/${cli}.mjs examples/backend_api.${ext}
 node ./bin/${cli}.mjs examples/modern_v35.${ext}
 npm test
+\`\`\`
+
+## Full-Stack Tables, SSR HTML/Markdown, ETL & Cron (\`fullstack_v38.${ext}\`)
+
+\`\`\`${ext}
+${v38}
+\`\`\`
+
+## Safety & \`?\` Error Propagation (\`rust_safety_v37.${ext}\`)
+
+\`\`\`${ext}
+${v37}
+\`\`\`
+
+## Polyglot Power (\`polyglot_v36.${ext}\`)
+
+\`\`\`${ext}
+${v36}
 \`\`\`
 
 ## Backend API, Middleware & Validation (\`backend_api.${ext}\`)
@@ -2797,6 +3292,10 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: 'LANGUAGE_SPEC.md', content: buildLanguageSpec(config), language: 'md' },
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
     { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
+    { path: `examples/power_v40.${ext}`, content: buildPowerV40Example(config), language: 'code' },
+    { path: `examples/fullstack_v38.${ext}`, content: buildFullstackV38Example(config), language: 'code' },
+    { path: `examples/rust_safety_v37.${ext}`, content: buildRustSafetyV37Example(config), language: 'code' },
+    { path: `examples/polyglot_v36.${ext}`, content: buildPolyglotV36Example(config), language: 'code' },
     { path: `examples/backend_api.${ext}`, content: buildBackendApiExample(config), language: 'code' },
     { path: `examples/modern_v35.${ext}`, content: buildModernV35Example(config), language: 'code' },
     { path: `examples/hello.${ext}`, content: buildHelloExample(config), language: 'code' },
@@ -2852,15 +3351,39 @@ This guide helps AI coding agents write, check, and verify ${config.name} progra
 - Auth & webhooks: \`jwt_sign(claims, secret, ttl_secs?)\`, \`jwt_verify(token, secret)\`, \`hmac_verify(secret, payload, sig_hex)\`
 - CLI & resilience: \`parse_args(args?)\`, \`parallel_map(items, worker_fn)\`, \`retry(attempts, fn)\`
 
+## Safety, Pattern Matching & Polyglot Built-ins (v3.6)
+- Immutable bindings: \`const x = 10\`, \`const [a, b] = pair\`, \`const { k } = map\`
+- Pattern matching: \`match expr { 200..=299 => "ok", "GET" | "HEAD" => "read", Ok(v) => v, Err(e) => e, Some(v) => v, None => null, x if x > 10 => "hi", _ => "other" }\`
+- Result & Option: \`ok(v)\`, \`err(e)\`, \`some(v)\`, \`none()\`, \`is_ok(r)\`, \`is_err(r)\`, \`unwrap_or(r, fb)\`, \`result_unwrap(r)\`, \`result_map(r, fn)\`, \`try_call(fn)\`
+- Backend resilience & events: \`rate_limiter(max, window_ms)\`, \`allow_request(lim, key, now_ms?)\`, \`event_bus()\`, \`on_event(bus, topic, fn)\`, \`emit_event(bus, topic, payload?)\`
+- Data, stats & pipelines: \`percentile(list, p)\`, \`freq(list)\`, \`take(xs, n)\`, \`drop(xs, n)\`
+- Web & DevOps CLI helpers: \`template(str, vars)\`, \`escape_html(text)\`, \`path_join(...parts)\`, \`glob_match(pattern, text)\`, \`semver_compare(a, b)\`, \`duration_ms(spec)\`, \`bytes_format(n)\`
+
+## Safety & \`?\` Error Propagation (v3.7)
+- Postfix \`?\` operator: unwraps \`Ok(v)\`/\`Some(v)\`, returns \`Err(e)\`/\`None\` early from enclosing function (runs \`defer\` LIFO; never swallowed by \`try/catch\`)
+- Immutability, cloning & inspection: \`freeze(val)\`, \`is_frozen(val)\`, \`clone(val)\`, \`deep_equal(a, b)\`, \`dbg(valOrLabel, val?)\`, \`tap(val, fn)\`
+- Railway combinators: \`option_from(val)\`, \`result_and_then(res, fn)\`, \`result_or_else(res, fn)\`, \`pipe_result(initial, fns)\`
+
+## Full-Stack Tables, SSR HTML/CSS/Markdown, ETL & Cron (v3.8)
+- Relational tables: \`table_create(name, cols)\`, \`table_insert(tbl, row)\`, \`table_select(tbl, { where, order_by, desc, offset, limit, columns })\`, \`table_update(tbl, where, patch)\`, \`table_delete(tbl, where)\`, \`table_join(left, right, leftKey, rightKey?, "inner"|"left")\`
+- SSR & docs: \`html_el(tag, attrs, children)\`, \`html_raw(html)\`, \`html_doc(title, body, opts?)\`, \`markdown_to_html(md)\`, \`css_rule(sel, props)\`, \`slugify(text)\`
+- ETL & automation: \`csv_stringify(rows, headers?)\`, \`pivot_sum(rows, groupKey, valueKey)\`, \`chunk(list, size)\`, \`pluck(rows, key)\`, \`flatten_deep(list)\`, \`cron_parse(expr)\`, \`cron_matches(expr, isoOrMs)\`, \`diff_lines(oldText, newText)\`
+
+## Spread/Rest Syntax, Graphs, FSM, Cache & Search (v4.0)
+- Modern syntax: \`[...xs, y]\`, \`{ ...base, name, role }\`, \`fn(...args)\`, rest params \`${k.fn} f(a, ...rest)\`, nullish assign \`x ??= fallback\`, power assign \`x **= 2\`
+- Graphs: \`graph_new(directed?)\`, \`graph_add_edge(g, from, to, weight?)\`, \`graph_bfs(g, start)\`, \`graph_shortest_path(g, start, goal)\`, \`graph_topo_sort(g)\`
+- FSM & LRU cache: \`fsm_create(initial, transitions)\`, \`fsm_can(fsm, event)\`, \`fsm_send(fsm, event)\`, \`cache_create(capacity)\`, \`cache_set(c, key, val)\`, \`cache_get(c, key)\`
+- Search, matrix & compression: \`levenshtein(a, b)\`, \`fuzzy_search(items, query, key?)\`, \`tokenize_words(text)\`, \`bm25_search(docs, query, limit?)\`, \`mat_mul(a, b)\`, \`mat_transpose(m)\`, \`rle_encode(text)\`, \`rle_decode(enc)\`, \`histogram(nums, bins?)\`
+
 ## Effect Kinds
 \`--effects\` and \`--check --json\` report reachable capabilities for every function:
 - \`pure\` — no observable side effects
-- \`io\` — \`print\`, \`input\`, \`read_line\`
+- \`io\` — \`print\`, \`input\`, \`read_line\`, \`dbg\`
 - \`fs\` — \`read_file\`, \`write_file\`, \`append_file\`, \`file_exists\`, \`list_dir\`
 - \`net\` — \`http_get\`, \`http_post\`, \`parallel_get\`, \`serve\`, \`serve_http\`
 - \`db\` — \`db_open\`, \`db_set\`, \`db_get\`, \`db_del\`, \`db_keys\`, \`db_all\`
 - \`time\` — \`now\`, \`sleep\`, \`clock\`, \`time\`, \`jwt_sign\`, \`jwt_verify\`
-- \`rand\` — \`random\`, \`rand_int\`, \`prop_test\`
+- \`rand\` — \`random\`, \`rand_int\`, \`uuid\`, \`prop_test\`
 `;
 }
 

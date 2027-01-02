@@ -1,24 +1,48 @@
-// Backend REST API, HS256 JWT Auth & CLI flags in Kovrent
+// Backend REST API, Middleware, Route Groups, Schema Validation & JWT Auth in Kovrent
 let cli = parse_args(["serve", "--port=8080", "--workers=4"], { "port": 3000 })
 print("CLI cmd:", cli.command, "port:", cli.flags.port)
 
 let app = router()
-fn on_health(req) {
-  return json_response(200, { "service": "Kovrent", "version": "3.4.0", "ok": true })
+fn add_server_header(req, next) {
+  let res = next(req)
+  let h = res.headers ?? {}
+  h["x-powered-by"] = "Kovrent-3.8.0"
+  res.headers = h
+  return res
 }
-fn on_user(req) {
+fn on_health(req) {
+  return json_response(200, { "service": "Kovrent", "version": "3.8.0", "ok": true })
+}
+fn require_jwt(req, next) {
   let token = req?.headers?.authorization ?? ""
   let claims = jwt_verify(replace(token, "Bearer ", ""), "dev-secret")
   if claims == null {
     return json_response(401, { "error": "unauthorized" })
   }
-  return json_response(200, { "id": req.params.id, "role": claims?.role ?? "member", "page": req?.query?.page ?? "1" })
+  req.user = claims
+  return next(req)
 }
+fn create_user(req) {
+  let body = req.json ?? {}
+  let { ok, errors } = validate(body, { "email": { "type": "str", "required": true, "contains": "@" }, "age": { "type": "int", "min": 18 } })
+  if not ok {
+    return json_response(422, { "errors": errors })
+  }
+  return json_response(201, { "created": body.email, "by": req?.user?.role ?? "member" })
+}
+fn setup_v1(v1) {
+  use(v1, require_jwt)
+  route(v1, "POST", "/users", create_user)
+}
+
+use(app, add_server_header)
 route(app, "GET", "/health", on_health)
-route(app, "GET", "/users/:id", on_user)
+group(app, "/api/v1", setup_v1)
 
 let tok = jwt_sign({ "sub": "usr_42", "role": "admin" }, "dev-secret", 3600)
-let res_ok = dispatch(app, { "method": "GET", "path": "/users/42?page=2", "headers": { "authorization": "Bearer " + tok } })
-let res_401 = dispatch(app, { "method": "GET", "path": "/users/42" })
-print("GET /users/42 ->", res_ok.status, res_ok.body)
-print("No auth ->", res_401.status, res_401.body)
+let ok_res = dispatch(app, "POST", "/api/v1/users", { "headers": { "authorization": "Bearer " + tok }, "body": json_stringify({ "email": "ada@kovrent.dev", "age": 29 }) })
+let bad_res = dispatch(app, "POST", "/api/v1/users", { "headers": { "authorization": "Bearer " + tok }, "body": json_stringify({ "email": "invalid", "age": 15 }) })
+let unauth_res = dispatch(app, "POST", "/api/v1/users")
+print("POST /api/v1/users ->", ok_res.status, ok_res.body, ok_res?.headers?.["x-powered-by"] ?? "ok")
+print("Validation fail ->", bad_res.status, bad_res.body)
+print("No auth ->", unauth_res.status, unauth_res.body)

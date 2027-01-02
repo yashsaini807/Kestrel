@@ -1,6 +1,6 @@
-# Kovrent Language Specification (v3.4.0)
+# Kovrent Language Specification (v3.8.0)
 
-A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs — compiles to ES2022 JS and WebAssembly.
+One language for APIs, relational tables, SSR HTML/CSS/Markdown, ETL/CSV, cron jobs & Rust-grade safety (?, match, Result/Option, deep freeze) — compiles to ES2022 JS & WASM.
 
 - **File extension:** `.kvt`
 - **CLI command:** `kovrent`
@@ -46,23 +46,25 @@ A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs �
 
 ```ebnf
 program     = { statement } EOF ;
-statement   = var_decl | fn_decl | class_decl | if_stmt | for_stmt
-            | while_stmt | return_stmt | print_stmt | break_stmt
-            | continue_stmt | assign_stmt | expr_stmt ;
+statement   = var_decl | destruct_decl | fn_decl | class_decl | if_stmt
+            | for_stmt | while_stmt | defer_stmt | return_stmt | print_stmt
+            | break_stmt | continue_stmt | assign_stmt | expr_stmt ;
 
-var_decl    = "let" IDENT [ ":" type ] "=" expr ;
-fn_decl     = "fn" IDENT "(" [ params ] ")" [ "->" type ] block ;
-if_stmt     = "if" expr block { "elif" expr block } [ "else" block ] ;
-for_stmt    = "for" IDENT "in" expr block ;
-while_stmt  = "while" expr block ;
-return_stmt = "return" [ expr ] ;
-print_stmt  = "print" ( "(" args ")" | args ) ;
-expr        = pipe ;
-pipe        = ternary { "|>" ternary } ;
-ternary     = coalesce [ "?" expr ":" ternary ] ;
-coalesce    = or_expr { "??" or_expr } ;
-range       = add_expr [ ( ".." | "..=" ) add_expr ] ;
-optional    = postfix "?." IDENT ;
+var_decl      = "let" IDENT [ ":" type ] "=" expr ;
+destruct_decl = "let" ( "[" id_list "]" | "{" id_list "}" ) "=" expr ;
+fn_decl       = "fn" IDENT "(" [ params ] ")" [ "->" type ] block ;
+if_stmt       = "if" expr block { "elif" expr block } [ "else" block ] ;
+for_stmt      = "for" ( IDENT | "[" id_list "]" | "{" id_list "}" ) "in" expr block ;
+while_stmt    = "while" expr block ;
+defer_stmt    = "defer" ( print_stmt | assign_stmt | expr_stmt ) ;
+return_stmt   = "return" [ expr ] ;
+print_stmt    = "print" ( "(" args ")" | args ) ;
+expr          = pipe ;
+pipe          = ternary { "|>" ternary } ;
+ternary       = coalesce [ "?" expr ":" ternary ] ;
+coalesce      = or_expr { "??" or_expr } ;
+range         = add_expr [ ( ".." | "..=" ) add_expr ] ;
+optional      = postfix "?." IDENT ;
 ```
 
 ## Standard Library
@@ -176,11 +178,76 @@ optional    = postfix "?." IDENT ;
 | `pad_start(text, width, fill?)` | Strings | Pads the start of text with fill (default space) until it reaches width characters. |
 | `pad_end(text, width, fill?)` | Strings | Pads the end of text with fill (default space) until it reaches width characters. |
 | `retry(attempts, fn)` | Core | Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error. |
-| `router()` | System | Creates a lightweight HTTP route table compatible with route(), dispatch(), and serve(port, app). |
-| `route(app, method, pattern, handlerFn)` | System | Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router. |
-| `dispatch(app, reqOrMethod, path?)` | System | Dispatches a request map, path string, or (method, path) pair through an HTTP router in-memory (great for serverless handlers and unit tests). |
+| `router()` | System | Creates a lightweight HTTP route table compatible with route(), use(), group(), dispatch(), and serve(port, app). |
+| `route(app, method, pattern, handlerFn)` | System | Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router or route group. |
+| `use(app, middlewareFn)` | System | Attaches onion middleware fn(req, next) to a router or scoped route group to intercept requests, short-circuit, or inject headers. |
+| `group(app, prefix, setupFn?)` | System | Creates a URL-prefixed sub-router group and optionally invokes setupFn(subRouter) for modular API versioning. |
+| `dispatch(app, reqOrMethod, path?)` | System | Dispatches a request map, path string, or (method, path) pair through middleware and routes in-memory. |
 | `json_response(status, data, headers?)` | System | Builds an HTTP response map with Content-Type: application/json and serialized JSON body. |
+| `text_response(status, text, headers?)` | System | Builds an HTTP response map with Content-Type: text/plain and plain text body. |
+| `html_response(status, html, headers?)` | System | Builds an HTTP response map with Content-Type: text/html for HTML pages or fragments. |
+| `validate(data, schema)` | Data | Validates request maps against field rules (required, type, min, max, min_len, max_len, contains, pattern, enum), returning { ok, errors, data }. |
+| `url_encode(text)` | Strings | Percent-encodes a string safely for URL path segments or query values. |
+| `url_decode(text)` | Strings | Decodes a percent-encoded URL string (including + spaces). |
+| `query_parse(queryString)` | Data | Parses a URL query string (with or without leading "?") into a key-value map. |
+| `query_stringify(map)` | Data | Serializes a key-value map into a URL-encoded query string. |
 | `parse_args(argvOrDefaults?, defaults?)` | System | Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }. |
 | `jwt_sign(payload, secret, ttlSecs?)` | Data | Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds. |
 | `jwt_verify(token, secret)` | Data | Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired. |
 | `hmac_verify(secret, payload, signatureHex)` | Data | Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures. |
+| `ok(value)` | Core | Wraps a successful value in a tagged Result { __tag: "Ok", ok: true, value } for explicit error handling and match arms. |
+| `err(error)` | Core | Wraps a failure message or payload in a tagged Result { __tag: "Err", ok: false, error }. |
+| `some(value)` | Core | Wraps a present value in a tagged Option { __tag: "Some", some: true, value }. |
+| `none()` | Core | Returns the empty Option { __tag: "None", some: false, value: null }. |
+| `is_ok(resultOrOption)` | Core | Returns true if the value is an Ok Result or Some Option. |
+| `is_err(resultOrOption)` | Core | Returns true if the value is an Err Result or None Option. |
+| `unwrap_or(resultOrOption, fallback)` | Core | Returns the inner value for Ok/Some, or fallback for Err/None without throwing. |
+| `result_unwrap(resultOrOption)` | Core | Extracts the inner value of Ok/Some, or throws a clear contextual error on Err/None. |
+| `result_map(resultOrOption, fn)` | Core | Transforms the inner value of Ok/Some using fn(val), leaving Err/None untouched. |
+| `try_call(fn)` | Core | Executes fn() safely, returning ok(value) on success or err(message) if it throws. |
+| `rate_limiter(maxReqs, windowMs)` | System | Creates a sliding-window rate limiter state object for API protection and worker throttling. |
+| `allow_request(limiter, key, nowMs?)` | System | Checks and records a request against a limiter, returning { allowed, remaining, reset_ms }. |
+| `event_bus()` | System | Creates an in-memory publish/subscribe event bus for decoupled services and pipelines. |
+| `on_event(bus, topic, handlerFn)` | System | Subscribes handlerFn(payload) to topic on an event bus and returns the bus. |
+| `emit_event(bus, topic, payload?)` | System | Publishes payload to all handlers registered on topic and returns a list of handler results. |
+| `percentile(list, p)` | AI & Stats | Computes the linear-interpolated p-th percentile (0–100) for latency metrics and analytics (e.g. p50, p95, p99). |
+| `freq(list)` | Collections | Counts occurrences of each item in list and returns a frequency map (like Python Counter). |
+| `take(listOrString, count)` | Collections | Returns the first count items of a list or characters of a string. |
+| `drop(listOrString, count)` | Collections | Skips the first count items of a list or characters of a string and returns the rest. |
+| `escape_html(text)` | Strings | Escapes &, <, >, ", and ' characters for XSS-safe HTML template rendering. |
+| `template(str, vars)` | Strings | Renders {{key}} and dotted {{user.name}} placeholders using values from a map. |
+| `path_join(part, ...)` | System | Joins and normalizes POSIX/URL path segments without requiring node:path. |
+| `semver_compare(a, b)` | Strings | Compares two semantic version strings (e.g. "v3.5.0", "3.6.0"), returning -1, 0, or 1. |
+| `duration_ms(spec)` | Data | Parses human duration strings ("250ms", "5s", "2m", "1h", "2d") into milliseconds. |
+| `bytes_format(numBytes)` | Strings | Formats raw byte counts into readable units ("B", "KB", "MB", "GB", "TB"). |
+| `glob_match(pattern, text)` | Strings | Matches shell-style glob patterns supporting *, ?, and ** across paths. |
+| `freeze(value)` | Data | Recursively freezes lists and maps so nested state becomes deeply immutable. |
+| `is_frozen(value)` | Data | Returns true if a value is primitive or has been frozen against mutation. |
+| `clone(value)` | Data | Creates a deep structural copy of nested lists, maps, and Result/Option values. |
+| `deep_equal(a, b)` | Data | Checks deep structural equality across nested lists, maps, primitives, and tagged values. |
+| `dbg(valueOrLabel, value?)` | System | Logs "[dbg] value" (or "[dbg] label = value") and returns the value unchanged. Tracked as an io effect. |
+| `tap(value, fn)` | Data | Calls fn(value) for side-effect inspection or logging and returns value unchanged. |
+| `result_and_then(res, fn)` | Safety | Calls fn(value) if res is Ok/Some; passes Err/None through unchanged for railway error handling. |
+| `result_or_else(res, fn)` | Safety | Calls fn(error) if res is Err or fn(null) if None; passes Ok/Some through unchanged. |
+| `option_from(value)` | Safety | Converts null/undefined into none() and any other value into some(value). |
+| `pipe_result(initial, fns)` | Safety | Runs a railway-oriented pipeline of functions, short-circuiting on the first Err or None. |
+| `table_create(name, columns)` | Data | Creates an embedded relational table supporting inserts, filtering, ordering, updates, deletes, and joins. |
+| `table_insert(table, row)` | Data | Inserts a row into a table with automatic incrementing id and returns a cloned copy. |
+| `table_select(table, opts?)` | Data | Queries rows with optional where (map or predicate fn), order_by, desc, offset, limit, and columns projection. |
+| `table_update(table, where, patch)` | Data | Updates every row matching where (map or predicate fn) with patch fields and returns the count updated. |
+| `table_delete(table, where)` | Data | Deletes every row matching where (map or predicate fn) and returns the count removed. |
+| `table_join(leftTbl, rightTbl, leftKey, rightKey?, kind?)` | Data | Performs an inner or left join across two tables, prefixing colliding right-side column names. |
+| `html_el(tag, attrs?, children?)` | Strings | Builds an XSS-safe HTML element node with escaped attributes and void-tag handling. |
+| `html_raw(html)` | Strings | Marks trusted HTML markup so html_el() and html_doc() embed it without double-escaping. |
+| `html_doc(title, body, opts?)` | Strings | Renders a full HTML5 document with meta viewport, optional description, inline css, script, and lang. |
+| `markdown_to_html(md)` | Strings | Converts Markdown headings, bold/italic, inline/fenced code, safe links, and lists into HTML. |
+| `css_rule(selector, props)` | Strings | Serializes a CSS selector and property map into a clean stylesheet rule block. |
+| `csv_stringify(rows, headers?)` | Data | Serializes a list of maps or lists into RFC-4180 CSV text with automatic quoting. |
+| `chunk(list, size)` | Collections | Splits a list into contiguous sublists of at most size items. |
+| `pivot_sum(rows, groupKey, valueKey)` | AI & Stats | Groups a list of maps by groupKey and sums numeric valueKey values per group. |
+| `pluck(rows, key)` | Collections | Extracts a single property value from every map in a list. |
+| `flatten_deep(list)` | Collections | Recursively flattens arbitrarily nested lists into a single flat list. |
+| `slugify(text)` | Strings | Converts arbitrary text into a lowercase URL-safe hyphenated slug. |
+| `cron_parse(expr)` | System | Parses a 5-field cron expression (min hour dom month dow) into expanded UTC value lists. |
+| `cron_matches(expr, isoOrMs)` | System | Returns true if the given UTC ISO string or epoch timestamp matches the 5-field cron schedule. |
+| `diff_lines(oldText, newText)` | System | Computes an LCS line-by-line diff returning same/add/del entries with 1-based line numbers. |

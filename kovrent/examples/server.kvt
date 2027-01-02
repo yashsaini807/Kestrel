@@ -4,7 +4,7 @@ fn handle(req) {
     return {
       "status": 200,
       "type": "application/json",
-      "body": json_stringify({ "language": "Kovrent", "version": "3.4.0", "ok": true })
+      "body": json_stringify({ "language": "Kovrent", "version": "3.8.0", "ok": true })
     }
   }
   return {

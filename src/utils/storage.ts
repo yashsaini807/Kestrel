@@ -1,5 +1,5 @@
 import type { LanguageConfig, PositioningState, SavedLanguage, SavedProgram } from '../lang/types';
-import { DEFAULT_LANGUAGE, buildBackendApiExample, buildModernV35Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
+import { DEFAULT_LANGUAGE, buildPowerV40Example, buildFullstackV38Example, buildRustSafetyV37Example, buildPolyglotV36Example, buildBackendApiExample, buildModernV35Example, buildHelloExample, buildFibonacciExample, buildClassExample, buildTicTacToeExample } from '../lang/presets';
 
 const KEYS = {
   language: 'foundry.language.v2',
@@ -12,11 +12,11 @@ const KEYS = {
 };
 
 export const DEFAULT_POSITIONING: PositioningState = {
-  niche: 'Backend APIs, Concurrent Workers & CLIs',
-  audience: 'Backend and DevOps engineers who want Go-like clarity on Node.js & WebAssembly',
+  niche: 'One Language for Full-Stack APIs, Graphs, Search, Tables, SSR & Safety',
+  audience: 'Builders who want modern spread/rest syntax, Dijkstra graphs, FSMs, LRU caching, BM25/fuzzy search, relational tables, SSR HTML/CSS/Markdown, and Rust-like ?, match, Result/Option & deep freeze on JS & WASM',
   differentiator:
-    'Built-in HTTP router, HS256 JWT auth, worker-thread parallelism, pure effect contracts, with_mock() service testing, and single-file ES2022 JS executables.',
-  pitch: 'A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.',
+    '200 built-ins: spread/rest & map shorthand, ??= & **=, weighted graphs & topo sort, finite state machines, LRU cache, fuzzy & BM25 search, matrix math, RLE compression, histograms, embedded tables with joins, SSR HTML/CSS/Markdown, cron, diffs, and single-file executables.',
+  pitch: 'One readable language for APIs, graphs, state machines, search, tables, SSR & Rust-grade safety.',
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -64,6 +64,30 @@ export function saveSavedLanguages(list: SavedLanguage[]): void {
 export function createInitialPrograms(config: LanguageConfig): SavedProgram[] {
   const now = Date.now();
   return [
+    {
+      id: 'prog-power-v40',
+      title: 'power_v40',
+      code: buildPowerV40Example(config),
+      updatedAt: now + 20000,
+    },
+    {
+      id: 'prog-fullstack-v38',
+      title: 'fullstack_v38',
+      code: buildFullstackV38Example(config),
+      updatedAt: now + 15000,
+    },
+    {
+      id: 'prog-rust-safety-v37',
+      title: 'rust_safety_v37',
+      code: buildRustSafetyV37Example(config),
+      updatedAt: now + 10000,
+    },
+    {
+      id: 'prog-polyglot-v36',
+      title: 'polyglot_v36',
+      code: buildPolyglotV36Example(config),
+      updatedAt: now + 5000,
+    },
     {
       id: 'prog-backend-api',
       title: 'backend_api',

@@ -1,0 +1,38 @@
+// Kovrent v3.7 — Rust-grade safety & ergonomics, zero borrow-checker friction
+const CONFIG = freeze({ "host": "api.kovrent.dev", "ports": [80, 443] })
+print("Frozen config:", is_frozen(CONFIG), is_frozen(CONFIG.ports))
+
+// 1. Postfix ? error propagation with Result/Option & defer cleanup
+fn parse_port(raw) {
+  const n = try_call(fn() => int(raw))?
+  if n < 1 or n > 65535 {
+    return err("port out of range")
+  }
+  return ok(n)
+}
+fn connect_label(host_opt, raw_port) {
+  defer print("cleanup: closed probe")
+  const h = host_opt?
+  const p = parse_port(raw_port)?
+  return ok(h + ":" + str(p))
+}
+print("Ok path:", json_stringify(connect_label(some("api.kovrent.dev"), "443")))
+print("Err path:", json_stringify(connect_label(some("api.kovrent.dev"), "99999")))
+print("None path:", json_stringify(connect_label(option_from(null), "443")))
+
+// 2. Railway-oriented pipelines with result_and_then, result_or_else & pipe_result
+const step1 = result_and_then(ok(20), fn(x) => ok(x + 2))
+const recovered = result_or_else(err("timeout"), fn(e) => ok("fallback:" + e))
+print("Combinators:", json_stringify(step1), "|", json_stringify(recovered))
+const piped = pipe_result(ok(5), [fn(x) => ok(x * 3), fn(x) => ok(x + 1)])
+const short_circ = pipe_result(ok(5), [fn(x) => err("stopped"), fn(x) => ok(x * 99)])
+print("Pipeline:", json_stringify(piped), "|", json_stringify(short_circ))
+
+// 3. Deep clone isolation, structural equality & dbg()/tap()
+const orig = { "user": { "name": "Ada" }, "tags": ["rust", "js"] }
+const copy = clone(orig)
+copy.user.name = "Grace"
+print("Isolated clone:", orig.user.name, copy.user.name, "| eq:", deep_equal(orig, copy))
+print("Deep equal:", deep_equal([1, { "a": 2 }], [1, { "a": 2 }]))
+const total = dbg("total", tap(21, fn(x) => print("tap:", x)) * 2)
+print("Final:", total)

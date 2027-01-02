@@ -8,6 +8,8 @@ import type {
   FunctionEffects,
   KeywordKey,
   LanguageConfig,
+  MatchArm,
+  MatchPattern,
   Param,
   Program,
   ReplayCapsule,
@@ -38,6 +40,78 @@ import {
   queryParseMap,
   queryStringifyMap,
   validatePayload,
+  makeOk,
+  makeErr,
+  makeSome,
+  makeNone,
+  isTaggedOk,
+  isTaggedErr,
+  unwrapTaggedOr,
+  unwrapTagged,
+  createRateLimiter,
+  checkRateLimit,
+  createEventBus,
+  registerBusHandler,
+  emitBusEvent,
+  calcPercentile,
+  countFreq,
+  takeItems,
+  dropItems,
+  escapeHtmlStr,
+  renderTemplate,
+  joinPaths,
+  compareSemver,
+  parseDurationMs,
+  formatBytes,
+  matchGlob,
+  deepFreezeVal,
+  isFrozenVal,
+  deepCloneVal,
+  deepEqualVal,
+  optionFromVal,
+  createTableVal,
+  insertTableRow,
+  selectTableRows,
+  updateTableRows,
+  deleteTableRows,
+  joinTableRows,
+  makeHtmlRaw,
+  buildHtmlEl,
+  buildHtmlDoc,
+  renderMarkdownToHtml,
+  formatCssRule,
+  stringifyCsvRows,
+  chunkList,
+  calcPivotSum,
+  pluckKey,
+  flattenDeepList,
+  slugifyText,
+  parseCronExpr,
+  cronMatchesTime,
+  diffTextLines,
+  createGraphVal,
+  addGraphEdge,
+  graphBfsOrder,
+  graphShortestPath,
+  graphTopoSort,
+  createFsmVal,
+  fsmCanSend,
+  fsmSendEvent,
+  createCacheVal,
+  cacheSetVal,
+  cacheGetVal,
+  calcLevenshtein,
+  tokenizeWordsText,
+  fuzzySearchList,
+  bm25SearchDocs,
+  matrixMul,
+  matrixTranspose,
+  rleEncodeText,
+  rleDecodeText,
+  calcHistogram,
+  type KovrentGraph,
+  type KovrentFsm,
+  type KovrentLruCache,
 } from './crypto';
 
 class LangError extends Error {
@@ -174,14 +248,17 @@ function isPlainMap(v: unknown): v is Record<string, unknown> {
 
 export class Env {
   values = new Map<string, unknown>();
+  consts = new Set<string>();
   parent: Env | null;
 
   constructor(parent: Env | null = null) {
     this.parent = parent;
   }
 
-  define(name: string, value: unknown): void {
+  define(name: string, value: unknown, isConst = false): void {
     this.values.set(name, value);
+    if (isConst) this.consts.add(name);
+    else this.consts.delete(name);
   }
 
   hasOwn(name: string): boolean {
@@ -206,6 +283,15 @@ export class Env {
 
   assign(name: string, value: unknown, line: number, col: number): void {
     if (this.values.has(name)) {
+      if (this.consts.has(name)) {
+        throw new LangError(
+          'runtime',
+          `Cannot reassign immutable const "${name}".`,
+          line,
+          col,
+          `Use "${name}" as a read-only constant, or declare it with "let" if it needs to change.`
+        );
+      }
       this.values.set(name, value);
       return;
     }
@@ -468,12 +554,29 @@ export function tokenize(source: string, config: LanguageConfig): Token[] {
     if (two === '..') {
       advance();
       advance();
-      if (peek() === '=') {
+      if (peek() === '.') {
+        advance();
+        tokens.push({ kind: 'OP', lexeme: '...', line: sl, col: sc });
+      } else if (peek() === '=') {
         advance();
         tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc });
       } else {
         tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
       }
+      continue;
+    }
+    if (two === '??' && peek(2) === '=') {
+      advance();
+      advance();
+      advance();
+      tokens.push({ kind: 'OP', lexeme: '??=', line: sl, col: sc });
+      continue;
+    }
+    if (two === '**' && peek(2) === '=') {
+      advance();
+      advance();
+      advance();
+      tokens.push({ kind: 'OP', lexeme: '**=', line: sl, col: sc });
       continue;
     }
     if (
@@ -501,7 +604,7 @@ export function tokenize(source: string, config: LanguageConfig): Token[] {
     }
 
     // Single-char operators
-    if ('+-*/%<>=!?'.includes(ch)) {
+    if ('+-*/%<>=!?|'.includes(ch)) {
       advance();
       tokens.push({ kind: 'OP', lexeme: ch, line: sl, col: sc });
       continue;
@@ -750,13 +853,21 @@ class Parser {
     if (!this.checkPunct(')')) {
       do {
         if (this.checkPunct(')')) break;
-        const name = this.expectIdent('parameter name').lexeme;
+        const isRest = this.matchOp('...') !== null;
+        const name = this.expectIdent(isRest ? 'rest parameter name' : 'parameter name').lexeme;
         const typeAnn = this.parseTypeAnnotation();
         let defaultValue: Expr | undefined;
-        if (this.matchOp('=')) {
+        if (!isRest && this.matchOp('=')) {
           defaultValue = this.parseExpr();
         }
-        params.push({ name, typeAnn, defaultValue });
+        params.push({ name, typeAnn, defaultValue, isRest: isRest || undefined });
+        if (isRest) {
+          if (this.checkPunct(',')) {
+            const ct = this.peek();
+            throw new LangError('parse', 'Rest parameter must be the last parameter.', ct.line, ct.col, 'Move "...' + name + '" to the end of the parameter list.');
+          }
+          break;
+        }
       } while (this.matchPunct(','));
     }
     this.expectPunct(')', 'Close the parameter list with ")".');
@@ -791,7 +902,14 @@ class Parser {
     this.skipNewlines();
     const t = this.peek();
 
-    if (this.matchKw('let')) {
+    const isConstDecl =
+      t.kind === 'IDENT' &&
+      t.lexeme === 'const' &&
+      (this.peek(1).kind === 'IDENT' ||
+        (this.peek(1).kind === 'PUNCT' && (this.peek(1).lexeme === '[' || this.peek(1).lexeme === '{')));
+
+    if (this.matchKw('let') || (isConstDecl && this.advance())) {
+      const isConst = isConstDecl;
       if (this.checkPunct('[') || this.checkPunct('{')) {
         const pattern = this.parseBindingPattern();
         if (!this.matchOp('=')) {
@@ -801,12 +919,12 @@ class Parser {
             'Expected "=" after destructuring pattern.',
             next.line,
             next.col,
-            `Initialize destructured bindings with "${this.config.keywords.let} [...] = value".`
+            `Initialize destructured bindings with "${isConst ? 'const' : this.config.keywords.let} [...] = value".`
           );
         }
         const init = this.parseExpr();
         this.consumeStatementEnd();
-        return { kind: 'DestructDecl', pattern, init, line: t.line, col: t.col };
+        return { kind: 'DestructDecl', pattern, isConst, init, line: t.line, col: t.col };
       }
       const nameTok = this.expectIdent('variable name');
       const typeAnn = this.parseTypeAnnotation();
@@ -817,12 +935,12 @@ class Parser {
           `Expected "=" after variable name "${nameTok.lexeme}".`,
           next.line,
           next.col,
-          `Initialize variables with "${this.config.keywords.let} ${nameTok.lexeme} = value".`
+          `Initialize variables with "${isConst ? 'const' : this.config.keywords.let} ${nameTok.lexeme} = value".`
         );
       }
       const init = this.parseExpr();
       this.consumeStatementEnd();
-      return { kind: 'VarDecl', name: nameTok.lexeme, typeAnn, init, line: t.line, col: t.col };
+      return { kind: 'VarDecl', name: nameTok.lexeme, typeAnn, isConst, init, line: t.line, col: t.col };
     }
 
     if (this.matchKw('fn')) {
@@ -1104,7 +1222,7 @@ class Parser {
     if (
       t.kind === 'IDENT' &&
       t.lexeme === 'defer' &&
-      !(this.peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(this.peek(1).lexeme)) &&
+      !(this.peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/=', '**=', '??='].includes(this.peek(1).lexeme)) &&
       !(this.peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(this.peek(1).lexeme))
     ) {
       this.advance();
@@ -1130,7 +1248,7 @@ class Parser {
         const dNext = this.peek();
         if (
           dNext.kind === 'OP' &&
-          (dNext.lexeme === '=' || dNext.lexeme === '+=' || dNext.lexeme === '-=' || dNext.lexeme === '*=' || dNext.lexeme === '/=')
+          ['=', '+=', '-=', '*=', '/=', '**=', '??='].includes(dNext.lexeme)
         ) {
           const op = this.advance().lexeme;
           if (dExpr.kind !== 'Ident' && dExpr.kind !== 'Index' && dExpr.kind !== 'Member') {
@@ -1151,7 +1269,7 @@ class Parser {
     const next = this.peek();
     if (
       next.kind === 'OP' &&
-      (next.lexeme === '=' || next.lexeme === '+=' || next.lexeme === '-=' || next.lexeme === '*=' || next.lexeme === '/=')
+      ['=', '+=', '-=', '*=', '/=', '**=', '??='].includes(next.lexeme)
     ) {
       const op = this.advance().lexeme;
       if (expr.kind !== 'Ident' && expr.kind !== 'Index' && expr.kind !== 'Member') {
@@ -1373,7 +1491,12 @@ class Parser {
         const args: Expr[] = [];
         if (!this.checkPunct(')')) {
           do {
-            args.push(this.parseExpr());
+            if (this.checkOp('...')) {
+              const st = this.advance();
+              args.push({ kind: 'Spread', argument: this.parseExpr(), line: st.line, col: st.col });
+            } else {
+              args.push(this.parseExpr());
+            }
           } while (this.matchPunct(','));
         }
         this.expectPunct(')', 'Close function call arguments with ")".');
@@ -1394,11 +1517,54 @@ class Parser {
           const prop = this.expectIdent('property or method name').lexeme;
           expr = { kind: 'Member', target: expr, prop, optional: true, line: expr.line, col: expr.col };
         }
+      } else if (this.checkOp('?') && !this.isTernaryQuestion()) {
+        const tok = this.advance();
+        expr = { kind: 'TryProp', operand: expr, line: tok.line, col: tok.col };
       } else {
         break;
       }
     }
     return expr;
+  }
+
+  private isTernaryQuestion(): boolean {
+    const next = this.peek(1);
+    if (
+      next.kind === 'EOF' ||
+      next.kind === 'NEWLINE' ||
+      (next.kind === 'PUNCT' && (next.lexeme === ':' || next.lexeme === ';' || next.lexeme === ',' || next.lexeme === ')' || next.lexeme === ']' || next.lexeme === '}' || next.lexeme === '.')) ||
+      (next.kind === 'OP' && (
+        next.lexeme === '+' || next.lexeme === '*' || next.lexeme === '/' || next.lexeme === '%' ||
+        next.lexeme === '**' || next.lexeme === '==' || next.lexeme === '!=' || next.lexeme === '<' ||
+        next.lexeme === '<=' || next.lexeme === '>' || next.lexeme === '>=' || next.lexeme === '&&' ||
+        next.lexeme === '||' || next.lexeme === '??' || next.lexeme === '|>' || next.lexeme === '..' ||
+        next.lexeme === '..=' || next.lexeme === '?' || next.lexeme === '?.' || next.lexeme === '=>'
+      )) ||
+      (next.kind === 'KEYWORD' && (next.lexeme === this.config.keywords.and || next.lexeme === this.config.keywords.or))
+    ) {
+      return false;
+    }
+    let depth = 0;
+    let offset = 1;
+    while (offset < 256) {
+      const t = this.peek(offset);
+      if (t.kind === 'EOF') return false;
+      if (depth === 0) {
+        if (t.kind === 'NEWLINE') return false;
+        if (t.kind === 'PUNCT' && (t.lexeme === ';' || t.lexeme === ',' || t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}')) return false;
+        if (t.kind === 'OP' && t.lexeme === '=>') return false;
+        if (t.kind === 'PUNCT' && t.lexeme === ':') return true;
+      }
+      if (t.kind === 'PUNCT') {
+        if (t.lexeme === '(' || t.lexeme === '[' || t.lexeme === '{') depth++;
+        else if (t.lexeme === ')' || t.lexeme === ']' || t.lexeme === '}') {
+          if (depth === 0) return false;
+          depth--;
+        }
+      }
+      offset++;
+    }
+    return false;
   }
 
   private parseTemplateParts(raw: string, line: number, col: number): (string | Expr)[] {
@@ -1504,6 +1670,11 @@ class Parser {
       return { kind: 'FnExpr', params, body, line: t.line, col: t.col };
     }
 
+    if (t.kind === 'IDENT' && t.lexeme === 'match' && this.looksLikeMatchExpr()) {
+      this.advance();
+      return this.parseMatchExpr(t.line, t.col);
+    }
+
     if (t.kind === 'IDENT' || (t.kind === 'KEYWORD' && t.value === 'print')) {
       this.advance();
       return { kind: 'Ident', name: t.lexeme, line: t.line, col: t.col };
@@ -1520,7 +1691,12 @@ class Parser {
       if (!this.checkPunct(']')) {
         do {
           if (this.checkPunct(']')) break;
-          elements.push(this.parseExpr());
+          if (this.checkOp('...')) {
+            const st = this.advance();
+            elements.push({ kind: 'Spread', argument: this.parseExpr(), line: st.line, col: st.col });
+          } else {
+            elements.push(this.parseExpr());
+          }
         } while (this.matchPunct(','));
       }
       this.expectPunct(']', 'Close list literal with "]".');
@@ -1528,19 +1704,28 @@ class Parser {
     }
 
     if (this.matchPunct('{')) {
-      const entries: { key: string; value: Expr }[] = [];
+      const entries: { key: string; value: Expr; spread?: boolean }[] = [];
       if (!this.checkPunct('}')) {
         do {
           if (this.checkPunct('}')) break;
+          if (this.matchOp('...')) {
+            const value = this.parseExpr();
+            entries.push({ key: '', value, spread: true });
+            continue;
+          }
           const kt = this.peek();
           if (kt.kind !== 'STRING' && kt.kind !== 'IDENT' && kt.kind !== 'KEYWORD') {
-            throw new LangError('parse', `Expected map key, got "${kt.lexeme}".`, kt.line, kt.col, 'Use string keys like { "name": "Kovrent" }.');
+            throw new LangError('parse', `Expected map key, got "${kt.lexeme}".`, kt.line, kt.col, 'Use string keys like { "name": "Kovrent" } or shorthand { name }.');
           }
           this.advance();
           const key = kt.kind === 'STRING' ? String(kt.value) : kt.lexeme;
-          this.expectPunct(':', 'Separate map keys and values with ":".');
-          const value = this.parseExpr();
-          entries.push({ key, value });
+          if (kt.kind === 'IDENT' && (this.checkPunct(',') || this.checkPunct('}'))) {
+            entries.push({ key, value: { kind: 'Ident', name: kt.lexeme, line: kt.line, col: kt.col } });
+          } else {
+            this.expectPunct(':', 'Separate map keys and values with ":".');
+            const value = this.parseExpr();
+            entries.push({ key, value });
+          }
         } while (this.matchPunct(','));
       }
       this.expectPunct('}', 'Close map literal with "}".');
@@ -1556,6 +1741,134 @@ class Parser {
         ? 'The program ended before this expression was finished.'
         : 'Expected a value, variable name, or opening bracket.'
     );
+  }
+
+  private looksLikeMatchExpr(): boolean {
+    const next = this.peek(1);
+    if (next.kind === 'EOF' || next.kind === 'NEWLINE') return false;
+    if (next.kind === 'PUNCT' && [',', ';', ')', ']', '}', '.', ':'].includes(next.lexeme)) return false;
+    if (next.kind === 'OP' && ['=', '+=', '-=', '*=', '/=', '==', '!=', '<', '<=', '>', '>=', '+', '-', '*', '/', '%', '**', '|>', '??'].includes(next.lexeme)) {
+      if (next.lexeme === '-') {
+        // allow: match -1 { ... }
+      } else {
+        return false;
+      }
+    }
+    let depth = 0;
+    for (let k = 1; k < 60; k++) {
+      const tk = this.peek(k);
+      if (tk.kind === 'EOF') return false;
+      if (tk.kind === 'PUNCT') {
+        if (tk.lexeme === '(' || tk.lexeme === '[') depth++;
+        else if (tk.lexeme === ')' || tk.lexeme === ']') {
+          if (depth === 0) return false;
+          depth--;
+        } else if (tk.lexeme === '{' && depth === 0) return true;
+        else if (tk.lexeme === ';' && depth === 0) return false;
+      }
+      if (tk.kind === 'NEWLINE' && depth === 0) return false;
+    }
+    return false;
+  }
+
+  private parseMatchAtomPattern(): MatchPattern {
+    const t = this.peek();
+    if (t.kind === 'IDENT' && t.lexeme === '_') {
+      this.advance();
+      return { kind: 'Wildcard' };
+    }
+    if (t.kind === 'NUMBER' || (t.kind === 'OP' && t.lexeme === '-' && this.peek(1).kind === 'NUMBER')) {
+      let neg = false;
+      if (t.kind === 'OP') { this.advance(); neg = true; }
+      const nTok = this.advance();
+      const start = neg ? -Number(nTok.value) : Number(nTok.value);
+      if (this.matchOp('..=') || this.checkOp('..')) {
+        const inclusive = this.tokens[this.pos - 1]?.lexeme === '..=';
+        if (!inclusive) this.advance();
+        let endNeg = false;
+        if (this.matchOp('-')) endNeg = true;
+        const eTok = this.peek();
+        if (eTok.kind !== 'NUMBER') {
+          throw new LangError('parse', 'Expected number at end of match range pattern.', eTok.line, eTok.col);
+        }
+        this.advance();
+        const end = endNeg ? -Number(eTok.value) : Number(eTok.value);
+        return { kind: 'Range', start, end, inclusive };
+      }
+      return { kind: 'Literal', value: start };
+    }
+    if (t.kind === 'STRING') {
+      this.advance();
+      return { kind: 'Literal', value: String(t.value ?? '') };
+    }
+    if (this.matchKw('true')) return { kind: 'Literal', value: true };
+    if (this.matchKw('false')) return { kind: 'Literal', value: false };
+    if (this.matchKw('null')) return { kind: 'Literal', value: null };
+    if (t.kind === 'IDENT' && (t.lexeme === 'Ok' || t.lexeme === 'Err' || t.lexeme === 'Some' || t.lexeme === 'None')) {
+      const tag = t.lexeme as 'Ok' | 'Err' | 'Some' | 'None';
+      this.advance();
+      let binding: string | null = null;
+      if (tag !== 'None' && this.matchPunct('(')) {
+        if (!this.checkPunct(')')) {
+          const b = this.expectIdent('pattern binding');
+          binding = b.lexeme === '_' ? null : b.lexeme;
+        }
+        this.expectPunct(')', `Close ${tag}(...) pattern with ")".`);
+      }
+      return { kind: 'Tag', tag, binding };
+    }
+    if (t.kind === 'IDENT') {
+      this.advance();
+      return { kind: 'Bind', name: t.lexeme };
+    }
+    throw new LangError('parse', `Invalid match pattern near "${t.lexeme}".`, t.line, t.col, 'Use _, literals, ranges (200..=299), OR patterns ("GET" | "HEAD"), Ok(v)/Err(e)/Some(v)/None, or a binding name.');
+  }
+
+  private parseMatchPattern(): MatchPattern {
+    const first = this.parseMatchAtomPattern();
+    if (!this.checkOp('|')) return first;
+    const patterns: MatchPattern[] = [first];
+    while (this.matchOp('|')) {
+      patterns.push(this.parseMatchAtomPattern());
+    }
+    return { kind: 'Or', patterns };
+  }
+
+  private parseMatchExpr(line: number, col: number): Expr {
+    const subject = this.parseExpr();
+    this.expectPunct('{', 'Open match arms with "{".');
+    this.skipNewlines();
+    const arms: MatchArm[] = [];
+    while (!this.checkPunct('}') && !this.isAtEnd()) {
+      const pattern = this.parseMatchPattern();
+      let guard: Expr | null = null;
+      if (this.matchKw('if')) {
+        guard = this.parseExpr();
+      }
+      if (!this.matchOp('=>')) {
+        const cur = this.peek();
+        throw new LangError('parse', 'Expected "=>" in match arm.', cur.line, cur.col, 'Write match arms as: pattern => expression.');
+      }
+      this.skipNewlines();
+      if (this.checkPunct('{')) {
+        this.advance();
+        this.skipNewlines();
+        const bodyStmts: Stmt[] = [];
+        while (!this.checkPunct('}') && !this.isAtEnd()) {
+          bodyStmts.push(this.parseStmt());
+          this.skipNewlines();
+        }
+        this.expectPunct('}', 'Close match arm block with "}".');
+        arms.push({ pattern, guard, body: bodyStmts, isBlock: true });
+      } else {
+        const expr = this.parseExpr();
+        arms.push({ pattern, guard, body: expr, isBlock: false });
+      }
+      this.matchPunct(',');
+      this.skipNewlines();
+    }
+    this.expectPunct('}', 'Close match expression with "}".');
+    return { kind: 'Match', subject, arms, line, col };
   }
 }
 
@@ -3022,6 +3335,309 @@ export function execute(
     call: (args) => queryStringifyMap(args[0]),
   } satisfies Callable);
 
+  env.define('ok', { __callable: true, name: 'ok', call: (args) => makeOk(args[0]) } satisfies Callable);
+  env.define('err', { __callable: true, name: 'err', call: (args) => makeErr(args[0]) } satisfies Callable);
+  env.define('some', { __callable: true, name: 'some', call: (args) => makeSome(args[0]) } satisfies Callable);
+  env.define('none', { __callable: true, name: 'none', call: () => makeNone() } satisfies Callable);
+  env.define('is_ok', { __callable: true, name: 'is_ok', call: (args) => isTaggedOk(args[0]) } satisfies Callable);
+  env.define('is_err', { __callable: true, name: 'is_err', call: (args) => isTaggedErr(args[0]) } satisfies Callable);
+  env.define('unwrap_or', { __callable: true, name: 'unwrap_or', call: (args) => unwrapTaggedOr(args[0], args[1]) } satisfies Callable);
+  env.define('result_unwrap', {
+    __callable: true,
+    name: 'result_unwrap',
+    call: (args, line, col) => {
+      try {
+        return unwrapTagged(args[0]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('result_map', {
+    __callable: true,
+    name: 'result_map',
+    call: (args, line, col) => {
+      const val = args[0] as { __tag?: string; value?: unknown } | null;
+      const fn = args[1];
+      if (!isCallable(fn)) throw new LangError('runtime', 'result_map() expects a function as its second argument.', line, col);
+      if (val && typeof val === 'object' && val.__tag === 'Ok') return makeOk(fn.call([val.value], line, col));
+      if (val && typeof val === 'object' && val.__tag === 'Some') return makeSome(fn.call([val.value], line, col));
+      return val;
+    },
+  } satisfies Callable);
+  env.define('try_call', {
+    __callable: true,
+    name: 'try_call',
+    call: (args, line, col) => {
+      const fn = args[0];
+      if (!isCallable(fn)) throw new LangError('runtime', 'try_call() expects a function.', line, col);
+      try {
+        return makeOk(fn.call([], line, col));
+      } catch (e) {
+        if (e instanceof NeedInputSignal) throw e;
+        if (e instanceof ThrownSignal) return makeErr(formatValue(e.value, config));
+        return makeErr(e instanceof Error ? e.message : String(e));
+      }
+    },
+  } satisfies Callable);
+  env.define('rate_limiter', { __callable: true, name: 'rate_limiter', call: (args) => createRateLimiter(args[0], args[1]) } satisfies Callable);
+  env.define('allow_request', {
+    __callable: true,
+    name: 'allow_request',
+    call: (args, line, col) => {
+      try {
+        return checkRateLimit(args[0], args[1], args[2]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('event_bus', { __callable: true, name: 'event_bus', call: () => createEventBus() } satisfies Callable);
+  env.define('on_event', {
+    __callable: true,
+    name: 'on_event',
+    call: (args, line, col) => {
+      try {
+        return registerBusHandler(args[0], args[1], args[2]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('emit_event', {
+    __callable: true,
+    name: 'emit_event',
+    call: (args, line, col) => {
+      try {
+        return emitBusEvent(args[0], args[1], args[2], (fn, payload) => {
+          if (!isCallable(fn)) throw new LangError('runtime', 'Event handler must be callable.', line, col);
+          return fn.call([payload], line, col);
+        });
+      } catch (e) {
+        if (e instanceof LangError) throw e;
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('percentile', {
+    __callable: true,
+    name: 'percentile',
+    call: (args, line, col) => {
+      try {
+        return calcPercentile(args[0], args[1]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('freq', {
+    __callable: true,
+    name: 'freq',
+    call: (args, line, col) => {
+      try {
+        return countFreq(args[0]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('take', {
+    __callable: true,
+    name: 'take',
+    call: (args, line, col) => {
+      try {
+        return takeItems(args[0], args[1]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('drop', {
+    __callable: true,
+    name: 'drop',
+    call: (args, line, col) => {
+      try {
+        return dropItems(args[0], args[1]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('escape_html', { __callable: true, name: 'escape_html', call: (args) => escapeHtmlStr(args[0]) } satisfies Callable);
+  env.define('template', { __callable: true, name: 'template', call: (args) => renderTemplate(args[0], args[1]) } satisfies Callable);
+  env.define('path_join', { __callable: true, name: 'path_join', call: (args) => joinPaths(args) } satisfies Callable);
+  env.define('semver_compare', { __callable: true, name: 'semver_compare', call: (args) => compareSemver(args[0], args[1]) } satisfies Callable);
+  env.define('duration_ms', {
+    __callable: true,
+    name: 'duration_ms',
+    call: (args, line, col) => {
+      try {
+        return parseDurationMs(args[0]);
+      } catch (e) {
+        throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col);
+      }
+    },
+  } satisfies Callable);
+  env.define('bytes_format', { __callable: true, name: 'bytes_format', call: (args) => formatBytes(args[0]) } satisfies Callable);
+  env.define('glob_match', { __callable: true, name: 'glob_match', call: (args) => matchGlob(args[0], args[1]) } satisfies Callable);
+
+  // v3.7.0 Rust-grade safety & ergonomics built-ins
+  env.define('freeze', { __callable: true, name: 'freeze', call: (args) => deepFreezeVal(args[0]) } satisfies Callable);
+  env.define('is_frozen', { __callable: true, name: 'is_frozen', call: (args) => isFrozenVal(args[0]) } satisfies Callable);
+  env.define('clone', { __callable: true, name: 'clone', call: (args) => deepCloneVal(args[0]) } satisfies Callable);
+  env.define('deep_equal', { __callable: true, name: 'deep_equal', call: (args) => deepEqualVal(args[0], args[1]) } satisfies Callable);
+  env.define('dbg', {
+    __callable: true,
+    name: 'dbg',
+    call: (args) => {
+      if (args.length >= 2) {
+        output.push(`[dbg] ${String(args[0])} = ${formatValue(args[1], config)}`);
+        return args[1];
+      }
+      output.push(`[dbg] ${formatValue(args[0], config)}`);
+      return args[0];
+    },
+  } satisfies Callable);
+  env.define('tap', {
+    __callable: true,
+    name: 'tap',
+    call: (args, line, col) => {
+      if (isCallable(args[1])) {
+        args[1].call([args[0]], line, col);
+      }
+      return args[0];
+    },
+  } satisfies Callable);
+  env.define('result_and_then', {
+    __callable: true,
+    name: 'result_and_then',
+    call: (args, line, col) => {
+      const r = args[0];
+      if (!isCallable(args[1])) {
+        throw new LangError('runtime', 'result_and_then() expects (result, function).', line, col);
+      }
+      if (isPlainMap(r) && (r.__tag === 'Ok' || r.__tag === 'Some')) {
+        return args[1].call([r.value], line, col);
+      }
+      return r;
+    },
+  } satisfies Callable);
+  env.define('result_or_else', {
+    __callable: true,
+    name: 'result_or_else',
+    call: (args, line, col) => {
+      const r = args[0];
+      if (!isCallable(args[1])) {
+        throw new LangError('runtime', 'result_or_else() expects (result, function).', line, col);
+      }
+      if (isPlainMap(r) && r.__tag === 'Err') {
+        return args[1].call([r.error], line, col);
+      }
+      if (isPlainMap(r) && r.__tag === 'None') {
+        return args[1].call([null], line, col);
+      }
+      return r;
+    },
+  } satisfies Callable);
+  env.define('option_from', { __callable: true, name: 'option_from', call: (args) => optionFromVal(args[0]) } satisfies Callable);
+  env.define('pipe_result', {
+    __callable: true,
+    name: 'pipe_result',
+    call: (args, line, col) => {
+      let cur: unknown = args[0];
+      const fns = Array.isArray(args[1]) ? args[1] : [];
+      if (isPlainMap(cur) && (cur.__tag === 'Err' || cur.__tag === 'None')) return cur;
+      if (isPlainMap(cur) && (cur.__tag === 'Ok' || cur.__tag === 'Some')) cur = cur.value;
+      for (const fn of fns) {
+        if (!isCallable(fn)) {
+          throw new LangError('runtime', 'pipe_result() expects a list of functions as its second argument.', line, col);
+        }
+        const next = fn.call([cur], line, col);
+        if (isPlainMap(next) && (next.__tag === 'Err' || next.__tag === 'None')) return next;
+        if (isPlainMap(next) && (next.__tag === 'Ok' || next.__tag === 'Some')) cur = next.value;
+        else cur = next;
+      }
+      return makeOk(cur);
+    },
+  } satisfies Callable);
+
+  // v3.8.0 Full-Stack, Relational Table, HTML/CSS/Markdown, ETL & Scheduling built-ins
+  env.define('table_create', { __callable: true, name: 'table_create', call: (args) => createTableVal(args[0], args[1]) } satisfies Callable);
+  env.define('table_insert', {
+    __callable: true,
+    name: 'table_insert',
+    call: (args, line, col) => {
+      try { return insertTableRow(args[0], args[1]); }
+      catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
+    },
+  } satisfies Callable);
+  env.define('table_select', {
+    __callable: true,
+    name: 'table_select',
+    call: (args, line, col) => {
+      try { return selectTableRows(args[0], args[1], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
+    },
+  } satisfies Callable);
+  env.define('table_update', {
+    __callable: true,
+    name: 'table_update',
+    call: (args, line, col) => {
+      try { return updateTableRows(args[0], args[1], args[2], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
+    },
+  } satisfies Callable);
+  env.define('table_delete', {
+    __callable: true,
+    name: 'table_delete',
+    call: (args, line, col) => {
+      try { return deleteTableRows(args[0], args[1], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
+    },
+  } satisfies Callable);
+  env.define('table_join', {
+    __callable: true,
+    name: 'table_join',
+    call: (args, line, col) => {
+      try { return joinTableRows(args[0], args[1], args[2], args[3], args[4]); }
+      catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
+    },
+  } satisfies Callable);
+  env.define('html_el', { __callable: true, name: 'html_el', call: (args) => buildHtmlEl(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('html_raw', { __callable: true, name: 'html_raw', call: (args) => makeHtmlRaw(args[0]) } satisfies Callable);
+  env.define('html_doc', { __callable: true, name: 'html_doc', call: (args) => buildHtmlDoc(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('markdown_to_html', { __callable: true, name: 'markdown_to_html', call: (args) => renderMarkdownToHtml(args[0]) } satisfies Callable);
+  env.define('css_rule', { __callable: true, name: 'css_rule', call: (args) => formatCssRule(args[0], args[1]) } satisfies Callable);
+  env.define('csv_stringify', { __callable: true, name: 'csv_stringify', call: (args) => stringifyCsvRows(args[0], args[1]) } satisfies Callable);
+  env.define('chunk', { __callable: true, name: 'chunk', call: (args) => chunkList(args[0], args[1]) } satisfies Callable);
+  env.define('pivot_sum', { __callable: true, name: 'pivot_sum', call: (args) => calcPivotSum(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('pluck', { __callable: true, name: 'pluck', call: (args) => pluckKey(args[0], args[1]) } satisfies Callable);
+  env.define('flatten_deep', { __callable: true, name: 'flatten_deep', call: (args) => flattenDeepList(args[0]) } satisfies Callable);
+  env.define('slugify', { __callable: true, name: 'slugify', call: (args) => slugifyText(args[0]) } satisfies Callable);
+  env.define('cron_parse', { __callable: true, name: 'cron_parse', call: (args) => parseCronExpr(args[0]) } satisfies Callable);
+  env.define('cron_matches', { __callable: true, name: 'cron_matches', call: (args) => cronMatchesTime(args[0], args[1]) } satisfies Callable);
+  env.define('diff_lines', { __callable: true, name: 'diff_lines', call: (args) => diffTextLines(args[0], args[1]) } satisfies Callable);
+  env.define('graph_new', { __callable: true, name: 'graph_new', call: (args) => createGraphVal(args[0]) } satisfies Callable);
+  env.define('graph_add_edge', { __callable: true, name: 'graph_add_edge', call: (args) => addGraphEdge(args[0] as KovrentGraph, args[1], args[2], args[3]) } satisfies Callable);
+  env.define('graph_bfs', { __callable: true, name: 'graph_bfs', call: (args) => graphBfsOrder(args[0] as KovrentGraph, args[1]) } satisfies Callable);
+  env.define('graph_shortest_path', { __callable: true, name: 'graph_shortest_path', call: (args) => graphShortestPath(args[0] as KovrentGraph, args[1], args[2]) } satisfies Callable);
+  env.define('graph_topo_sort', { __callable: true, name: 'graph_topo_sort', call: (args) => graphTopoSort(args[0] as KovrentGraph) } satisfies Callable);
+  env.define('fsm_create', { __callable: true, name: 'fsm_create', call: (args) => createFsmVal(args[0], args[1]) } satisfies Callable);
+  env.define('fsm_can', { __callable: true, name: 'fsm_can', call: (args) => fsmCanSend(args[0] as KovrentFsm, args[1]) } satisfies Callable);
+  env.define('fsm_send', { __callable: true, name: 'fsm_send', call: (args) => fsmSendEvent(args[0] as KovrentFsm, args[1]) } satisfies Callable);
+  env.define('cache_create', { __callable: true, name: 'cache_create', call: (args) => createCacheVal(args[0]) } satisfies Callable);
+  env.define('cache_set', { __callable: true, name: 'cache_set', call: (args) => cacheSetVal(args[0] as KovrentLruCache, args[1], args[2]) } satisfies Callable);
+  env.define('cache_get', { __callable: true, name: 'cache_get', call: (args) => cacheGetVal(args[0] as KovrentLruCache, args[1]) } satisfies Callable);
+  env.define('levenshtein', { __callable: true, name: 'levenshtein', call: (args) => calcLevenshtein(args[0], args[1]) } satisfies Callable);
+  env.define('fuzzy_search', { __callable: true, name: 'fuzzy_search', call: (args) => fuzzySearchList(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('tokenize_words', { __callable: true, name: 'tokenize_words', call: (args) => tokenizeWordsText(args[0]) } satisfies Callable);
+  env.define('bm25_search', { __callable: true, name: 'bm25_search', call: (args) => bm25SearchDocs(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('mat_mul', { __callable: true, name: 'mat_mul', call: (args) => matrixMul(args[0], args[1]) } satisfies Callable);
+  env.define('mat_transpose', { __callable: true, name: 'mat_transpose', call: (args) => matrixTranspose(args[0]) } satisfies Callable);
+  env.define('rle_encode', { __callable: true, name: 'rle_encode', call: (args) => rleEncodeText(args[0]) } satisfies Callable);
+  env.define('rle_decode', { __callable: true, name: 'rle_decode', call: (args) => rleDecodeText(args[0]) } satisfies Callable);
+  env.define('histogram', { __callable: true, name: 'histogram', call: (args) => calcHistogram(args[0], args[1]) } satisfies Callable);
+
   env.define('dispatch', {
     __callable: true,
     name: 'dispatch',
@@ -3135,19 +3751,19 @@ export function execute(
 
   const deferStacks: Array<Array<() => void>> = [[]];
 
-  const bindPattern = (pat: BindingPattern, val: unknown, targetEnv: Env, line: number, col: number) => {
+  const bindPattern = (pat: BindingPattern, val: unknown, targetEnv: Env, line: number, col: number, isConst = false) => {
     if (pat.kind === 'ListPat') {
       if (!Array.isArray(val)) {
         throw new LangError('runtime', `Cannot array-destructure value of type "${typeof val}".`, line, col, 'Provide a list value when using [a, b] destructuring.');
       }
       pat.names.forEach((n, i) => {
-        if (n !== '_') targetEnv.define(n, i < val.length ? val[i] : null);
+        if (n !== '_') targetEnv.define(n, i < val.length ? val[i] : null, isConst);
       });
       return;
     }
     if (isLangInstance(val)) {
       pat.keys.forEach((k) => {
-        if (k !== '_') targetEnv.define(k, val.fields.has(k) ? val.fields.get(k) : null);
+        if (k !== '_') targetEnv.define(k, val.fields.has(k) ? val.fields.get(k) : null, isConst);
       });
       return;
     }
@@ -3155,7 +3771,7 @@ export function execute(
       throw new LangError('runtime', `Cannot map-destructure value of type "${typeof val}".`, line, col, 'Provide a map or object instance when using { a, b } destructuring.');
     }
     pat.keys.forEach((k) => {
-      if (k !== '_') targetEnv.define(k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null);
+      if (k !== '_') targetEnv.define(k, Object.prototype.hasOwnProperty.call(val, k) ? val[k] : null, isConst);
     });
   };
 
@@ -3178,7 +3794,9 @@ export function execute(
       if (boundThis) local.define('__this__', boundThis);
       params.forEach((p, idx) => {
         let val: unknown;
-        if (idx < args.length && args[idx] !== undefined) {
+        if (p.isRest) {
+          val = args.slice(idx);
+        } else if (idx < args.length && args[idx] !== undefined) {
           val = args[idx];
         } else if (p.defaultValue) {
           val = evalExpr(p.defaultValue, local);
@@ -3267,26 +3885,35 @@ export function execute(
       case 'VarDecl': {
         const val = evalExpr(stmt.init, curEnv);
         assertType(val, stmt.typeAnn, `variable "${stmt.name}"`, stmt.line, stmt.col, config);
-        curEnv.define(stmt.name, val);
+        curEnv.define(stmt.name, val, Boolean(stmt.isConst));
         return val;
       }
       case 'DestructDecl': {
         const val = evalExpr(stmt.init, curEnv);
-        bindPattern(stmt.pattern, val, curEnv, stmt.line, stmt.col);
+        bindPattern(stmt.pattern, val, curEnv, stmt.line, stmt.col, Boolean(stmt.isConst));
         return val;
       }
       case 'Assign': {
-        const rhs = evalExpr(stmt.value, curEnv);
-        const applyOp = (cur: unknown) => {
+        const applyOp = (cur: unknown, rhs: unknown) => {
           if (stmt.op === '=') return rhs;
           if (stmt.op === '+=') return (cur as number) + (rhs as number);
           if (stmt.op === '-=') return (cur as number) - (rhs as number);
           if (stmt.op === '*=') return (cur as number) * (rhs as number);
           if (stmt.op === '/=') return (cur as number) / (rhs as number);
+          if (stmt.op === '**=') return Math.pow(Number(cur), Number(rhs));
+          if (stmt.op === '??=') return cur === null || cur === undefined ? rhs : cur;
           return rhs;
         };
         if (stmt.target.kind === 'Ident') {
-          const next = stmt.op === '=' ? rhs : applyOp(curEnv.get(stmt.target.name, stmt.line, stmt.col));
+          if (stmt.op === '??=') {
+            const cur = curEnv.get(stmt.target.name, stmt.line, stmt.col);
+            if (cur !== null && cur !== undefined) return cur;
+            const rhs = evalExpr(stmt.value, curEnv);
+            curEnv.assign(stmt.target.name, rhs, stmt.line, stmt.col);
+            return rhs;
+          }
+          const rhs = evalExpr(stmt.value, curEnv);
+          const next = stmt.op === '=' ? rhs : applyOp(curEnv.get(stmt.target.name, stmt.line, stmt.col), rhs);
           curEnv.assign(stmt.target.name, next, stmt.line, stmt.col);
           return next;
         }
@@ -3295,12 +3922,16 @@ export function execute(
           const idx = evalExpr(stmt.target.index, curEnv);
           if (Array.isArray(tgt)) {
             const i = Number(idx);
-            tgt[i] = stmt.op === '=' ? rhs : applyOp(tgt[i]);
+            if (stmt.op === '??=' && tgt[i] !== null && tgt[i] !== undefined) return tgt[i];
+            const rhs = evalExpr(stmt.value, curEnv);
+            tgt[i] = stmt.op === '=' ? rhs : applyOp(tgt[i], rhs);
             return tgt[i];
           }
           if (isPlainMap(tgt)) {
             const k = String(idx);
-            tgt[k] = stmt.op === '=' ? rhs : applyOp(tgt[k]);
+            if (stmt.op === '??=' && tgt[k] !== null && tgt[k] !== undefined) return tgt[k];
+            const rhs = evalExpr(stmt.value, curEnv);
+            tgt[k] = stmt.op === '=' ? rhs : applyOp(tgt[k], rhs);
             return tgt[k];
           }
           throw new LangError('runtime', 'Index assignment requires a list or map.', stmt.line, stmt.col);
@@ -3308,12 +3939,18 @@ export function execute(
         if (stmt.target.kind === 'Member') {
           const tgt = evalExpr(stmt.target.target, curEnv);
           if (isLangInstance(tgt)) {
-            const next = stmt.op === '=' ? rhs : applyOp(tgt.fields.get(stmt.target.prop));
+            const cur = tgt.fields.get(stmt.target.prop);
+            if (stmt.op === '??=' && cur !== null && cur !== undefined) return cur;
+            const rhs = evalExpr(stmt.value, curEnv);
+            const next = stmt.op === '=' ? rhs : applyOp(cur, rhs);
             tgt.fields.set(stmt.target.prop, next);
             return next;
           }
           if (isPlainMap(tgt)) {
-            const next = stmt.op === '=' ? rhs : applyOp(tgt[stmt.target.prop]);
+            const cur = tgt[stmt.target.prop];
+            if (stmt.op === '??=' && cur !== null && cur !== undefined) return cur;
+            const rhs = evalExpr(stmt.value, curEnv);
+            const next = stmt.op === '=' ? rhs : applyOp(cur, rhs);
             tgt[stmt.target.prop] = next;
             return next;
           }
@@ -3514,6 +4151,20 @@ export function execute(
         const cond = evalExpr(expr.test, curEnv);
         return isTruthy(cond) ? evalExpr(expr.consequent, curEnv) : evalExpr(expr.alternate, curEnv);
       }
+      case 'TryProp': {
+        const val = evalExpr(expr.operand, curEnv);
+        if (isPlainMap(val)) {
+          if (val.__tag === 'Ok' || val.__tag === 'Some') return val.value;
+          if (val.__tag === 'Err' || val.__tag === 'None') throw new ReturnSignal(val);
+        }
+        throw new LangError(
+          'runtime',
+          'The "?" operator requires a Result (ok/err) or Option (some/none) value.',
+          expr.line,
+          expr.col,
+          'Wrap the value with ok(v), err(e), some(v), none(), or option_from(v) before applying "?".'
+        );
+      }
       case 'Binary': {
         if (expr.op === 'and') {
           const l = evalExpr(expr.left, curEnv);
@@ -3597,7 +4248,18 @@ export function execute(
       }
       case 'Call': {
         const callee = evalExpr(expr.callee, curEnv);
-        const args = expr.args.map((a) => evalExpr(a, curEnv));
+        const args: unknown[] = [];
+        for (const a of expr.args) {
+          if (a.kind === 'Spread') {
+            const v = evalExpr(a.argument, curEnv);
+            if (!Array.isArray(v)) {
+              throw new LangError('runtime', 'Spread argument (...) requires a list.', a.line, a.col);
+            }
+            args.push(...v);
+          } else {
+            args.push(evalExpr(a, curEnv));
+          }
+        }
         if (isCallable(callee)) {
           return callee.call(args, expr.line, expr.col);
         }
@@ -3659,12 +4321,89 @@ export function execute(
         if (expr.optional) return null;
         throw new LangError('runtime', `Property "${expr.prop}" does not exist on this value.`, expr.line, expr.col);
       }
-      case 'List':
-        return expr.elements.map((e) => evalExpr(e, curEnv));
+      case 'List': {
+        const items: unknown[] = [];
+        for (const e of expr.elements) {
+          if (e.kind === 'Spread') {
+            const v = evalExpr(e.argument, curEnv);
+            if (!Array.isArray(v)) {
+              throw new LangError('runtime', 'Spread element (...) in a list requires a list.', e.line, e.col);
+            }
+            items.push(...v);
+          } else {
+            items.push(evalExpr(e, curEnv));
+          }
+        }
+        return items;
+      }
       case 'Map': {
         const obj: Record<string, unknown> = {};
-        for (const entry of expr.entries) obj[entry.key] = evalExpr(entry.value, curEnv);
+        for (const entry of expr.entries) {
+          if (entry.spread) {
+            const v = evalExpr(entry.value, curEnv);
+            if (isPlainMap(v)) Object.assign(obj, v);
+            else if (v !== null && v !== undefined) {
+              throw new LangError('runtime', 'Spread property (...) in a map requires a map.', expr.line, expr.col);
+            }
+          } else {
+            obj[entry.key] = evalExpr(entry.value, curEnv);
+          }
+        }
         return obj;
+      }
+      case 'Spread':
+        throw new LangError('runtime', 'Spread syntax (...) can only be used inside lists, maps, or calls.', expr.line, expr.col);
+      case 'Match': {
+        const subject = evalExpr(expr.subject, curEnv);
+        const matchPat = (pat: MatchPattern, val: unknown): Record<string, unknown> | null => {
+          switch (pat.kind) {
+            case 'Wildcard':
+              return {};
+            case 'Literal':
+              return val === pat.value ? {} : null;
+            case 'Range':
+              if (typeof val !== 'number') return null;
+              return val >= pat.start && (pat.inclusive ? val <= pat.end : val < pat.end) ? {} : null;
+            case 'Or':
+              for (const sub of pat.patterns) {
+                const m = matchPat(sub, val);
+                if (m) return m;
+              }
+              return null;
+            case 'Tag':
+              if (val && typeof val === 'object' && (val as { __tag?: string }).__tag === pat.tag) {
+                const bindings: Record<string, unknown> = {};
+                if (pat.binding) {
+                  bindings[pat.binding] =
+                    pat.tag === 'Err' ? (val as { error?: unknown }).error : (val as { value?: unknown }).value;
+                }
+                return bindings;
+              }
+              return null;
+            case 'Bind':
+              return { [pat.name]: val };
+          }
+        };
+        for (const arm of expr.arms) {
+          const bindings = matchPat(arm.pattern, subject);
+          if (!bindings) continue;
+          const armEnv = new Env(curEnv);
+          for (const [k, v] of Object.entries(bindings)) armEnv.define(k, v, true);
+          if (arm.guard && !isTruthy(evalExpr(arm.guard, armEnv))) continue;
+          if (arm.isBlock) {
+            let last: unknown = null;
+            for (const st of arm.body as Stmt[]) last = evalStmt(st, armEnv);
+            return last;
+          }
+          return evalExpr(arm.body as Expr, armEnv);
+        }
+        throw new LangError(
+          'runtime',
+          `Non-exhaustive match: no arm matched value ${formatValue(subject, config)}.`,
+          expr.line,
+          expr.col,
+          'Add a wildcard arm `_ => ...` to handle unmatched values.'
+        );
       }
       case 'FnExpr':
         return makeFn('anonymous', expr.params, expr.body, curEnv);
@@ -3748,6 +4487,8 @@ export function execute(
     const langErr =
       err instanceof LangError
         ? err
+        : err instanceof ReturnSignal
+        ? new LangError('runtime', 'The "?" operator can only be used inside a function.', 1, 1, 'Wrap this expression inside a function that returns a Result or Option.')
         : err instanceof ThrownSignal
         ? new LangError('runtime', `Uncaught error: ${formatValue(err.value, config)}`, err.line, err.col, `Wrap this statement in a "${config.keywords.try} { ... } ${config.keywords.catch} err { ... }" block.`)
         : new LangError('runtime', err instanceof Error ? err.message : String(err), 1, 1);
@@ -3801,6 +4542,7 @@ const BUILTIN_EFFECT_MAP: Record<string, EffectKind> = {
   uuid: 'rand',
   prop_test: 'rand',
   use_npm: 'io',
+  dbg: 'io',
 };
 
 const EFFECT_ORDER: EffectKind[] = ['io', 'fs', 'net', 'db', 'time', 'rand'];
@@ -3844,11 +4586,25 @@ export function analyzeEffects(program: Program, config: LanguageConfig): Effect
         scanExpr(e.consequent, effs, calls);
         scanExpr(e.alternate, effs, calls);
         break;
+      case 'TryProp':
+        scanExpr(e.operand, effs, calls);
+        break;
       case 'List':
         e.elements.forEach((el) => scanExpr(el, effs, calls));
         break;
       case 'Map':
         e.entries.forEach((en) => scanExpr(en.value, effs, calls));
+        break;
+      case 'Spread':
+        scanExpr(e.argument, effs, calls);
+        break;
+      case 'Match':
+        scanExpr(e.subject, effs, calls);
+        e.arms.forEach((arm) => {
+          if (arm.guard) scanExpr(arm.guard, effs, calls);
+          if (arm.isBlock) (arm.body as Stmt[]).forEach((s) => scanStmt(s, effs, calls));
+          else scanExpr(arm.body as Expr, effs, calls);
+        });
         break;
       case 'TemplateString':
         e.parts.forEach((p) => { if (typeof p !== 'string') scanExpr(p, effs, calls); });
@@ -4057,6 +4813,8 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
         return `${e.op === 'not' ? '!' : e.op}${emitExpr(e.operand)}`;
       case 'Ternary':
         return `(${emitExpr(e.test)} ? ${emitExpr(e.consequent)} : ${emitExpr(e.alternate)})`;
+      case 'TryProp':
+        return `__tryProp(${emitExpr(e.operand)})`;
       case 'Binary':
         if (e.op === 'and') return `(${emitExpr(e.left)} && ${emitExpr(e.right)})`;
         if (e.op === 'or') return `(${emitExpr(e.left)} || ${emitExpr(e.right)})`;
@@ -4085,14 +4843,61 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       case 'List':
         return `[${e.elements.map(emitExpr).join(', ')}]`;
       case 'Map':
-        return `{ ${e.entries.map((en) => `${JSON.stringify(en.key)}: ${emitExpr(en.value)}`).join(', ')} }`;
+        return `{ ${e.entries.map((en) => en.spread ? `...${emitExpr(en.value)}` : `${JSON.stringify(en.key)}: ${emitExpr(en.value)}`).join(', ')} }`;
+      case 'Spread':
+        return `...${emitExpr(e.argument)}`;
+      case 'Match': {
+        const emitPatCond = (pat: MatchPattern, varName: string): { cond: string; binds: string[] } => {
+          switch (pat.kind) {
+            case 'Wildcard':
+              return { cond: 'true', binds: [] };
+            case 'Literal':
+              return { cond: `${varName} === ${JSON.stringify(pat.value)}`, binds: [] };
+            case 'Range':
+              return {
+                cond: `(typeof ${varName} === "number" && ${varName} >= ${pat.start} && ${varName} ${pat.inclusive ? '<=' : '<'} ${pat.end})`,
+                binds: [],
+              };
+            case 'Or': {
+              const parts = pat.patterns.map((sub) => emitPatCond(sub, varName).cond);
+              return { cond: `(${parts.join(' || ')})`, binds: [] };
+            }
+            case 'Tag': {
+              const cond = `(${varName} && typeof ${varName} === "object" && ${varName}.__tag === ${JSON.stringify(pat.tag)})`;
+              const binds = pat.binding
+                ? [`const ${pat.binding} = ${varName}.${pat.tag === 'Err' ? 'error' : 'value'};`]
+                : [];
+              return { cond, binds };
+            }
+            case 'Bind':
+              return { cond: 'true', binds: [`const ${pat.name} = ${varName};`] };
+          }
+        };
+        const armLines = e.arms.map((arm) => {
+          const { cond, binds } = emitPatCond(arm.pattern, '__m');
+          const bindPrefix = binds.length ? binds.join(' ') + ' ' : '';
+          const guardOpen = arm.guard ? `if (${emitExpr(arm.guard)}) { ` : '';
+          const guardClose = arm.guard ? ' }' : '';
+          if (arm.isBlock) {
+            const stmts = arm.body as Stmt[];
+            const inner = stmts.map((st, idx) =>
+              idx === stmts.length - 1 && st.kind === 'ExprStmt'
+                ? `return ${emitExpr(st.expr)};`
+                : emitStmt(st, 0, false).trim()
+            ).join(' ');
+            return `  if (${cond}) { ${bindPrefix}${guardOpen}${inner}${guardClose} }`;
+          }
+          return `  if (${cond}) { ${bindPrefix}${guardOpen}return ${emitExpr(arm.body as Expr)};${guardClose} }`;
+        }).join('\n');
+        return `(() => {\n  const __m = ${emitExpr(e.subject)};\n${armLines}\n  throw new Error("Non-exhaustive match: " + String(__m));\n})()`;
+      }
       case 'FnExpr':
         return `(${emitParams(e.params)}) => {\n${emitBodyWithDefers(e.body, 1)}\n}`;
     }
   };
 
   const emitParams = (params: Param[]): string =>
-    params.map((p) => (p.defaultValue ? `${p.name} = ${emitExpr(p.defaultValue)}` : p.name)).join(', ');
+    params.map((p) => (p.isRest ? `...${p.name}` : p.defaultValue ? `${p.name} = ${emitExpr(p.defaultValue)}` : p.name)).join(', ');
 
   const emitPattern = (pat: BindingPattern): string => {
     if (pat.kind === 'ListPat') {
@@ -4115,30 +4920,89 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
     return false;
   };
 
+  const hasTryPropExpr = (e: Expr): boolean => {
+    switch (e.kind) {
+      case 'TryProp': return true;
+      case 'Unary': return hasTryPropExpr(e.operand);
+      case 'Binary': return hasTryPropExpr(e.left) || hasTryPropExpr(e.right);
+      case 'Ternary': return hasTryPropExpr(e.test) || hasTryPropExpr(e.consequent) || hasTryPropExpr(e.alternate);
+      case 'Call': return hasTryPropExpr(e.callee) || e.args.some(hasTryPropExpr);
+      case 'Index': return hasTryPropExpr(e.target) || hasTryPropExpr(e.index);
+      case 'Member': return hasTryPropExpr(e.target);
+      case 'List': return e.elements.some(hasTryPropExpr);
+      case 'Map': return e.entries.some((en) => hasTryPropExpr(en.value));
+      case 'Spread': return hasTryPropExpr(e.argument);
+      case 'TemplateString': return e.parts.some((p) => typeof p !== 'string' && hasTryPropExpr(p));
+      case 'Match':
+        return hasTryPropExpr(e.subject) || e.arms.some((a) =>
+          (a.guard ? hasTryPropExpr(a.guard) : false) ||
+          (a.isBlock ? hasTryProp(a.body as Stmt[]) : hasTryPropExpr(a.body as Expr))
+        );
+      case 'FnExpr':
+        return false;
+      default:
+        return false;
+    }
+  };
+
+  const hasTryProp = (stmts: Stmt[]): boolean => {
+    for (const st of stmts) {
+      if (st.kind === 'FnDecl' || st.kind === 'ClassDecl') continue;
+      if (st.kind === 'VarDecl' || st.kind === 'DestructDecl') { if (hasTryPropExpr(st.init)) return true; }
+      else if (st.kind === 'Assign') { if (hasTryPropExpr(st.target) || hasTryPropExpr(st.value)) return true; }
+      else if (st.kind === 'Return') { if (st.value && hasTryPropExpr(st.value)) return true; }
+      else if (st.kind === 'Throw') { if (hasTryPropExpr(st.value)) return true; }
+      else if (st.kind === 'ExprStmt') { if (hasTryPropExpr(st.expr)) return true; }
+      else if (st.kind === 'Print') { if (st.args.some(hasTryPropExpr)) return true; }
+      else if (st.kind === 'Defer') { if (hasTryProp([st.body])) return true; }
+      else if (st.kind === 'If') {
+        if (st.branches.some((b) => hasTryPropExpr(b.test) || hasTryProp(b.body)) || (st.elseBody && hasTryProp(st.elseBody))) return true;
+      } else if (st.kind === 'For') {
+        if (hasTryPropExpr(st.iterable) || hasTryProp(st.body)) return true;
+      } else if (st.kind === 'While') {
+        if (hasTryPropExpr(st.test) || hasTryProp(st.body)) return true;
+      } else if (st.kind === 'Try') {
+        if (hasTryProp(st.tryBody) || (st.catchBody && hasTryProp(st.catchBody)) || (st.finallyBody && hasTryProp(st.finallyBody))) return true;
+      }
+    }
+    return false;
+  };
+
   const emitBodyWithDefers = (stmts: Stmt[], lvl: number): string => {
     const pad = indentStr(lvl);
+    const wrapProp = lvl > 0 && hasTryProp(stmts);
+    const baseLvl = wrapProp ? lvl + 1 : lvl;
+    const basePad = indentStr(baseLvl);
+    let innerBlock: string;
     if (!hasDeferStmt(stmts)) {
-      return stmts.map((b) => emitStmt(b, lvl, false)).join('\n');
-    }
-    if (lvl === 0) {
+      innerBlock = stmts.map((b) => emitStmt(b, baseLvl, false)).join('\n');
+    } else if (lvl === 0) {
       const fns = stmts.filter((b) => b.kind === 'FnDecl');
       const rest = stmts.filter((b) => b.kind !== 'FnDecl');
       const fnCode = fns.length ? fns.map((b) => emitStmt(b, 0, false)).join('\n') + '\n' : '';
       const inner = rest.map((b) => emitStmt(b, 1, true)).join('\n');
-      return `${fnCode}var __defers = [];\ntry {\n${inner}\n} finally {\n  while (__defers.length > 0) __defers.pop()();\n}`;
+      innerBlock = `${fnCode}var __defers = [];\ntry {\n${inner}\n} finally {\n  while (__defers.length > 0) __defers.pop()();\n}`;
+    } else {
+      const inner = stmts.map((b) => emitStmt(b, baseLvl + 1, false)).join('\n');
+      innerBlock = `${basePad}const __defers = [];\n${basePad}try {\n${inner}\n${basePad}} finally {\n${indentStr(baseLvl + 1)}while (__defers.length > 0) __defers.pop()();\n${basePad}}`;
     }
-    const inner = stmts.map((b) => emitStmt(b, lvl + 1, false)).join('\n');
-    return `${pad}const __defers = [];\n${pad}try {\n${inner}\n${pad}} finally {\n${indentStr(lvl + 1)}while (__defers.length > 0) __defers.pop()();\n${pad}}`;
+    if (wrapProp) {
+      return `${pad}try {\n${innerBlock}\n${pad}} catch (__propErr) {\n${basePad}if (__propErr && __propErr.__kovrent_prop) return __propErr.value;\n${basePad}throw __propErr;\n${pad}}`;
+    }
+    return innerBlock;
   };
 
   const emitStmt = (s: Stmt, lvl: number, topVar = false): string => {
     const pad = indentStr(lvl);
-    const declKw = topVar ? 'var' : 'let';
     switch (s.kind) {
-      case 'VarDecl':
-        return `${pad}${declKw} ${s.name} = ${emitExpr(s.init)};`;
-      case 'DestructDecl':
-        return `${pad}${declKw} ${emitPattern(s.pattern)} = ${emitExpr(s.init)};`;
+      case 'VarDecl': {
+        const kw = topVar ? 'var' : s.isConst ? 'const' : 'let';
+        return `${pad}${kw} ${s.name} = ${emitExpr(s.init)};`;
+      }
+      case 'DestructDecl': {
+        const kw = topVar ? 'var' : s.isConst ? 'const' : 'let';
+        return `${pad}${kw} ${emitPattern(s.pattern)} = ${emitExpr(s.init)};`;
+      }
       case 'Defer': {
         const inner = emitStmt(s.body, 0, false).trim();
         return `${pad}__defers.push(() => { ${inner} });`;
@@ -4193,7 +5057,9 @@ export function transpileToJS(program: Program, config: LanguageConfig): string 
       case 'Try': {
         let out = `${pad}try {\n${s.tryBody.map((b) => emitStmt(b, lvl + 1)).join('\n')}\n${pad}}`;
         if (s.catchBody) {
-          out += ` catch${s.catchVar ? ` (${s.catchVar})` : ''} {\n${s.catchBody.map((b) => emitStmt(b, lvl + 1)).join('\n')}\n${pad}}`;
+          const errVar = s.catchVar || '__kovrent_e';
+          const rethrowGuard = `${indentStr(lvl + 1)}if (${errVar} && ${errVar}.__kovrent_prop) throw ${errVar};\n`;
+          out += ` catch (${errVar}) {\n${rethrowGuard}${s.catchBody.map((b) => emitStmt(b, lvl + 1)).join('\n')}\n${pad}}`;
         }
         if (s.finallyBody) {
           out += ` finally {\n${s.finallyBody.map((b) => emitStmt(b, lvl + 1)).join('\n')}\n${pad}}`;
@@ -4216,10 +5082,10 @@ export interface HighlightSpan {
   kind: 'keyword' | 'string' | 'number' | 'comment' | 'op' | 'ident' | 'plain' | 'type';
 }
 
-const BUILTIN_TYPES = new Set(['int', 'float', 'num', 'str', 'bool', 'list', 'map', 'fn', 'null', 'void', 'any']);
+const BUILTIN_TYPES = new Set(['int', 'float', 'num', 'str', 'bool', 'list', 'map', 'fn', 'null', 'void', 'any', 'Ok', 'Err', 'Some', 'None']);
 
 export function highlightSource(source: string, config: LanguageConfig): HighlightSpan[] {
-  const kwSet = new Set(Object.values(config.keywords).filter(Boolean));
+  const kwSet = new Set([...Object.values(config.keywords).filter(Boolean), 'const', 'match', 'defer']);
   const spans: HighlightSpan[] = [];
   let i = 0;
   const n = source.length;
@@ -4281,7 +5147,7 @@ export function highlightSource(source: string, config: LanguageConfig): Highlig
 
     if ('+-*/%<>=!|.?'.includes(ch)) {
       const three = source.slice(i, i + 3);
-      if (three === '..=') {
+      if (three === '..=' || three === '...' || three === '??=' || three === '**=') {
         spans.push({ text: three, kind: 'op' });
         i += 3;
         continue;

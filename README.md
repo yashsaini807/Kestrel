@@ -11,7 +11,7 @@ https://github.com/user-attachments/assets/b009cbc9-ccf7-424a-b487-94c3f6f0199d
 <div align="center">
   <img src="docs/assets/kovrent.svg" alt="Kovrent" width="360">
 
-  **A Go-inspired language for Backend APIs, Concurrent Workers & Zero-Config CLIs.**
+  **One readable language for Backend APIs, Safety Patterns, Data & Stats, Web Templates & Zero-Config CLIs.**
 
   [Playground](https://ais-pre-b6rq2bgouycipf67d34sfw-974680276617.asia-southeast1.run.app) · [Get started](#get-started) · [Docs](docs/README.md) · [Examples](#examples)
 </div>
@@ -23,16 +23,17 @@ https://github.com/user-attachments/assets/b009cbc9-ccf7-424a-b487-94c3f6f0199d
 </p>
 
 > [!NOTE]
-> **Kovrent v3.5 (`3.5.0`) is purpose-built for Backend Services, REST APIs, Concurrent Workers, and DevOps CLIs.**
+> **Kovrent v4.0 (`4.0.0`) adds modern spread/rest syntax, map shorthand, `??=` & `**=`, weighted Dijkstra graphs & topo sort, finite state machines, LRU caching, fuzzy & BM25 search, matrix math, RLE compression, and histograms — on top of relational tables, SSR HTML/CSS/Markdown, and Rust-grade safety (`?`, `match`, `Result`/`Option`, `const`, deep `freeze`, `dbg`).**
 > Compiles straight to readable ES2022 JavaScript (`kovrent build` single-file executables) and WebAssembly 1.0, running with zero external dependencies on Node.js 18+.
 
-Like Go for the JavaScript/WebAssembly runtime, Kovrent focuses on readable services, fast iteration, predictable effects, and batteries-included tooling instead of framework boilerplate.
+Instead of juggling separate languages for APIs, scripts, algorithms, search, templating, and safety checks, Kovrent gives you readable services, predictable effects, and **200 built-in functions** out of the box.
 
-- **HTTP router, middleware, validation & auth.** Compose `use()` middleware pipelines and `group()` prefixes on `router()`, validate JSON payloads with `validate()`, return `json_response()` / `text_response()` / `html_response()`, verify HS256 JWTs and webhook HMACs, test endpoints in-memory with `dispatch()`, or serve live traffic via `serve(port, app)`.
-- **Multi-core concurrency & single-file CLI binaries.** Fan out CPU jobs across real Node.js `worker_threads` with `parallel_map()`, parse flags with `parse_args()`, and bundle multi-file services into one executable via `kovrent build app.kvt -o service.mjs`.
-- **Easy to mock, defer & verify.** Register LIFO cleanup with `defer`, mark pure logic with `needs pure`, guard invariants with `requires` / `ensures`, swap HTTP/DB/Clock/Random with `with_mock()`, shrink bugs via `prop_test()`, and replay failures deterministically (`--record` / `--replay`).
-- **Modern readable syntax (v3.5).** Default parameters (`port = 5432`), destructuring (`let [a, _] = xs`, `let { ok, errors } = res`, `for [k, v] in entries(m)`), ranges (`1..5` / `1..=5`), `?.`, `??`, `? :`, `fn(x) => expr` arrows, `|>` pipelines, and optional runtime types (`: int`, `: str`, `-> returnType`).
-- **124 built-ins, KV persistence & WebAssembly.** Ships with URL/query helpers (`url_encode`, `query_parse`), `.kovrent-db/` KV persistence, SHA-256/HMAC, CSV/regex, `retry()`, pure-numeric `.wasm` emission (`--wasm`), and a zero-dependency stdio LSP (`kovrent lsp`).
+- **Modern syntax & ergonomics (v4.0).** Spread `...expr` in lists, maps, and calls, rest parameters `...args`, map shorthand `{ name, role }`, nullish assignment `??=`, and power assignment `**=`.
+- **Graphs, FSMs, LRU cache, search & math (v4.0).** `graph_new`/`graph_add_edge`/`graph_bfs`/`graph_shortest_path`/`graph_topo_sort`, `fsm_create`/`fsm_can`/`fsm_send`, `cache_create`/`cache_set`/`cache_get`, `levenshtein`, `fuzzy_search`, `tokenize_words`, `bm25_search`, `mat_mul`, `mat_transpose`, lossless `rle_encode`/`rle_decode`, and `histogram`.
+- **Embedded relational tables, SSR HTML/CSS/Markdown, ETL & cron (v3.8).** `table_create`/`table_insert`/`table_select`/`table_update`/`table_delete`/`table_join`, `html_el`/`html_raw`/`html_doc`, `markdown_to_html`, `css_rule`, `slugify`, `csv_stringify`, `pivot_sum`, `chunk`, `pluck`, `flatten_deep`, `cron_parse`/`cron_matches`, and `diff_lines`.
+- **Rust-grade safety & zero borrow-checker friction (v3.7).** Postfix `?` error propagation (unwraps `Ok`/`Some`, returns `Err`/`None` early with LIFO `defer` cleanup and never swallowed by `try/catch`), expression-level `match`, immutable `const`, deep `freeze()`/`is_frozen()`, `clone()`, `deep_equal()`, `dbg()` (tracked as `io`), `tap()`, `option_from()`, `result_and_then()`, `result_or_else()`, and railway `pipe_result()`.
+- **HTTP router, middleware, rate limiting & pub/sub.** Compose `use()` middleware and `group()` prefixes on `router()`, protect endpoints with sliding-window `rate_limiter()`/`allow_request()`, decouple workflows with `event_bus()`, validate JSON via `validate()`, and verify HS256 JWTs & HMAC webhooks.
+- **200 built-ins, contracts, KV persistence & WebAssembly.** Ships with `needs pure`, `requires`/`ensures`, `with_mock()`, `--record`/`--replay`, `.kovrent-db/` KV persistence, SHA-256/HMAC, CSV/regex, `defer`, `retry()`, `.wasm` emission (`--wasm`), and stdio LSP (`kovrent lsp`).
 
 ## Get started
 
@@ -42,6 +43,10 @@ Requires **Node.js 18+**. Run directly from the repository with zero dependencie
 git clone https://github.com/YOUR_USERNAME/kovrent.git
 cd kovrent
 
+node ./kovrent/bin/kovrent.mjs kovrent/examples/power_v40.kvt
+node ./kovrent/bin/kovrent.mjs kovrent/examples/fullstack_v38.kvt
+node ./kovrent/bin/kovrent.mjs kovrent/examples/rust_safety_v37.kvt
+node ./kovrent/bin/kovrent.mjs kovrent/examples/polyglot_v36.kvt
 node ./kovrent/bin/kovrent.mjs kovrent/examples/backend_api.kvt
 node ./kovrent/bin/kovrent.mjs kovrent/examples/modern_v35.kvt
 ```
@@ -58,7 +63,7 @@ node ./dist-api.mjs
 Or paste this prompt into your coding agent:
 
 ```text
-Read kovrent/AGENTS.md and build a backend API or concurrent CLI in Kovrent v3.5.
+Read kovrent/AGENTS.md and build a backend API, static site, graph/search tool, data pipeline, or CLI in Kovrent v4.0.
 ```
 
 | Environment | Requirements | Notes |
@@ -141,18 +146,21 @@ print("Command:", cli.command, "| Digests:", json_stringify(out))
 
 Kovrent includes its compiler, HTTP router, auth crypto, KV persistence, test/property runner, bundler, and browser Playground in one repository.
 
-<img src="docs/assets/playground.png" alt="Kovrent v3.5 Playground running backend code" width="760">
+<img src="docs/assets/playground.png" alt="Kovrent v4.0 Playground running polyglot code" width="760">
 
-### Backend & CLI standard library (`124` built-ins)
+### Polyglot standard library (`200` built-ins)
 
 | Area | Built-ins & capabilities |
 | --- | --- |
-| **HTTP Router, Middleware & Validation** | `router`, `use`, `group`, `route`, `dispatch`, `validate`, `json_response`, `text_response`, `html_response`, `url_encode`, `url_decode`, `query_parse`, `query_stringify`, `serve`, `http_get`, `http_post` |
+| **Graphs, FSM, LRU, Search & Matrix (v4.0)** | `graph_new`, `graph_add_edge`, `graph_bfs`, `graph_shortest_path`, `graph_topo_sort`, `fsm_create`, `fsm_can`, `fsm_send`, `cache_create`, `cache_set`, `cache_get`, `levenshtein`, `fuzzy_search`, `tokenize_words`, `bm25_search`, `mat_mul`, `mat_transpose`, `rle_encode`, `rle_decode`, `histogram` |
+| **Tables, SSR HTML/CSS/MD, ETL & Cron (v3.8)** | `table_create`, `table_insert`, `table_select`, `table_update`, `table_delete`, `table_join`, `html_el`, `html_raw`, `html_doc`, `markdown_to_html`, `css_rule`, `csv_stringify`, `pivot_sum`, `chunk`, `pluck`, `flatten_deep`, `slugify`, `cron_parse`, `cron_matches`, `diff_lines` |
+| **Safety, `?` Operator & Result/Option (v3.7)** | Postfix `?`, `freeze`, `is_frozen`, `clone`, `deep_equal`, `dbg`, `tap`, `option_from`, `result_and_then`, `result_or_else`, `pipe_result`, `ok`, `err`, `some`, `none`, `is_ok`, `is_err`, `unwrap_or`, `result_unwrap`, `result_map`, `try_call`, plus `match` & `const` |
+| **HTTP Router, Middleware & Resilience** | `router`, `use`, `group`, `route`, `dispatch`, `rate_limiter`, `allow_request`, `event_bus`, `on_event`, `emit_event`, `validate`, `json_response`, `text_response`, `html_response`, `serve`, `http_get`, `http_post` |
 | **Auth & Webhook Security** | `jwt_sign`, `jwt_verify`, `hmac_sha256`, `hmac_verify`, `sha256`, `uuid`, `base64_encode`, `base64_decode` |
-| **CLI & Config** | `parse_args`, `args`, `env`, `read_file`, `write_file`, `file_exists`, `retry`, `deep_merge` |
-| **Concurrency & Reliability** | `parallel_map` (`worker_threads`), `cpu_count`, `with_mock`, `prop_test`, `test_case`, `expect` |
-| **Data & KV Storage** | `db_open`, `db_set`, `db_get`, `db_del`, `db_keys`, `db_all`, `json_parse`, `json_stringify`, `csv_parse` |
-| **Collections & Strings** | `entries`, `from_entries`, `map`, `filter`, `reduce`, `group_by`, `sort_by`, `zip`, `flatten`, `pad_start`, `pad_end` |
+| **Data, Stats & Pipelines** | `percentile`, `freq`, `take`, `drop`, `mean`, `median`, `std_dev`, `linear_regression`, `cosine_sim`, `csv_parse`, `json_parse`, `db_open` |
+| **Web Templates & DevOps CLIs (v3.6)** | `template`, `escape_html`, `path_join`, `glob_match`, `semver_compare`, `duration_ms`, `bytes_format`, `parse_args`, `args`, `env`, `read_file`, `write_file`, `retry` |
+| **Concurrency & Verification** | `parallel_map` (`worker_threads`), `cpu_count`, `with_mock`, `prop_test`, `test_case`, `expect`, `defer` |
+| **Collections & Strings** | `entries`, `from_entries`, `deep_merge`, `map`, `filter`, `reduce`, `group_by`, `sort_by`, `zip`, `flatten`, `pad_start`, `pad_end` |
 | **CLI Compiler Commands** | `--compile`, `build`, `--wasm`, `--run-wasm`, `--bench`, `--check --json`, `--effects`, `--record`, `--replay`, `test`, `lsp` |
 
 ## Repository

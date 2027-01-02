@@ -1,0 +1,40 @@
+// Kovrent v3.5 ergonomics: default params, destructuring, defer cleanup, ranges & ??/?.
+let nums = 1..=6
+let [first, _, third] = nums
+let label = len(nums) == 6 ? "inclusive" : "partial"
+print("Range 1..=6 (" + label + "):", json_stringify(nums), "| picked:", first, third)
+
+fn build_dsn(host, port = 5432, tls = true) {
+  let scheme = tls ? "postgres+tls" : "postgres"
+  return "{scheme}://{host}:{port}"
+}
+print("DSN:", build_dsn("db.internal"), "| Custom:", build_dsn("localhost", 5433, false))
+
+fn port_of(cfg) {
+  return cfg?.server?.port ?? 4000
+}
+let base_cfg = { "app": "Kovrent", "limits": { "retries": 2, "timeout": 1000 } }
+let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "3.8.0" })
+let { retries, timeout } = merged["limits"]
+let pairs = []
+for [k_name, k_val] in entries(merged["limits"]) {
+  push(pairs, "{k_name}={k_val}")
+}
+print("Port:", port_of({}), "| Destructured:", retries, timeout, "| Pairs:", join(pairs, ", "))
+
+fn run_task() {
+  let trace = []
+  defer push(trace, "close-db")
+  defer push(trace, "flush-metrics")
+  push(trace, "work")
+  return trace
+}
+print("Defer LIFO:", json_stringify(run_task()))
+
+fn connect(try_num) {
+  if try_num < 3 {
+    throw "transient timeout"
+  }
+  return "connected on attempt " + str(try_num)
+}
+print("Retry:", retry(3, connect))

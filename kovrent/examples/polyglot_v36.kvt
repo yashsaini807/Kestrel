@@ -1,0 +1,45 @@
+// Kovrent v3.6 — One language for Backend, Safety, Data, Web & DevOps
+const APP_VERSION = "3.6.0"
+const [host, port] = ["api.kovrent.dev", 8080]
+
+// 1. Expression-level match with ranges, OR patterns, guards & Result/Option
+fn classify_status(code) {
+  return match code {
+    200..=299 => "ok",
+    301 | 302 => "redirect",
+    400..500 => "client_err",
+    c if c >= 500 => "server_err",
+    _ => "unknown"
+  }
+}
+print("HTTP 201/302/503:", classify_status(201), classify_status(302), classify_status(503))
+
+const parsed = try_call(fn() => int("42"))
+const doubled = result_map(parsed, fn(n) => n * 2)
+const label = match doubled { Ok(v) => "value=" + str(v), Err(e) => "err=" + e }
+const opt_name = unwrap_or(none(), "guest")
+print("Result/Option:", label, "|", opt_name)
+
+// 2. Backend rate limiter & pub/sub event bus
+const lim = rate_limiter(2, 60000)
+const r1 = allow_request(lim, "ip:1", 1000)
+const r2 = allow_request(lim, "ip:1", 1010)
+const r3 = allow_request(lim, "ip:1", 1020)
+print("Rate limit allowed:", r1.allowed, r2.allowed, r3.allowed, "| remaining:", r2.remaining)
+
+const bus = event_bus()
+on_event(bus, "deploy", fn(p) => "notified:" + p.service)
+const events = emit_event(bus, "deploy", { "service": host + ":" + str(port) })
+print("Events:", json_stringify(events))
+
+// 3. Python-style analytics & pipelines
+const latencies = [12, 18, 22, 31, 45, 88, 120]
+print("Latency p50/p95:", percentile(latencies, 50), percentile(latencies, 95))
+print("Freq:", json_stringify(freq(["GET", "POST", "GET", "GET"])))
+print("Slice take/drop:", json_stringify(take(latencies, 2)), json_stringify(drop(latencies, 5)))
+
+// 4. Web templates, XSS escaping & DevOps CLI helpers
+const safe_name = escape_html("<Ada & Friends>")
+print("Template:", template("Hi {{user.name}} (v{{ver}})", { "user": { "name": safe_name }, "ver": APP_VERSION }))
+print("Path/Glob:", path_join("src", "api", "../core/app.kvt"), glob_match("src/**/*.kvt", "src/api/server.kvt"))
+print("Semver/Dur/Bytes:", semver_compare("3.5.0", APP_VERSION), duration_ms("2m"), bytes_format(6511561))

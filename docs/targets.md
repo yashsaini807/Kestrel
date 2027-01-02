@@ -1,6 +1,6 @@
 # Kovrent Compilation & Execution Targets
 
-Kovrent v3.5 (`3.5.0`) supports five execution and compilation targets with identical core semantics:
+Kovrent v4.0 (`4.0.0`) supports five execution and compilation targets with identical core semantics:
 
 | Target | Command | Output | Best for |
 | --- | --- | --- | --- |
