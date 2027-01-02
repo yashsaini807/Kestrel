@@ -58,7 +58,7 @@ print(t_test([10, 12, 14, 15], [18, 20, 22, 25]).tStat)
 print(anova([[10, 12], [14, 15], [18, 20]]).fStat)
 print(vector_dist([1, 2, 3], [4, 5, 6], "cosine"))
 print(base45_encode("KOVRENT"))
-print(base45_decode("Q.9EX5C"))
+print(base45_decode("JN93-ACY8*1"))
 print(hash_murmur3("kovrent_v41"))
 print(schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" }).valid)
 `;
@@ -70,11 +70,11 @@ print(schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "
   assert.equal(eng.output[2], '10');
   assert.equal(eng.output[3], '[0.6,-0.7]');
   assert.equal(eng.output[4], '-4.5707');
-  assert.equal(eng.output[5], '3.5714');
-  assert.equal(eng.output[6], '0.0073');
-  assert.equal(eng.output[7], 'Q.9EX5C');
+  assert.equal(eng.output[5], '21.4444');
+  assert.equal(eng.output[6], '0.0254');
+  assert.equal(eng.output[7], 'JN93-ACY8*1');
   assert.equal(eng.output[8], 'KOVRENT');
-  assert.equal(eng.output[9], '219323337');
+  assert.equal(eng.output[9], '1650062591');
   assert.equal(eng.output[10], 'true');
 });
 
@@ -184,39 +184,6 @@ test('standalone exported CLI actually executes programs under Node for every pr
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
-
-test('v4.1 advanced color, matrix, stats, cron, vectors, and 220 built-ins maintain parity', () => {
-  assert.ok(STDLIB_ENTRIES.length >= 220, `Expected >= 220 stdlib entries, got ${STDLIB_ENTRIES.length}`);
-
-  const src = `
-print(color_rgb(255, 128, 0))
-print(json_stringify(color_hex("#ff8000")))
-print(matrix_det([[4, 7], [2, 6]]))
-print(json_stringify(matrix_inv([[4, 7], [2, 6]])[0]))
-print(t_test([10, 12, 14, 15], [18, 20, 22, 25]).tStat)
-print(anova([[10, 12], [14, 15], [18, 20]]).fStat)
-print(vector_dist([1, 2, 3], [4, 5, 6], "cosine"))
-print(base45_encode("KOVRENT"))
-print(base45_decode("Q.9EX5C"))
-print(hash_murmur3("kovrent_v41"))
-print(schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" }).valid)
-`;
-
-  const eng = execute(src, DEFAULT_LANGUAGE).result;
-  assert.equal(eng.ok, true, eng.error?.message ?? 'engine failed');
-  assert.equal(eng.output[0], '#ff8000');
-  assert.equal(eng.output[1], '{"r":255,"g":128,"b":0}');
-  assert.equal(eng.output[2], '10');
-  assert.equal(eng.output[3], '[0.6,-0.7]');
-  assert.equal(eng.output[4], '-5.4855');
-  assert.equal(eng.output[5], '3.5714');
-  assert.equal(eng.output[6], '0.0073');
-  assert.equal(eng.output[7], 'Q.9EX5C');
-  assert.equal(eng.output[8], 'KOVRENT');
-  assert.equal(eng.output[9], '219323337');
-  assert.equal(eng.output[10], 'true');
-});
-
 
 test('arrow functions and standalone CLI compile/class execution work cleanly', () => {
   const src = `

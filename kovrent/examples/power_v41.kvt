@@ -1,0 +1,37 @@
+// Kovrent v4.1 — Color, Matrix Math, Student's t-test, ANOVA, Cron Next, Base45 & 220 Built-ins
+
+// 1. Color formatting & Hex decoding
+const brandColor = color_rgb(255, 128, 0)
+const rgbObj = color_hex(brandColor)
+print("Brand:", brandColor, "| RGB:", json_stringify(rgbObj))
+
+// 2. Matrix algebra: determinant, 2x2 inverse & addition
+const m1 = [[4, 7], [2, 6]]
+const m2 = [[1, 2], [3, 4]]
+const det = matrix_det(m1)
+const inv = matrix_inv(m1)
+const added = matrix_add(m1, m2)
+print("Det:", det, "| Inv[0]:", json_stringify(inv[0]), "| Add[0]:", json_stringify(added[0]))
+
+// 3. Statistics & AI: Student's t-test, One-way ANOVA & k-means clustering
+const sampleA = [10, 12, 14, 15]
+const sampleB = [18, 20, 22, 25]
+const tRes = t_test(sampleA, sampleB)
+const fRes = anova([[10, 12], [14, 15], [18, 20]])
+const clusters = kmeans([[1, 1], [1, 2], [10, 10], [10, 12]], 2)
+print("t-Stat:", tRes.tStat, "| ANOVA F:", fRes.fStat, "| Centroids:", len(clusters.centroids))
+
+// 4. Vector distance, Bézier curves, Euler ODE & FFT magnitude
+const dist = vector_dist([1, 2, 3], [4, 5, 6], "cosine")
+const bz = bezier_point([0, 0], [10, 50], [90, 50], [100, 0], 0.5)
+const euler = solve_euler(10, 0, 1, 4)
+const fft = fft_mag([0, 1, 0, -1, 0, 1, 0, -1])
+print("Cosine dist:", dist, "| Bezier midpoint:", json_stringify(bz), "| Euler steps:", len(euler), "| FFT bins:", len(fft))
+
+// 5. Base45 encoding, Murmur3 hashing, Bloom filters & Schema validation
+const b45 = base45_encode("KOVRENT")
+const dec45 = base45_decode(b45)
+const h3 = hash_murmur3("kovrent_v41")
+const bf = bloom_create(1000, 0.01)
+const valRes = schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" })
+print("Base45:", b45, "| Decoded:", dec45, "| Murmur3:", h3, "| Bloom size:", bf.size, "| Schema valid:", valRes.valid)

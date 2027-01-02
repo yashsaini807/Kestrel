@@ -49,6 +49,20 @@ This guide helps AI coding agents write, check, and verify Kovrent programs quic
 - SSR & docs: `html_el(tag, attrs, children)`, `html_raw(html)`, `html_doc(title, body, opts?)`, `markdown_to_html(md)`, `css_rule(sel, props)`, `slugify(text)`
 - ETL & automation: `csv_stringify(rows, headers?)`, `pivot_sum(rows, groupKey, valueKey)`, `chunk(list, size)`, `pluck(rows, key)`, `flatten_deep(list)`, `cron_parse(expr)`, `cron_matches(expr, isoOrMs)`, `diff_lines(oldText, newText)`
 
+## Spread/Rest Syntax, Graphs, FSM, Cache & Search (v4.0)
+- Modern syntax: `[...xs, y]`, `{ ...base, name, role }`, `fn(...args)`, rest params `fn f(a, ...rest)`, nullish assign `x ??= fallback`, power assign `x **= 2`
+- Graphs: `graph_new(directed?)`, `graph_add_edge(g, from, to, weight?)`, `graph_bfs(g, start)`, `graph_shortest_path(g, start, goal)`, `graph_topo_sort(g)`
+- FSM & LRU cache: `fsm_create(initial, transitions)`, `fsm_can(fsm, event)`, `fsm_send(fsm, event)`, `cache_create(capacity)`, `cache_set(c, key, val)`, `cache_get(c, key)`
+- Search, matrix & compression: `levenshtein(a, b)`, `fuzzy_search(items, query, key?)`, `tokenize_words(text)`, `bm25_search(docs, query, limit?)`, `mat_mul(a, b)`, `mat_transpose(m)`, `rle_encode(text)`, `rle_decode(enc)`, `histogram(nums, bins?)`
+
+## Color, Matrix Math, AI Stats, Base45 & 220 Built-ins (v4.1)
+- Color: `color_rgb(r, g, b)`, `color_hex(hexStr)`
+- Matrix algebra: `matrix_det(m)`, `matrix_inv(m)`, `matrix_add(m1, m2)`
+- Statistics & AI: `t_test(sample1, sample2)`, `anova(groups)`, `kmeans(points, k, maxIter?)`, `fft_mag(signal)`
+- Curves & Numerical: `bezier_point(p0, p1, p2, p3, t)`, `solve_euler(y0, t0, t1, steps)`, `vector_dist(v1, v2, metric?)`
+- Encoding & Hashing: `base45_encode(text)`, `base45_decode(encoded)`, `hash_murmur3(text)`
+- Data structures & DevOps: `tree_flatten(node, childrenKey?)`, `tree_map(node, childrenKey?)`, `bloom_create(expectedItems, falsePositiveRate?)`, `cron_next(expr, fromEpochMs?)`, `schema_validate(data, schema)`
+
 ## Effect Kinds
 `--effects` and `--check --json` report reachable capabilities for every function:
 - `pure` — no observable side effects

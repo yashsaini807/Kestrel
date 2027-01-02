@@ -1324,7 +1324,57 @@ export function buildPowerV40Example(cfg: LanguageConfig): string {
   ].join('\n');
 }
 
+export function buildPowerV41Example(cfg: LanguageConfig): string {
+  const k = cfg.keywords;
+  const s = stmtEnd(cfg);
+  return [
+    cmt(cfg, `${cfg.name} v4.1 — Color, Matrix Math, Student's t-test, ANOVA, Cron Next, Base45 & 220 Built-ins`),
+    '',
+    cmt(cfg, '1. Color formatting & Hex decoding'),
+    `const brandColor = color_rgb(255, 128, 0)${s}`,
+    `const rgbObj = color_hex(brandColor)${s}`,
+    `${k.print}("Brand:", brandColor, "| RGB:", json_stringify(rgbObj))${s}`,
+    '',
+    cmt(cfg, '2. Matrix algebra: determinant, 2x2 inverse & addition'),
+    `const m1 = [[4, 7], [2, 6]]${s}`,
+    `const m2 = [[1, 2], [3, 4]]${s}`,
+    `const det = matrix_det(m1)${s}`,
+    `const inv = matrix_inv(m1)${s}`,
+    `const added = matrix_add(m1, m2)${s}`,
+    `${k.print}("Det:", det, "| Inv[0]:", json_stringify(inv[0]), "| Add[0]:", json_stringify(added[0]))${s}`,
+    '',
+    cmt(cfg, "3. Statistics & AI: Student's t-test, One-way ANOVA & k-means clustering"),
+    `const sampleA = [10, 12, 14, 15]${s}`,
+    `const sampleB = [18, 20, 22, 25]${s}`,
+    `const tRes = t_test(sampleA, sampleB)${s}`,
+    `const fRes = anova([[10, 12], [14, 15], [18, 20]])${s}`,
+    `const clusters = kmeans([[1, 1], [1, 2], [10, 10], [10, 12]], 2)${s}`,
+    `${k.print}("t-Stat:", tRes.tStat, "| ANOVA F:", fRes.fStat, "| Centroids:", len(clusters.centroids))${s}`,
+    '',
+    cmt(cfg, '4. Vector distance, Bézier curves, Euler ODE & FFT magnitude'),
+    `const dist = vector_dist([1, 2, 3], [4, 5, 6], "cosine")${s}`,
+    `const bz = bezier_point([0, 0], [10, 50], [90, 50], [100, 0], 0.5)${s}`,
+    `const euler = solve_euler(10, 0, 1, 4)${s}`,
+    `const fft = fft_mag([0, 1, 0, -1, 0, 1, 0, -1])${s}`,
+    `${k.print}("Cosine dist:", dist, "| Bezier midpoint:", json_stringify(bz), "| Euler steps:", len(euler), "| FFT bins:", len(fft))${s}`,
+    '',
+    cmt(cfg, '5. Base45 encoding, Murmur3 hashing, Bloom filters & Schema validation'),
+    `const b45 = base45_encode("KOVRENT")${s}`,
+    `const dec45 = base45_decode(b45)${s}`,
+    `const h3 = hash_murmur3("kovrent_v41")${s}`,
+    `const bf = bloom_create(1000, 0.01)${s}`,
+    `const valRes = schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" })${s}`,
+    `${k.print}("Base45:", b45, "| Decoded:", dec45, "| Murmur3:", h3, "| Bloom size:", bf.size, "| Schema valid:", valRes.valid)${s}`,
+  ].join('\n');
+}
+
 export const EXAMPLE_PROGRAMS: ExampleProgram[] = [
+  {
+    id: 'power_v41',
+    title: 'v4.1 Color, Matrix, AI Stats & Base45',
+    description: 'Color hex/rgb, matrix det/inv/add, Student t-test, ANOVA, k-means, Bézier curves, Euler ODE, Base45 & Murmur3.',
+    build: buildPowerV41Example,
+  },
   {
     id: 'power_v40',
     title: 'v4.0 Spread, Graphs, FSM & Search',

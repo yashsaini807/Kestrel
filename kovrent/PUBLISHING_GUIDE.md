@@ -1,4 +1,4 @@
-# Complete Publishing Guide for Kovrent (v3.8.0)
+# Complete Publishing Guide for Kovrent (v4.1.0)
 
 Everything in this folder is a zero-dependency Node.js package ready to publish globally to GitHub and npm.
 
@@ -39,11 +39,11 @@ kovrent   # starts the interactive kovrent> shell
 ```bash
 git init
 git add .
-git commit -m "Release Kovrent v3.8.0"
+git commit -m "Release Kovrent v4.1.0"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/kovrent.git
 git push -u origin main
-git tag v3.8.0
+git tag v4.1.0
 git push --tags
 ```
 

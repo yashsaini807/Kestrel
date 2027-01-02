@@ -6,12 +6,12 @@ let app = router()
 fn add_server_header(req, next) {
   let res = next(req)
   let h = res.headers ?? {}
-  h["x-powered-by"] = "Kovrent-3.8.0"
+  h["x-powered-by"] = "Kovrent-4.1.0"
   res.headers = h
   return res
 }
 fn on_health(req) {
-  return json_response(200, { "service": "Kovrent", "version": "3.8.0", "ok": true })
+  return json_response(200, { "service": "Kovrent", "version": "4.1.0", "ok": true })
 }
 fn require_jwt(req, next) {
   let token = req?.headers?.authorization ?? ""

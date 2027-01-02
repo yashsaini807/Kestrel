@@ -40,6 +40,6 @@ print("Slice take/drop:", json_stringify(take(latencies, 2)), json_stringify(dro
 
 // 4. Web templates, XSS escaping & DevOps CLI helpers
 const safe_name = escape_html("<Ada & Friends>")
-print("Template:", template("Hi {{user.name}} (v{{ver}})", { "user": { "name": safe_name }, "ver": APP_VERSION }))
+print("Template:", template("Hi \{\{user.name\}\} (v\{\{ver\}\})", { "user": { "name": safe_name }, "ver": APP_VERSION }))
 print("Path/Glob:", path_join("src", "api", "../core/app.kvt"), glob_match("src/**/*.kvt", "src/api/server.kvt"))
 print("Semver/Dur/Bytes:", semver_compare("3.5.0", APP_VERSION), duration_ms("2m"), bytes_format(6511561))

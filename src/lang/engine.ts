@@ -3280,7 +3280,7 @@ export function execute(
       if (setupFn !== undefined && setupFn !== null && !isCallable(setupFn)) {
         throw new LangError('runtime', 'group() expects (router, prefix, setupFn?).', line, col);
       }
-      return createRouteGroup(args[0], String(args[1] ?? '/'), setupFn, (fn, grp) => {
+      return createRouteGroup(args[0], String(args[1] ?? '/'), setupFn, (fn: any, grp: any) => {
         if (isCallable(fn)) fn.call([grp], line, col);
       });
     },
@@ -3429,7 +3429,7 @@ export function execute(
     name: 'emit_event',
     call: (args, line, col) => {
       try {
-        return emitBusEvent(args[0], args[1], args[2], (fn, payload) => {
+        return emitBusEvent(args[0], args[1], args[2], (fn: any, payload: any) => {
           if (!isCallable(fn)) throw new LangError('runtime', 'Event handler must be callable.', line, col);
           return fn.call([payload], line, col);
         });
@@ -3595,7 +3595,7 @@ export function execute(
     __callable: true,
     name: 'table_select',
     call: (args, line, col) => {
-      try { return selectTableRows(args[0], args[1], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      try { return selectTableRows(args[0], args[1], (fn: any, row: any) => isCallable(fn) ? fn.call([row], line, col) : false); }
       catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
     },
   } satisfies Callable);
@@ -3603,7 +3603,7 @@ export function execute(
     __callable: true,
     name: 'table_update',
     call: (args, line, col) => {
-      try { return updateTableRows(args[0], args[1], args[2], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      try { return updateTableRows(args[0], args[1], args[2], (fn: any, row: any) => isCallable(fn) ? fn.call([row], line, col) : false); }
       catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
     },
   } satisfies Callable);
@@ -3611,7 +3611,7 @@ export function execute(
     __callable: true,
     name: 'table_delete',
     call: (args, line, col) => {
-      try { return deleteTableRows(args[0], args[1], (fn, row) => isCallable(fn) ? fn.call([row], line, col) : false); }
+      try { return deleteTableRows(args[0], args[1], (fn: any, row: any) => isCallable(fn) ? fn.call([row], line, col) : false); }
       catch (e) { throw new LangError('runtime', e instanceof Error ? e.message : String(e), line, col); }
     },
   } satisfies Callable);
@@ -3686,7 +3686,7 @@ export function execute(
         typeof args[1] === 'string' && typeof args[2] === 'string'
           ? { ...(isPlainMap(args[3]) ? args[3] : {}), method: args[1], url: args[2], path: args[2] }
           : args[1];
-      return dispatchHttpRouter(args[0], reqArg, (handler, req, nextFn) => {
+      return dispatchHttpRouter(args[0], reqArg, (handler: any, req: any, nextFn: any) => {
         if (!isCallable(handler)) {
           throw new LangError('runtime', 'Route handler is not callable.', line, col, 'Pass a function to route() or use().');
         }

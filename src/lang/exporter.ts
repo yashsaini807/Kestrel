@@ -19,6 +19,7 @@ import {
   buildRustSafetyV37Example,
   buildFullstackV38Example,
   buildPowerV40Example,
+  buildPowerV41Example,
   sanitizeCli,
   sanitizeExtension,
 } from './presets';
@@ -44,7 +45,7 @@ export function buildPackageJson(config: LanguageConfig): string {
     },
     files: ['bin', 'examples', 'README.md', 'LANGUAGE_SPEC.md', 'PUBLISHING_GUIDE.md'],
     scripts: {
-      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext} && node ./bin/${cli}.mjs examples/backend_api.${ext} && node ./bin/${cli}.mjs examples/modern_v35.${ext} && node ./bin/${cli}.mjs examples/polyglot_v36.${ext} && node ./bin/${cli}.mjs examples/rust_safety_v37.${ext} && node ./bin/${cli}.mjs examples/fullstack_v38.${ext} && node ./bin/${cli}.mjs examples/power_v40.${ext}`,
+      test: `node ./bin/${cli}.mjs examples/hello.${ext} && node ./bin/${cli}.mjs examples/errors_and_types.${ext} && node ./bin/${cli}.mjs examples/modules_demo.${ext} && node ./bin/${cli}.mjs examples/backend_api.${ext} && node ./bin/${cli}.mjs examples/modern_v35.${ext} && node ./bin/${cli}.mjs examples/polyglot_v36.${ext} && node ./bin/${cli}.mjs examples/rust_safety_v37.${ext} && node ./bin/${cli}.mjs examples/fullstack_v38.${ext} && node ./bin/${cli}.mjs examples/power_v40.${ext} && node ./bin/${cli}.mjs examples/power_v41.${ext}`,
       check: `node ./bin/${cli}.mjs --check examples/tic_tac_toe.${ext}`,
     },
     keywords: ['programming-language', 'compiler', 'interpreter', cli, ext],
@@ -929,6 +930,26 @@ function createRuntime() {
   env.set('rle_encode', (t) => __rleEncode(t));
   env.set('rle_decode', (e) => __rleDecode(e));
   env.set('histogram', (nums, bins) => __histogram(nums, bins));
+  env.set('color_rgb', (r, g, b) => __colorRgb(r, g, b));
+  env.set('color_hex', (hex) => __colorHex(hex));
+  env.set('matrix_det', (m) => __matrixDet(m));
+  env.set('matrix_inv', (m) => __matrixInv(m));
+  env.set('t_test', (s1, s2) => __studentTTest(s1, s2));
+  env.set('anova', (g) => __oneWayAnova(g));
+  env.set('cron_next', (expr, from) => __cronNextRun(expr, from));
+  env.set('vector_dist', (v1, v2, m) => __vectorDist(v1, v2, m));
+  env.set('kmeans', (pts, k, iter) => __kmeansCluster(pts, k, iter));
+  env.set('bezier_point', (p0, p1, p2, p3, t) => __cubicBezierPoint(p0, p1, p2, p3, t));
+  env.set('hash_murmur3', (t) => __murmur3Hash(t));
+  env.set('base45_encode', (t) => __base45Encode(t));
+  env.set('base45_decode', (e) => __base45Decode(e));
+  env.set('tree_flatten', (n, k) => __treeFlatten(n, k));
+  env.set('schema_validate', (d, s) => __schemaValidate(d, s));
+  env.set('bloom_create', (items, rate) => __bloomFilterCreate(items, rate));
+  env.set('solve_euler', (y0, t0, t1, s) => __solveEulerOde(y0, t0, t1, s));
+  env.set('fft_mag', (sig) => __fftMagnitude(sig));
+  env.set('matrix_add', (m1, m2) => __matrixAdd(m1, m2));
+  env.set('tree_map', (n, k) => __treeMap(n, k));
   env.set('dispatch', (r, a, b, c) => {
     const req = typeof a === 'string' && typeof b === 'string'
       ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
@@ -2518,6 +2539,7 @@ const fsm_create = (i, tr) => __fsmCreate(i, tr), fsm_can = (f, e) => __fsmCan(f
 const cache_create = (cap) => __cacheCreate(cap), cache_set = (c, k, v) => __cacheSet(c, k, v), cache_get = (c, k) => __cacheGet(c, k);
 const levenshtein = (a, b) => __levenshtein(a, b), fuzzy_search = (items, q, key) => __fuzzySearch(items, q, key), tokenize_words = (t) => __tokenizeWords(t), bm25_search = (docs, q, lim) => __bm25Search(docs, q, lim);
 const mat_mul = (a, b) => __matMul(a, b), mat_transpose = (m) => __matTranspose(m), rle_encode = (t) => __rleEncode(t), rle_decode = (e) => __rleDecode(e), histogram = (nums, bins) => __histogram(nums, bins);
+const color_rgb = (r, g, b) => __colorRgb(r, g, b), color_hex = (hex) => __colorHex(hex), matrix_det = (m) => __matrixDet(m), matrix_inv = (m) => __matrixInv(m), t_test = (s1, s2) => __studentTTest(s1, s2), anova = (g) => __oneWayAnova(g), cron_next = (e, f) => __cronNextRun(e, f), vector_dist = (v1, v2, m) => __vectorDist(v1, v2, m), kmeans = (p, k, i) => __kmeansCluster(p, k, i), bezier_point = (p0, p1, p2, p3, t) => __cubicBezierPoint(p0, p1, p2, p3, t), hash_murmur3 = (t) => __murmur3Hash(t), base45_encode = (t) => __base45Encode(t), base45_decode = (e) => __base45Decode(e), tree_flatten = (n, k) => __treeFlatten(n, k), schema_validate = (d, s) => __schemaValidate(d, s), bloom_create = (n, r) => __bloomFilterCreate(n, r), solve_euler = (y0, t0, t1, s) => __solveEulerOde(y0, t0, t1, s), fft_mag = (s) => __fftMagnitude(s), matrix_add = (m1, m2) => __matrixAdd(m1, m2), tree_map = (n, k) => __treeMap(n, k);
 const dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
 const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();
@@ -3292,6 +3314,7 @@ export function buildPackageFiles(config: LanguageConfig, positioning: Positioni
     { path: 'LANGUAGE_SPEC.md', content: buildLanguageSpec(config), language: 'md' },
     { path: 'PUBLISHING_GUIDE.md', content: buildPublishingGuide(config), language: 'md' },
     { path: 'AGENTS.md', content: buildAgentsMd(config), language: 'md' },
+    { path: `examples/power_v41.${ext}`, content: buildPowerV41Example(config), language: 'code' },
     { path: `examples/power_v40.${ext}`, content: buildPowerV40Example(config), language: 'code' },
     { path: `examples/fullstack_v38.${ext}`, content: buildFullstackV38Example(config), language: 'code' },
     { path: `examples/rust_safety_v37.${ext}`, content: buildRustSafetyV37Example(config), language: 'code' },
@@ -3374,6 +3397,14 @@ This guide helps AI coding agents write, check, and verify ${config.name} progra
 - Graphs: \`graph_new(directed?)\`, \`graph_add_edge(g, from, to, weight?)\`, \`graph_bfs(g, start)\`, \`graph_shortest_path(g, start, goal)\`, \`graph_topo_sort(g)\`
 - FSM & LRU cache: \`fsm_create(initial, transitions)\`, \`fsm_can(fsm, event)\`, \`fsm_send(fsm, event)\`, \`cache_create(capacity)\`, \`cache_set(c, key, val)\`, \`cache_get(c, key)\`
 - Search, matrix & compression: \`levenshtein(a, b)\`, \`fuzzy_search(items, query, key?)\`, \`tokenize_words(text)\`, \`bm25_search(docs, query, limit?)\`, \`mat_mul(a, b)\`, \`mat_transpose(m)\`, \`rle_encode(text)\`, \`rle_decode(enc)\`, \`histogram(nums, bins?)\`
+
+## Color, Matrix Math, AI Stats, Base45 & 220 Built-ins (v4.1)
+- Color: \`color_rgb(r, g, b)\`, \`color_hex(hexStr)\`
+- Matrix algebra: \`matrix_det(m)\`, \`matrix_inv(m)\`, \`matrix_add(m1, m2)\`
+- Statistics & AI: \`t_test(sample1, sample2)\`, \`anova(groups)\`, \`kmeans(points, k, maxIter?)\`, \`fft_mag(signal)\`
+- Curves & Numerical: \`bezier_point(p0, p1, p2, p3, t)\`, \`solve_euler(y0, t0, t1, steps)\`, \`vector_dist(v1, v2, metric?)\`
+- Encoding & Hashing: \`base45_encode(text)\`, \`base45_decode(encoded)\`, \`hash_murmur3(text)\`
+- Data structures & DevOps: \`tree_flatten(node, childrenKey?)\`, \`tree_map(node, childrenKey?)\`, \`bloom_create(expectedItems, falsePositiveRate?)\`, \`cron_next(expr, fromEpochMs?)\`, \`schema_validate(data, schema)\`
 
 ## Effect Kinds
 \`--effects\` and \`--check --json\` report reachable capabilities for every function:

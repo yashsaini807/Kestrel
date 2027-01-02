@@ -1,6 +1,6 @@
-# Kovrent Language Specification (v3.8.0)
+# Kovrent Language Specification (v4.1.0)
 
-One language for APIs, relational tables, SSR HTML/CSS/Markdown, ETL/CSV, cron jobs & Rust-grade safety (?, match, Result/Option, deep freeze) — compiles to ES2022 JS & WASM.
+One language for APIs, graphs, state machines, LRU caching, BM25/fuzzy search, relational tables, SSR HTML/CSS/Markdown & Rust-grade safety — compiles to ES2022 JS & WASM.
 
 - **File extension:** `.kvt`
 - **CLI command:** `kovrent`
@@ -251,3 +251,43 @@ optional      = postfix "?." IDENT ;
 | `cron_parse(expr)` | System | Parses a 5-field cron expression (min hour dom month dow) into expanded UTC value lists. |
 | `cron_matches(expr, isoOrMs)` | System | Returns true if the given UTC ISO string or epoch timestamp matches the 5-field cron schedule. |
 | `diff_lines(oldText, newText)` | System | Computes an LCS line-by-line diff returning same/add/del entries with 1-based line numbers. |
+| `graph_new(directed?)` | Data | Creates a weighted directed (default) or undirected graph structure. |
+| `graph_add_edge(graph, from, to, weight?)` | Data | Adds nodes and a weighted edge (default weight 1) to the graph and returns it. |
+| `graph_bfs(graph, start)` | Data | Returns reachable node names from start in breadth-first traversal order. |
+| `graph_shortest_path(graph, start, goal)` | Data | Computes the Dijkstra shortest path returning { found, distance, path }. |
+| `graph_topo_sort(graph)` | Data | Computes a topological ordering using Kahn algorithm, returning Ok(order) or Err on cycles. |
+| `fsm_create(initial, transitions)` | Safety | Creates a finite state machine with an initial state, transition map, and state history. |
+| `fsm_can(fsm, event)` | Safety | Returns true if the event has a valid transition from the current FSM state. |
+| `fsm_send(fsm, event)` | Safety | Applies an FSM event transition and returns Ok(nextState) or Err if invalid. |
+| `cache_create(capacity)` | System | Creates a bounded in-memory LRU cache that evicts least-recently-used keys. |
+| `cache_set(cache, key, value)` | System | Stores or updates a key in the LRU cache, promoting it and evicting the oldest entry if full. |
+| `cache_get(cache, key)` | System | Retrieves a key from the LRU cache, marking it recently used, or returns null on miss. |
+| `levenshtein(a, b)` | Strings | Computes the exact Levenshtein edit distance between two strings. |
+| `fuzzy_search(items, query, key?)` | AI & Stats | Ranks strings or maps (by optional key) using exact, prefix, substring, subsequence, and edit similarity. |
+| `tokenize_words(text)` | Strings | Splits text into normalized lowercase ASCII alphanumeric word tokens. |
+| `bm25_search(docs, query, limit?)` | AI & Stats | Ranks text documents using Okapi BM25 relevance scoring, returning { index, score, doc }. |
+| `mat_mul(a, b)` | Math | Multiplies two compatible 2D numeric matrices and returns the resulting matrix. |
+| `mat_transpose(matrix)` | Math | Transposes rows and columns of a 2D list matrix. |
+| `rle_encode(text)` | Strings | Compresses text losslessly using unambiguous count:char run-length encoding. |
+| `rle_decode(encoded)` | Strings | Decompresses a string produced by rle_encode() back to the exact original text. |
+| `histogram(nums, bins?)` | AI & Stats | Groups numeric values into equal-width histogram buckets returning { min, max, count }. |
+| `color_rgb(r, g, b)` | Strings | Converts RGB color component values into a hexadecimal color string (#rrggbb). |
+| `color_hex(hex)` | Strings | Parses a hex color string (#rrggbb or #rgb) into an RGB map { r, g, b }. |
+| `matrix_det(matrix)` | Math | Computes the determinant of a 2x2 or 3x3 numeric matrix. |
+| `matrix_inv(matrix)` | Math | Computes the matrix inverse of a 2x2 or 3x3 numeric matrix. |
+| `t_test(sample1, sample2)` | AI & Stats | Performs Student's t-test comparing two numeric samples, returning { tStat, pValueApprox }. |
+| `anova(groups)` | AI & Stats | Performs One-Way ANOVA across multiple numeric groups, returning { fStat, pValueApprox }. |
+| `cron_next(cronExpr, fromEpochMs?)` | System | Calculates the next execution timestamp (epoch ms) matching a 5-field cron expression. |
+| `vector_dist(v1, v2, metric?)` | Math | Computes Euclidean or cosine distance between two numeric vectors. |
+| `kmeans(points, k, maxIter?)` | AI & Stats | Performs k-means clustering on a list of numeric points, returning { centroids, assignments }. |
+| `bezier_point(p0, p1, p2, p3, t)` | Math | Interpolates a point along a cubic Bézier curve at parameter t (0.0 to 1.0). |
+| `hash_murmur3(text)` | Data | Computes a fast 32-bit Murmur3 non-cryptographic hash for strings. |
+| `base45_encode(text)` | Strings | Encodes text using Base45 (QR code compatible byte encoding). |
+| `base45_decode(encoded)` | Strings | Decodes a Base45 encoded string back to plaintext. |
+| `tree_flatten(node, childrenKey?)` | Collections | Flattens a hierarchical tree structure into a single flat list of nodes. |
+| `schema_validate(data, schema)` | System | Validates a map against a primitive type schema definition, returning { valid, errors }. |
+| `bloom_create(expectedItems, falsePositiveRate?)` | Collections | Initializes a probabilistic Bloom filter structure. |
+| `solve_euler(y0, t0, t1, steps)` | Math | Solves a simple ordinary differential equation using Euler numerical integration. |
+| `fft_mag(signal)` | AI & Stats | Computes approximate Fast Fourier Transform frequency magnitude spectrum. |
+| `matrix_add(m1, m2)` | Math | Adds two matrices componentwise of identical dimensions. |
+| `tree_map(node, childrenKey?)` | Collections | Recursively walks and transforms hierarchical tree structures. |

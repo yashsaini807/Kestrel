@@ -14,7 +14,7 @@ fn port_of(cfg) {
   return cfg?.server?.port ?? 4000
 }
 let base_cfg = { "app": "Kovrent", "limits": { "retries": 2, "timeout": 1000 } }
-let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "3.8.0" })
+let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "4.1.0" })
 let { retries, timeout } = merged["limits"]
 let pairs = []
 for [k_name, k_val] in entries(merged["limits"]) {

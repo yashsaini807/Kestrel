@@ -1,0 +1,53 @@
+// Kovrent v4.0 — Spread/Rest Syntax, Map Shorthand, Graphs, FSM, LRU Cache, Search & Matrix
+
+// 1. Spread (...), rest params, map shorthand, ??= & **=
+fn total(label, ...nums) {
+  return label + "=" + str(sum(nums))
+}
+const baseNums = [2, 3]
+const allNums = [1, ...baseNums, 4, 5]
+const name = "Ada"
+const role = "architect"
+const baseCfg = { "retries": 2, "host": null }
+let cfg = { ...baseCfg, name, role }
+cfg.host ??= "api.kovrent.dev"
+let power = 2
+power **= 10
+print(total("sum", ...allNums), "| host:", cfg.host, "| 2^10:", power)
+
+// 2. Weighted graphs: BFS, Dijkstra shortest path & topo sort
+const g = graph_new(true)
+graph_add_edge(g, "parse", "check", 2)
+graph_add_edge(g, "parse", "fmt", 1)
+graph_add_edge(g, "fmt", "check", 2)
+graph_add_edge(g, "check", "emit", 3)
+const sp = graph_shortest_path(g, "parse", "emit")
+const order = graph_topo_sort(g)
+print("BFS:", json_stringify(graph_bfs(g, "parse")), "| Shortest:", json_stringify(sp))
+print("Topo:", json_stringify(order))
+
+// 3. Finite state machine & bounded LRU cache
+const fsm = fsm_create("idle", { "idle": { "start": "running" }, "running": { "finish": "done" } })
+const t1 = fsm_send(fsm, "start")
+const tBad = fsm_send(fsm, "start")
+print("FSM:", fsm.state, "| can finish:", fsm_can(fsm, "finish"), "| err?", is_err(tBad))
+const lru = cache_create(2)
+cache_set(lru, "a", 1)
+cache_set(lru, "b", 2)
+cache_get(lru, "a")
+cache_set(lru, "c", 3)
+print("LRU a/b/c:", cache_get(lru, "a"), cache_get(lru, "b"), cache_get(lru, "c"))
+
+// 4. Fuzzy search, BM25 full-text ranking, edit distance & tokens
+const hits = fuzzy_search(["deploy", "debug", "dev"], "dbg")
+const docs = ["Kovrent compiles to fast WebAssembly", "Graph shortest path with Dijkstra", "Fast graph search engine"]
+const ranked = bm25_search(docs, "graph path", 2)
+print("Edit dist:", levenshtein("kitten", "sitting"), "| Top fuzzy:", hits[0].item, "| BM25 top idx:", ranked[0].index)
+
+// 5. Matrix math, lossless RLE compression & histogram
+const prod = mat_mul([[1, 2], [3, 4]], [[5, 6], [7, 8]])
+const tr = mat_transpose([[1, 2, 3], [4, 5, 6]])
+const enc = rle_encode("AAAABBB::11")
+const hist = histogram([1, 2, 2, 5, 8, 9, 10], 3)
+print("MatMul[0]:", json_stringify(prod[0]), "| Transpose:", json_stringify(tr[0]))
+print("RLE ok:", rle_decode(enc) == "AAAABBB::11", "| Bins:", len(hist))

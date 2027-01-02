@@ -1,7 +1,7 @@
 {
   "name": "kovrent",
-  "version": "3.8.0",
-  "description": "One language for APIs, relational tables, SSR HTML/CSS/Markdown, ETL/CSV, cron jobs & Rust-grade safety (?, match, Result/Option, deep freeze) — compiles to ES2022 JS & WASM.",
+  "version": "4.1.0",
+  "description": "One language for APIs, graphs, state machines, LRU caching, BM25/fuzzy search, relational tables, SSR HTML/CSS/Markdown & Rust-grade safety — compiles to ES2022 JS & WASM.",
   "type": "module",
   "bin": {
     "kovrent": "./bin/kovrent.mjs"
@@ -14,7 +14,7 @@
     "PUBLISHING_GUIDE.md"
   ],
   "scripts": {
-    "test": "node ./bin/kovrent.mjs examples/hello.kvt && node ./bin/kovrent.mjs examples/errors_and_types.kvt && node ./bin/kovrent.mjs examples/modules_demo.kvt && node ./bin/kovrent.mjs examples/backend_api.kvt && node ./bin/kovrent.mjs examples/modern_v35.kvt && node ./bin/kovrent.mjs examples/polyglot_v36.kvt && node ./bin/kovrent.mjs examples/rust_safety_v37.kvt && node ./bin/kovrent.mjs examples/fullstack_v38.kvt",
+    "test": "node ./bin/kovrent.mjs examples/hello.kvt && node ./bin/kovrent.mjs examples/errors_and_types.kvt && node ./bin/kovrent.mjs examples/modules_demo.kvt && node ./bin/kovrent.mjs examples/backend_api.kvt && node ./bin/kovrent.mjs examples/modern_v35.kvt && node ./bin/kovrent.mjs examples/polyglot_v36.kvt && node ./bin/kovrent.mjs examples/rust_safety_v37.kvt && node ./bin/kovrent.mjs examples/fullstack_v38.kvt && node ./bin/kovrent.mjs examples/power_v40.kvt && node ./bin/kovrent.mjs examples/power_v41.kvt",
     "check": "node ./bin/kovrent.mjs --check examples/tic_tac_toe.kvt"
   },
   "keywords": [

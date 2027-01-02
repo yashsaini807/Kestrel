@@ -2,7 +2,7 @@
   "name": "kovrent-vscode",
   "displayName": "Kovrent",
   "description": "Syntax highlighting, autocomplete, hover docs, and diagnostics for Kovrent (.kvt)",
-  "version": "3.8.0",
+  "version": "4.1.0",
   "engines": {
     "vscode": "^1.80.0"
   },

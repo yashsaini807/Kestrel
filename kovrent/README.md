@@ -1,8 +1,8 @@
-# Kovrent v3.8.0
+# Kovrent v4.1.0
 
-> One readable language for APIs, relational tables, SSR HTML/Markdown, ETL/CSV, cron jobs & Rust-grade safety.
+> The world-class programming language that unifies backend services, state machines, math, data science, and web systems.
 
-Built for **Builders who want relational tables, XSS-safe HTML/CSS/Markdown SSR, CSV/ETL analytics, cron jobs, and Rust-like ?, match, Result/Option & deep freeze on JS & WASM**. 180 built-ins: embedded SQL-like tables with joins, SSR HTML/CSS/Markdown, CSV/pivot_sum ETL, cron scheduler, LCS diff, postfix ? propagation, match with guards, HTTP router, JWT/HMAC, rate limiter, event bus, worker threads, and single-file executables.
+Built for **Full-stack engineers and systems builders**. Zero-dependency compiler, 220 built-ins, and WebAssembly + ES2022 targets.
 
 - **Embedded Relational Tables (v3.8):** `table_create()`, `table_insert()`, `table_select()` (where map or predicate fn, `order_by`, `limit`, `offset`, column projection), `table_update()`, `table_delete()`, and `table_join()` (`inner` / `left`).
 - **SSR HTML, CSS & Markdown (v3.8):** XSS-safe `html_el()`, `html_raw()`, `html_doc()`, `markdown_to_html()`, `css_rule()`, and `slugify()`.
@@ -11,7 +11,7 @@ Built for **Builders who want relational tables, XSS-safe HTML/CSS/Markdown SSR,
 - **Backend, Events & Rate Limiting:** `router()`, `use()` middleware, `group()`, `validate()`, HS256 `jwt_sign`/`jwt_verify`, `hmac_verify()`, sliding-window `rate_limiter()`, and pub/sub `event_bus()`.
 - **Data, Stats, Web & DevOps:** `percentile()`, `freq()`, `take()`/`drop()`, `template()`, `escape_html()`, `path_join()`, `glob_match()`, `semver_compare()`, `duration_ms()`, and `bytes_format()`.
 - **Concurrent Workers, Effects & WASM:** `parallel_map()`, `defer`, `needs pure`, `requires`/`ensures`, `with_mock()`, `--record`/`--replay`, ES2022 JS (`--compile`), `.wasm` (`--wasm`), and LSP.
-- **180 built-ins** with zero external dependencies. (Kovrent runs on V8/Node.js and WebAssembly rather than replacing Rust/C++ for bare-metal manual memory management or PostgreSQL for massive multi-user ACID clusters.)
+- **220 built-ins** with zero external dependencies. (Kovrent runs on V8/Node.js and WebAssembly rather than replacing Rust/C++ for bare-metal manual memory management or PostgreSQL for massive multi-user ACID clusters.)
 
 ## Get started
 
@@ -153,7 +153,7 @@ print("Slice take/drop:", json_stringify(take(latencies, 2)), json_stringify(dro
 
 // 4. Web templates, XSS escaping & DevOps CLI helpers
 const safe_name = escape_html("<Ada & Friends>")
-print("Template:", template("Hi {{user.name}} (v{{ver}})", { "user": { "name": safe_name }, "ver": APP_VERSION }))
+print("Template:", template("Hi \{\{user.name\}\} (v\{\{ver\}\})", { "user": { "name": safe_name }, "ver": APP_VERSION }))
 print("Path/Glob:", path_join("src", "api", "../core/app.kvt"), glob_match("src/**/*.kvt", "src/api/server.kvt"))
 print("Semver/Dur/Bytes:", semver_compare("3.5.0", APP_VERSION), duration_ms("2m"), bytes_format(6511561))
 ```
@@ -169,12 +169,12 @@ let app = router()
 fn add_server_header(req, next) {
   let res = next(req)
   let h = res.headers ?? {}
-  h["x-powered-by"] = "Kovrent-3.8.0"
+  h["x-powered-by"] = "Kovrent-4.1.0"
   res.headers = h
   return res
 }
 fn on_health(req) {
-  return json_response(200, { "service": "Kovrent", "version": "3.8.0", "ok": true })
+  return json_response(200, { "service": "Kovrent", "version": "4.1.0", "ok": true })
 }
 fn require_jwt(req, next) {
   let token = req?.headers?.authorization ?? ""
@@ -230,7 +230,7 @@ fn port_of(cfg) {
   return cfg?.server?.port ?? 4000
 }
 let base_cfg = { "app": "Kovrent", "limits": { "retries": 2, "timeout": 1000 } }
-let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "3.8.0" })
+let merged = deep_merge(base_cfg, { "limits": { "timeout": 3500 }, "version": "4.1.0" })
 let { retries, timeout } = merged["limits"]
 let pairs = []
 for [k_name, k_val] in entries(merged["limits"]) {

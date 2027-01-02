@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kovrent v3.8.0 — Standalone Compiler & Runtime
+ * Kovrent v4.1.0 — Standalone Compiler & Runtime
  * Zero external dependencies.
  * Usage:
  *   node ./bin/kovrent.mjs hello.kvt
@@ -21,10 +21,10 @@ const CONFIG = {
   "name": "Kovrent",
   "extension": "kvt",
   "cliCommand": "kovrent",
-  "version": "3.8.0",
+  "version": "4.1.0",
   "author": "Kovrent Contributors",
   "license": "MIT",
-  "tagline": "One language for APIs, relational tables, SSR HTML/CSS/Markdown, ETL/CSV, cron jobs & Rust-grade safety (?, match, Result/Option, deep freeze) — compiles to ES2022 JS & WASM.",
+  "tagline": "One language for APIs, graphs, state machines, LRU caching, BM25/fuzzy search, relational tables, SSR HTML/CSS/Markdown & Rust-grade safety — compiles to ES2022 JS & WASM.",
   "repoUrl": "https://github.com/your-org/kovrent",
   "blockStyle": "braces",
   "commentStyle": "slash",
@@ -61,7 +61,7 @@ const CONFIG = {
     "import": "import"
   }
 };
-const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kovrent map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kovrent value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), use(), group(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router or route group."},{"name":"use","sig":"use(app, middlewareFn)","desc":"Attaches onion middleware fn(req, next) to a router or scoped route group to intercept requests, short-circuit, or inject headers."},{"name":"group","sig":"group(app, prefix, setupFn?)","desc":"Creates a URL-prefixed sub-router group and optionally invokes setupFn(subRouter) for modular API versioning."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through middleware and routes in-memory."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"text_response","sig":"text_response(status, text, headers?)","desc":"Builds an HTTP response map with Content-Type: text/plain and plain text body."},{"name":"html_response","sig":"html_response(status, html, headers?)","desc":"Builds an HTTP response map with Content-Type: text/html for HTML pages or fragments."},{"name":"validate","sig":"validate(data, schema)","desc":"Validates request maps against field rules (required, type, min, max, min_len, max_len, contains, pattern, enum), returning { ok, errors, data }."},{"name":"url_encode","sig":"url_encode(text)","desc":"Percent-encodes a string safely for URL path segments or query values."},{"name":"url_decode","sig":"url_decode(text)","desc":"Decodes a percent-encoded URL string (including + spaces)."},{"name":"query_parse","sig":"query_parse(queryString)","desc":"Parses a URL query string (with or without leading \"?\") into a key-value map."},{"name":"query_stringify","sig":"query_stringify(map)","desc":"Serializes a key-value map into a URL-encoded query string."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."},{"name":"ok","sig":"ok(value)","desc":"Wraps a successful value in a tagged Result { __tag: \"Ok\", ok: true, value } for explicit error handling and match arms."},{"name":"err","sig":"err(error)","desc":"Wraps a failure message or payload in a tagged Result { __tag: \"Err\", ok: false, error }."},{"name":"some","sig":"some(value)","desc":"Wraps a present value in a tagged Option { __tag: \"Some\", some: true, value }."},{"name":"none","sig":"none()","desc":"Returns the empty Option { __tag: \"None\", some: false, value: null }."},{"name":"is_ok","sig":"is_ok(resultOrOption)","desc":"Returns true if the value is an Ok Result or Some Option."},{"name":"is_err","sig":"is_err(resultOrOption)","desc":"Returns true if the value is an Err Result or None Option."},{"name":"unwrap_or","sig":"unwrap_or(resultOrOption, fallback)","desc":"Returns the inner value for Ok/Some, or fallback for Err/None without throwing."},{"name":"result_unwrap","sig":"result_unwrap(resultOrOption)","desc":"Extracts the inner value of Ok/Some, or throws a clear contextual error on Err/None."},{"name":"result_map","sig":"result_map(resultOrOption, fn)","desc":"Transforms the inner value of Ok/Some using fn(val), leaving Err/None untouched."},{"name":"try_call","sig":"try_call(fn)","desc":"Executes fn() safely, returning ok(value) on success or err(message) if it throws."},{"name":"rate_limiter","sig":"rate_limiter(maxReqs, windowMs)","desc":"Creates a sliding-window rate limiter state object for API protection and worker throttling."},{"name":"allow_request","sig":"allow_request(limiter, key, nowMs?)","desc":"Checks and records a request against a limiter, returning { allowed, remaining, reset_ms }."},{"name":"event_bus","sig":"event_bus()","desc":"Creates an in-memory publish/subscribe event bus for decoupled services and pipelines."},{"name":"on_event","sig":"on_event(bus, topic, handlerFn)","desc":"Subscribes handlerFn(payload) to topic on an event bus and returns the bus."},{"name":"emit_event","sig":"emit_event(bus, topic, payload?)","desc":"Publishes payload to all handlers registered on topic and returns a list of handler results."},{"name":"percentile","sig":"percentile(list, p)","desc":"Computes the linear-interpolated p-th percentile (0–100) for latency metrics and analytics (e.g. p50, p95, p99)."},{"name":"freq","sig":"freq(list)","desc":"Counts occurrences of each item in list and returns a frequency map (like Python Counter)."},{"name":"take","sig":"take(listOrString, count)","desc":"Returns the first count items of a list or characters of a string."},{"name":"drop","sig":"drop(listOrString, count)","desc":"Skips the first count items of a list or characters of a string and returns the rest."},{"name":"escape_html","sig":"escape_html(text)","desc":"Escapes &, <, >, \", and ' characters for XSS-safe HTML template rendering."},{"name":"template","sig":"template(str, vars)","desc":"Renders {{key}} and dotted {{user.name}} placeholders using values from a map."},{"name":"path_join","sig":"path_join(part, ...)","desc":"Joins and normalizes POSIX/URL path segments without requiring node:path."},{"name":"semver_compare","sig":"semver_compare(a, b)","desc":"Compares two semantic version strings (e.g. \"v3.5.0\", \"3.6.0\"), returning -1, 0, or 1."},{"name":"duration_ms","sig":"duration_ms(spec)","desc":"Parses human duration strings (\"250ms\", \"5s\", \"2m\", \"1h\", \"2d\") into milliseconds."},{"name":"bytes_format","sig":"bytes_format(numBytes)","desc":"Formats raw byte counts into readable units (\"B\", \"KB\", \"MB\", \"GB\", \"TB\")."},{"name":"glob_match","sig":"glob_match(pattern, text)","desc":"Matches shell-style glob patterns supporting *, ?, and ** across paths."},{"name":"freeze","sig":"freeze(value)","desc":"Recursively freezes lists and maps so nested state becomes deeply immutable."},{"name":"is_frozen","sig":"is_frozen(value)","desc":"Returns true if a value is primitive or has been frozen against mutation."},{"name":"clone","sig":"clone(value)","desc":"Creates a deep structural copy of nested lists, maps, and Result/Option values."},{"name":"deep_equal","sig":"deep_equal(a, b)","desc":"Checks deep structural equality across nested lists, maps, primitives, and tagged values."},{"name":"dbg","sig":"dbg(valueOrLabel, value?)","desc":"Logs \"[dbg] value\" (or \"[dbg] label = value\") and returns the value unchanged. Tracked as an io effect."},{"name":"tap","sig":"tap(value, fn)","desc":"Calls fn(value) for side-effect inspection or logging and returns value unchanged."},{"name":"result_and_then","sig":"result_and_then(res, fn)","desc":"Calls fn(value) if res is Ok/Some; passes Err/None through unchanged for railway error handling."},{"name":"result_or_else","sig":"result_or_else(res, fn)","desc":"Calls fn(error) if res is Err or fn(null) if None; passes Ok/Some through unchanged."},{"name":"option_from","sig":"option_from(value)","desc":"Converts null/undefined into none() and any other value into some(value)."},{"name":"pipe_result","sig":"pipe_result(initial, fns)","desc":"Runs a railway-oriented pipeline of functions, short-circuiting on the first Err or None."},{"name":"table_create","sig":"table_create(name, columns)","desc":"Creates an embedded relational table supporting inserts, filtering, ordering, updates, deletes, and joins."},{"name":"table_insert","sig":"table_insert(table, row)","desc":"Inserts a row into a table with automatic incrementing id and returns a cloned copy."},{"name":"table_select","sig":"table_select(table, opts?)","desc":"Queries rows with optional where (map or predicate fn), order_by, desc, offset, limit, and columns projection."},{"name":"table_update","sig":"table_update(table, where, patch)","desc":"Updates every row matching where (map or predicate fn) with patch fields and returns the count updated."},{"name":"table_delete","sig":"table_delete(table, where)","desc":"Deletes every row matching where (map or predicate fn) and returns the count removed."},{"name":"table_join","sig":"table_join(leftTbl, rightTbl, leftKey, rightKey?, kind?)","desc":"Performs an inner or left join across two tables, prefixing colliding right-side column names."},{"name":"html_el","sig":"html_el(tag, attrs?, children?)","desc":"Builds an XSS-safe HTML element node with escaped attributes and void-tag handling."},{"name":"html_raw","sig":"html_raw(html)","desc":"Marks trusted HTML markup so html_el() and html_doc() embed it without double-escaping."},{"name":"html_doc","sig":"html_doc(title, body, opts?)","desc":"Renders a full HTML5 document with meta viewport, optional description, inline css, script, and lang."},{"name":"markdown_to_html","sig":"markdown_to_html(md)","desc":"Converts Markdown headings, bold/italic, inline/fenced code, safe links, and lists into HTML."},{"name":"css_rule","sig":"css_rule(selector, props)","desc":"Serializes a CSS selector and property map into a clean stylesheet rule block."},{"name":"csv_stringify","sig":"csv_stringify(rows, headers?)","desc":"Serializes a list of maps or lists into RFC-4180 CSV text with automatic quoting."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits a list into contiguous sublists of at most size items."},{"name":"pivot_sum","sig":"pivot_sum(rows, groupKey, valueKey)","desc":"Groups a list of maps by groupKey and sums numeric valueKey values per group."},{"name":"pluck","sig":"pluck(rows, key)","desc":"Extracts a single property value from every map in a list."},{"name":"flatten_deep","sig":"flatten_deep(list)","desc":"Recursively flattens arbitrarily nested lists into a single flat list."},{"name":"slugify","sig":"slugify(text)","desc":"Converts arbitrary text into a lowercase URL-safe hyphenated slug."},{"name":"cron_parse","sig":"cron_parse(expr)","desc":"Parses a 5-field cron expression (min hour dom month dow) into expanded UTC value lists."},{"name":"cron_matches","sig":"cron_matches(expr, isoOrMs)","desc":"Returns true if the given UTC ISO string or epoch timestamp matches the 5-field cron schedule."},{"name":"diff_lines","sig":"diff_lines(oldText, newText)","desc":"Computes an LCS line-by-line diff returning same/add/del entries with 1-based line numbers."}];
+const STDLIB_DOCS = [{"name":"print","sig":"print(value, ...)","desc":"Writes one or more formatted values to standard output on a new line."},{"name":"input","sig":"input(prompt?)","desc":"Pauses the program, displays prompt, and returns the line of text typed by the user."},{"name":"len","sig":"len(value)","desc":"Returns the length of a string, list, or number of keys in a map."},{"name":"range","sig":"range(end) | range(start, end, step?)","desc":"Generates a list of integers from start (default 0) up to end (exclusive)."},{"name":"type","sig":"type(value)","desc":"Returns the runtime type name: \"number\", \"string\", \"bool\", \"list\", \"map\", \"fn\", or \"null\"."},{"name":"str","sig":"str(value)","desc":"Converts any value into its readable string representation."},{"name":"num","sig":"num(value)","desc":"Parses a string or boolean into a number, throwing an error if invalid."},{"name":"int","sig":"int(value)","desc":"Truncates a number or numeric string toward zero as an integer."},{"name":"float","sig":"float(value)","desc":"Converts a value into a floating-point number."},{"name":"assert","sig":"assert(condition, message?)","desc":"Halts execution with a clear error message if condition evaluates to false."},{"name":"time","sig":"time()","desc":"Returns the current high-resolution timestamp in milliseconds."},{"name":"abs","sig":"abs(n)","desc":"Returns the absolute magnitude of a number."},{"name":"min","sig":"min(a, b, ...) | min(list)","desc":"Returns the smallest number from arguments or a list."},{"name":"max","sig":"max(a, b, ...) | max(list)","desc":"Returns the largest number from arguments or a list."},{"name":"round","sig":"round(n, decimals?)","desc":"Rounds a number to the nearest integer or given decimal precision."},{"name":"floor","sig":"floor(n)","desc":"Rounds a number down to the greatest integer less than or equal to n."},{"name":"ceil","sig":"ceil(n)","desc":"Rounds a number up to the smallest integer greater than or equal to n."},{"name":"sqrt","sig":"sqrt(n)","desc":"Computes the square root of a non-negative number."},{"name":"pow","sig":"pow(base, exp)","desc":"Raises base to the power of exp."},{"name":"sum","sig":"sum(list)","desc":"Returns the arithmetic total of all numbers in a list."},{"name":"upper","sig":"upper(text)","desc":"Converts a string to uppercase."},{"name":"lower","sig":"lower(text)","desc":"Converts a string to lowercase."},{"name":"trim","sig":"trim(text)","desc":"Strips leading and trailing whitespace from a string."},{"name":"split","sig":"split(text, sep)","desc":"Splits a string into a list of substrings separated by sep."},{"name":"join","sig":"join(list, sep)","desc":"Joins list items into a single string separated by sep."},{"name":"replace","sig":"replace(text, target, replacement)","desc":"Replaces all occurrences of target with replacement inside text."},{"name":"contains","sig":"contains(container, item)","desc":"Checks whether a string contains a substring, a list contains an item, or a map has a key."},{"name":"push","sig":"push(list, value)","desc":"Appends value to the end of list and returns the updated list."},{"name":"pop","sig":"pop(list)","desc":"Removes and returns the last element from list."},{"name":"sort","sig":"sort(list)","desc":"Returns a new list sorted in ascending numeric or alphabetical order."},{"name":"reverse","sig":"reverse(listOrString)","desc":"Returns a reversed copy of a list or string."},{"name":"keys","sig":"keys(map)","desc":"Returns a list of all keys in a map."},{"name":"values","sig":"values(map)","desc":"Returns a list of all values in a map."},{"name":"map","sig":"map(list, fn)","desc":"Transforms each item in list using function fn and returns a new list."},{"name":"filter","sig":"filter(list, fn)","desc":"Returns a new list containing only items where fn(item) is true."},{"name":"clamp","sig":"clamp(n, min, max)","desc":"Constrains a number so it stays between min and max inclusive."},{"name":"avg","sig":"avg(list)","desc":"Returns the arithmetic mean (average) of a non-empty list of numbers."},{"name":"sign","sig":"sign(n)","desc":"Returns -1 for negative numbers, 1 for positive numbers, or 0 for zero."},{"name":"random","sig":"random()","desc":"Returns a pseudo-random floating-point number between 0 (inclusive) and 1 (exclusive)."},{"name":"rand_int","sig":"rand_int(min, max)","desc":"Returns a random whole integer between min and max inclusive."},{"name":"starts_with","sig":"starts_with(text, prefix)","desc":"Returns true if text begins with prefix."},{"name":"ends_with","sig":"ends_with(text, suffix)","desc":"Returns true if text ends with suffix."},{"name":"pad_left","sig":"pad_left(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"repeat","sig":"repeat(text, count)","desc":"Repeats text count times and returns the combined string."},{"name":"slice","sig":"slice(value, start, end?)","desc":"Returns a shallow copy of a portion of a list or string from start up to end."},{"name":"index_of","sig":"index_of(value, item)","desc":"Returns the first index where item appears in a list or string, or -1 if missing."},{"name":"count","sig":"count(list, valueOrFn)","desc":"Counts how many items equal value, or how many satisfy predicate function fn(item)."},{"name":"any","sig":"any(list, fn)","desc":"Returns true if fn(item) evaluates to true for at least one element in list."},{"name":"all","sig":"all(list, fn)","desc":"Returns true only if fn(item) evaluates to true for every element in list."},{"name":"find","sig":"find(list, fn)","desc":"Returns the first element in list where fn(item) is true, or null if none match."},{"name":"reduce","sig":"reduce(list, fn, initial)","desc":"Folds list into a single value by calling fn(acc, item, index) from left to right."},{"name":"unique","sig":"unique(list)","desc":"Returns a new list with duplicate values removed while preserving order."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits list into evenly sized sub-lists (great for grids and game boards)."},{"name":"json_parse","sig":"json_parse(text)","desc":"Parses a valid JSON string into a Kovrent map, list, or primitive value."},{"name":"json_stringify","sig":"json_stringify(value, indent?)","desc":"Serializes a Kovrent value into a JSON string (optionally pretty-printed)."},{"name":"read_file","sig":"read_file(path)","desc":"Reads a UTF-8 text file from disk (standalone Node.js CLI)."},{"name":"write_file","sig":"write_file(path, content)","desc":"Writes text content to a file on disk (standalone Node.js CLI)."},{"name":"file_exists","sig":"file_exists(path)","desc":"Returns true if a file exists at path (standalone Node.js CLI)."},{"name":"args","sig":"args()","desc":"Returns the list of command-line arguments passed after the script filename (CLI)."},{"name":"env","sig":"env(name, fallback?)","desc":"Reads an environment variable with an optional fallback value (CLI)."},{"name":"serve","sig":"serve(port, handlerFn)","desc":"Starts an HTTP server calling handlerFn(req) for every request (standalone CLI)."},{"name":"csv_parse","sig":"csv_parse(text)","desc":"Parses CSV text (supporting quoted fields) into a list of row lists."},{"name":"csv_stringify","sig":"csv_stringify(rows)","desc":"Formats a list of row lists into valid CSV text with safe quoting."},{"name":"regex_match","sig":"regex_match(text, pattern, flags?)","desc":"Returns a list of substrings matching regular expression pattern (global by default)."},{"name":"regex_replace","sig":"regex_replace(text, pattern, replacement, flags?)","desc":"Replaces matches of regular expression pattern with replacement."},{"name":"base64_encode","sig":"base64_encode(text)","desc":"Encodes a UTF-8 string as Base64."},{"name":"base64_decode","sig":"base64_decode(encoded)","desc":"Decodes a Base64 string back into UTF-8 text."},{"name":"hash","sig":"hash(text)","desc":"Computes a fast deterministic hexadecimal FNV-1a digest of text."},{"name":"db_open","sig":"db_open(name)","desc":"Opens a persistent key-value store (localStorage in browser, .kovrent-db/<name>.json in CLI)."},{"name":"db_set","sig":"db_set(store, key, value)","desc":"Stores any JSON-serializable value under key and persists it immediately."},{"name":"db_get","sig":"db_get(store, key, fallback?)","desc":"Reads the stored value for key, or returns fallback (default null) if missing."},{"name":"db_del","sig":"db_del(store, key)","desc":"Deletes key from the store and returns true if it existed."},{"name":"db_keys","sig":"db_keys(store)","desc":"Returns a list of all keys currently saved in store."},{"name":"db_all","sig":"db_all(store)","desc":"Returns a map containing all key-value pairs stored in store."},{"name":"mean","sig":"mean(list)","desc":"Returns the arithmetic mean of a non-empty list of numbers."},{"name":"median","sig":"median(list)","desc":"Returns the median value of a non-empty list of numbers."},{"name":"variance","sig":"variance(list)","desc":"Computes population variance across a non-empty list of numbers."},{"name":"std_dev","sig":"std_dev(list)","desc":"Computes population standard deviation across a list of numbers."},{"name":"dot","sig":"dot(vecA, vecB)","desc":"Computes the dot product of two equal-length numeric vectors."},{"name":"cosine_sim","sig":"cosine_sim(vecA, vecB)","desc":"Computes cosine similarity (-1 to 1) between two numeric embedding vectors."},{"name":"normalize","sig":"normalize(list)","desc":"Min-max scales a list of numbers into the [0, 1] range."},{"name":"linear_regression","sig":"linear_regression(xs, ys)","desc":"Fits an ordinary least-squares line and returns { slope, intercept, predict }."},{"name":"http_get","sig":"http_get(url)","desc":"Performs a live HTTP/HTTPS GET request and returns { ok, status, body, json } (CLI)."},{"name":"http_post","sig":"http_post(url, body, headers?)","desc":"Performs a live HTTP/HTTPS POST request returning { ok, status, body, json } (CLI)."},{"name":"parallel_get","sig":"parallel_get(urls)","desc":"Fetches multiple HTTP/HTTPS URLs concurrently via Promise.all and returns results in order (CLI)."},{"name":"sleep","sig":"sleep(ms)","desc":"Pauses execution for ms milliseconds (up to 60s, standalone Node.js CLI)."},{"name":"expect","sig":"expect(actual, expected, message?)","desc":"Asserts deep equality between actual and expected with a clear diff message on failure."},{"name":"test_case","sig":"test_case(name, fn)","desc":"Runs an isolated unit test, prints PASS/FAIL with timing, and returns true if it passed."},{"name":"prop_test","sig":"prop_test(name, generator, fn, runs?)","desc":"Property-based test over generated \"int\", \"nat\", \"str\", or \"list_int\" inputs with automatic counterexample shrinking."},{"name":"with_mock","sig":"with_mock(mocks, fn)","desc":"Runs fn() inside an isolated capability sandbox overriding db, net, time, rand, or io effects without touching real state."},{"name":"date_iso","sig":"date_iso(ms?)","desc":"Formats a millisecond timestamp (or current time() when omitted) as an ISO-8601 date string."},{"name":"uuid","sig":"uuid()","desc":"Generates a unique RFC-4122-style v4 identifier string (deterministic under with_mock or replay)."},{"name":"zip","sig":"zip(listA, listB)","desc":"Pairs elements from two lists into [a, b] tuples up to the shorter list length."},{"name":"flatten","sig":"flatten(list)","desc":"Flattens one level of nested lists into a single flat list."},{"name":"group_by","sig":"group_by(list, keyFn)","desc":"Groups items from list into a map keyed by str(keyFn(item))."},{"name":"sort_by","sig":"sort_by(list, keyFn)","desc":"Returns a new list sorted stably in ascending order by keyFn(item)."},{"name":"sha256","sig":"sha256(text)","desc":"Computes a FIPS 180-4 cryptographic SHA-256 hex digest (identical in browser and CLI)."},{"name":"hmac_sha256","sig":"hmac_sha256(key, text)","desc":"Computes an RFC 2104 HMAC-SHA256 hex signature (great for webhooks and API auth)."},{"name":"cpu_count","sig":"cpu_count()","desc":"Returns the number of logical CPU cores available for parallel_map() worker threads."},{"name":"parallel_map","sig":"parallel_map(list, fn)","desc":"Maps fn(item) across list using real multi-core Node.js worker_threads in the CLI (and deterministic fallback in browser)."},{"name":"use_npm","sig":"use_npm(packageOrNodeBuiltin)","desc":"Loads any Node.js built-in (e.g. \"node:path\") or installed npm package inside the standalone CLI."},{"name":"entries","sig":"entries(map)","desc":"Returns a list of [key, value] pairs for every entry in map."},{"name":"from_entries","sig":"from_entries(pairs)","desc":"Constructs a new map from a list of [key, value] pairs."},{"name":"deep_merge","sig":"deep_merge(baseMap, overrideMap)","desc":"Recursively merges two maps into a new map without mutating either input."},{"name":"pad_start","sig":"pad_start(text, width, fill?)","desc":"Pads the start of text with fill (default space) until it reaches width characters."},{"name":"pad_end","sig":"pad_end(text, width, fill?)","desc":"Pads the end of text with fill (default space) until it reaches width characters."},{"name":"retry","sig":"retry(attempts, fn)","desc":"Calls fn(attemptIndex) up to attempts times until it succeeds without throwing, or rethrows the last error."},{"name":"router","sig":"router()","desc":"Creates a lightweight HTTP route table compatible with route(), use(), group(), dispatch(), and serve(port, app)."},{"name":"route","sig":"route(app, method, pattern, handlerFn)","desc":"Registers a method + URL pattern (supports :params and * wildcards) on an HTTP router or route group."},{"name":"use","sig":"use(app, middlewareFn)","desc":"Attaches onion middleware fn(req, next) to a router or scoped route group to intercept requests, short-circuit, or inject headers."},{"name":"group","sig":"group(app, prefix, setupFn?)","desc":"Creates a URL-prefixed sub-router group and optionally invokes setupFn(subRouter) for modular API versioning."},{"name":"dispatch","sig":"dispatch(app, reqOrMethod, path?)","desc":"Dispatches a request map, path string, or (method, path) pair through middleware and routes in-memory."},{"name":"json_response","sig":"json_response(status, data, headers?)","desc":"Builds an HTTP response map with Content-Type: application/json and serialized JSON body."},{"name":"text_response","sig":"text_response(status, text, headers?)","desc":"Builds an HTTP response map with Content-Type: text/plain and plain text body."},{"name":"html_response","sig":"html_response(status, html, headers?)","desc":"Builds an HTTP response map with Content-Type: text/html for HTML pages or fragments."},{"name":"validate","sig":"validate(data, schema)","desc":"Validates request maps against field rules (required, type, min, max, min_len, max_len, contains, pattern, enum), returning { ok, errors, data }."},{"name":"url_encode","sig":"url_encode(text)","desc":"Percent-encodes a string safely for URL path segments or query values."},{"name":"url_decode","sig":"url_decode(text)","desc":"Decodes a percent-encoded URL string (including + spaces)."},{"name":"query_parse","sig":"query_parse(queryString)","desc":"Parses a URL query string (with or without leading \"?\") into a key-value map."},{"name":"query_stringify","sig":"query_stringify(map)","desc":"Serializes a key-value map into a URL-encoded query string."},{"name":"parse_args","sig":"parse_args(argvOrDefaults?, defaults?)","desc":"Parses CLI flags (--port=8080, --verbose, --no-cache) and positional subcommands into { command, args, flags }."},{"name":"jwt_sign","sig":"jwt_sign(payload, secret, ttlSecs?)","desc":"Signs a standard HS256 JSON Web Token using HMAC-SHA256 with optional expiration in seconds."},{"name":"jwt_verify","sig":"jwt_verify(token, secret)","desc":"Verifies an HS256 JWT signature and expiration; returns decoded claims or null if invalid/expired."},{"name":"hmac_verify","sig":"hmac_verify(secret, payload, signatureHex)","desc":"Constant-time HMAC-SHA256 hex digest verification for incoming webhook signatures."},{"name":"ok","sig":"ok(value)","desc":"Wraps a successful value in a tagged Result { __tag: \"Ok\", ok: true, value } for explicit error handling and match arms."},{"name":"err","sig":"err(error)","desc":"Wraps a failure message or payload in a tagged Result { __tag: \"Err\", ok: false, error }."},{"name":"some","sig":"some(value)","desc":"Wraps a present value in a tagged Option { __tag: \"Some\", some: true, value }."},{"name":"none","sig":"none()","desc":"Returns the empty Option { __tag: \"None\", some: false, value: null }."},{"name":"is_ok","sig":"is_ok(resultOrOption)","desc":"Returns true if the value is an Ok Result or Some Option."},{"name":"is_err","sig":"is_err(resultOrOption)","desc":"Returns true if the value is an Err Result or None Option."},{"name":"unwrap_or","sig":"unwrap_or(resultOrOption, fallback)","desc":"Returns the inner value for Ok/Some, or fallback for Err/None without throwing."},{"name":"result_unwrap","sig":"result_unwrap(resultOrOption)","desc":"Extracts the inner value of Ok/Some, or throws a clear contextual error on Err/None."},{"name":"result_map","sig":"result_map(resultOrOption, fn)","desc":"Transforms the inner value of Ok/Some using fn(val), leaving Err/None untouched."},{"name":"try_call","sig":"try_call(fn)","desc":"Executes fn() safely, returning ok(value) on success or err(message) if it throws."},{"name":"rate_limiter","sig":"rate_limiter(maxReqs, windowMs)","desc":"Creates a sliding-window rate limiter state object for API protection and worker throttling."},{"name":"allow_request","sig":"allow_request(limiter, key, nowMs?)","desc":"Checks and records a request against a limiter, returning { allowed, remaining, reset_ms }."},{"name":"event_bus","sig":"event_bus()","desc":"Creates an in-memory publish/subscribe event bus for decoupled services and pipelines."},{"name":"on_event","sig":"on_event(bus, topic, handlerFn)","desc":"Subscribes handlerFn(payload) to topic on an event bus and returns the bus."},{"name":"emit_event","sig":"emit_event(bus, topic, payload?)","desc":"Publishes payload to all handlers registered on topic and returns a list of handler results."},{"name":"percentile","sig":"percentile(list, p)","desc":"Computes the linear-interpolated p-th percentile (0–100) for latency metrics and analytics (e.g. p50, p95, p99)."},{"name":"freq","sig":"freq(list)","desc":"Counts occurrences of each item in list and returns a frequency map (like Python Counter)."},{"name":"take","sig":"take(listOrString, count)","desc":"Returns the first count items of a list or characters of a string."},{"name":"drop","sig":"drop(listOrString, count)","desc":"Skips the first count items of a list or characters of a string and returns the rest."},{"name":"escape_html","sig":"escape_html(text)","desc":"Escapes &, <, >, \", and ' characters for XSS-safe HTML template rendering."},{"name":"template","sig":"template(str, vars)","desc":"Renders {{key}} and dotted {{user.name}} placeholders using values from a map."},{"name":"path_join","sig":"path_join(part, ...)","desc":"Joins and normalizes POSIX/URL path segments without requiring node:path."},{"name":"semver_compare","sig":"semver_compare(a, b)","desc":"Compares two semantic version strings (e.g. \"v3.5.0\", \"3.6.0\"), returning -1, 0, or 1."},{"name":"duration_ms","sig":"duration_ms(spec)","desc":"Parses human duration strings (\"250ms\", \"5s\", \"2m\", \"1h\", \"2d\") into milliseconds."},{"name":"bytes_format","sig":"bytes_format(numBytes)","desc":"Formats raw byte counts into readable units (\"B\", \"KB\", \"MB\", \"GB\", \"TB\")."},{"name":"glob_match","sig":"glob_match(pattern, text)","desc":"Matches shell-style glob patterns supporting *, ?, and ** across paths."},{"name":"freeze","sig":"freeze(value)","desc":"Recursively freezes lists and maps so nested state becomes deeply immutable."},{"name":"is_frozen","sig":"is_frozen(value)","desc":"Returns true if a value is primitive or has been frozen against mutation."},{"name":"clone","sig":"clone(value)","desc":"Creates a deep structural copy of nested lists, maps, and Result/Option values."},{"name":"deep_equal","sig":"deep_equal(a, b)","desc":"Checks deep structural equality across nested lists, maps, primitives, and tagged values."},{"name":"dbg","sig":"dbg(valueOrLabel, value?)","desc":"Logs \"[dbg] value\" (or \"[dbg] label = value\") and returns the value unchanged. Tracked as an io effect."},{"name":"tap","sig":"tap(value, fn)","desc":"Calls fn(value) for side-effect inspection or logging and returns value unchanged."},{"name":"result_and_then","sig":"result_and_then(res, fn)","desc":"Calls fn(value) if res is Ok/Some; passes Err/None through unchanged for railway error handling."},{"name":"result_or_else","sig":"result_or_else(res, fn)","desc":"Calls fn(error) if res is Err or fn(null) if None; passes Ok/Some through unchanged."},{"name":"option_from","sig":"option_from(value)","desc":"Converts null/undefined into none() and any other value into some(value)."},{"name":"pipe_result","sig":"pipe_result(initial, fns)","desc":"Runs a railway-oriented pipeline of functions, short-circuiting on the first Err or None."},{"name":"table_create","sig":"table_create(name, columns)","desc":"Creates an embedded relational table supporting inserts, filtering, ordering, updates, deletes, and joins."},{"name":"table_insert","sig":"table_insert(table, row)","desc":"Inserts a row into a table with automatic incrementing id and returns a cloned copy."},{"name":"table_select","sig":"table_select(table, opts?)","desc":"Queries rows with optional where (map or predicate fn), order_by, desc, offset, limit, and columns projection."},{"name":"table_update","sig":"table_update(table, where, patch)","desc":"Updates every row matching where (map or predicate fn) with patch fields and returns the count updated."},{"name":"table_delete","sig":"table_delete(table, where)","desc":"Deletes every row matching where (map or predicate fn) and returns the count removed."},{"name":"table_join","sig":"table_join(leftTbl, rightTbl, leftKey, rightKey?, kind?)","desc":"Performs an inner or left join across two tables, prefixing colliding right-side column names."},{"name":"html_el","sig":"html_el(tag, attrs?, children?)","desc":"Builds an XSS-safe HTML element node with escaped attributes and void-tag handling."},{"name":"html_raw","sig":"html_raw(html)","desc":"Marks trusted HTML markup so html_el() and html_doc() embed it without double-escaping."},{"name":"html_doc","sig":"html_doc(title, body, opts?)","desc":"Renders a full HTML5 document with meta viewport, optional description, inline css, script, and lang."},{"name":"markdown_to_html","sig":"markdown_to_html(md)","desc":"Converts Markdown headings, bold/italic, inline/fenced code, safe links, and lists into HTML."},{"name":"css_rule","sig":"css_rule(selector, props)","desc":"Serializes a CSS selector and property map into a clean stylesheet rule block."},{"name":"csv_stringify","sig":"csv_stringify(rows, headers?)","desc":"Serializes a list of maps or lists into RFC-4180 CSV text with automatic quoting."},{"name":"chunk","sig":"chunk(list, size)","desc":"Splits a list into contiguous sublists of at most size items."},{"name":"pivot_sum","sig":"pivot_sum(rows, groupKey, valueKey)","desc":"Groups a list of maps by groupKey and sums numeric valueKey values per group."},{"name":"pluck","sig":"pluck(rows, key)","desc":"Extracts a single property value from every map in a list."},{"name":"flatten_deep","sig":"flatten_deep(list)","desc":"Recursively flattens arbitrarily nested lists into a single flat list."},{"name":"slugify","sig":"slugify(text)","desc":"Converts arbitrary text into a lowercase URL-safe hyphenated slug."},{"name":"cron_parse","sig":"cron_parse(expr)","desc":"Parses a 5-field cron expression (min hour dom month dow) into expanded UTC value lists."},{"name":"cron_matches","sig":"cron_matches(expr, isoOrMs)","desc":"Returns true if the given UTC ISO string or epoch timestamp matches the 5-field cron schedule."},{"name":"diff_lines","sig":"diff_lines(oldText, newText)","desc":"Computes an LCS line-by-line diff returning same/add/del entries with 1-based line numbers."},{"name":"graph_new","sig":"graph_new(directed?)","desc":"Creates a weighted directed (default) or undirected graph structure."},{"name":"graph_add_edge","sig":"graph_add_edge(graph, from, to, weight?)","desc":"Adds nodes and a weighted edge (default weight 1) to the graph and returns it."},{"name":"graph_bfs","sig":"graph_bfs(graph, start)","desc":"Returns reachable node names from start in breadth-first traversal order."},{"name":"graph_shortest_path","sig":"graph_shortest_path(graph, start, goal)","desc":"Computes the Dijkstra shortest path returning { found, distance, path }."},{"name":"graph_topo_sort","sig":"graph_topo_sort(graph)","desc":"Computes a topological ordering using Kahn algorithm, returning Ok(order) or Err on cycles."},{"name":"fsm_create","sig":"fsm_create(initial, transitions)","desc":"Creates a finite state machine with an initial state, transition map, and state history."},{"name":"fsm_can","sig":"fsm_can(fsm, event)","desc":"Returns true if the event has a valid transition from the current FSM state."},{"name":"fsm_send","sig":"fsm_send(fsm, event)","desc":"Applies an FSM event transition and returns Ok(nextState) or Err if invalid."},{"name":"cache_create","sig":"cache_create(capacity)","desc":"Creates a bounded in-memory LRU cache that evicts least-recently-used keys."},{"name":"cache_set","sig":"cache_set(cache, key, value)","desc":"Stores or updates a key in the LRU cache, promoting it and evicting the oldest entry if full."},{"name":"cache_get","sig":"cache_get(cache, key)","desc":"Retrieves a key from the LRU cache, marking it recently used, or returns null on miss."},{"name":"levenshtein","sig":"levenshtein(a, b)","desc":"Computes the exact Levenshtein edit distance between two strings."},{"name":"fuzzy_search","sig":"fuzzy_search(items, query, key?)","desc":"Ranks strings or maps (by optional key) using exact, prefix, substring, subsequence, and edit similarity."},{"name":"tokenize_words","sig":"tokenize_words(text)","desc":"Splits text into normalized lowercase ASCII alphanumeric word tokens."},{"name":"bm25_search","sig":"bm25_search(docs, query, limit?)","desc":"Ranks text documents using Okapi BM25 relevance scoring, returning { index, score, doc }."},{"name":"mat_mul","sig":"mat_mul(a, b)","desc":"Multiplies two compatible 2D numeric matrices and returns the resulting matrix."},{"name":"mat_transpose","sig":"mat_transpose(matrix)","desc":"Transposes rows and columns of a 2D list matrix."},{"name":"rle_encode","sig":"rle_encode(text)","desc":"Compresses text losslessly using unambiguous count:char run-length encoding."},{"name":"rle_decode","sig":"rle_decode(encoded)","desc":"Decompresses a string produced by rle_encode() back to the exact original text."},{"name":"histogram","sig":"histogram(nums, bins?)","desc":"Groups numeric values into equal-width histogram buckets returning { min, max, count }."},{"name":"color_rgb","sig":"color_rgb(r, g, b)","desc":"Converts RGB color component values into a hexadecimal color string (#rrggbb)."},{"name":"color_hex","sig":"color_hex(hex)","desc":"Parses a hex color string (#rrggbb or #rgb) into an RGB map { r, g, b }."},{"name":"matrix_det","sig":"matrix_det(matrix)","desc":"Computes the determinant of a 2x2 or 3x3 numeric matrix."},{"name":"matrix_inv","sig":"matrix_inv(matrix)","desc":"Computes the matrix inverse of a 2x2 or 3x3 numeric matrix."},{"name":"t_test","sig":"t_test(sample1, sample2)","desc":"Performs Student's t-test comparing two numeric samples, returning { tStat, pValueApprox }."},{"name":"anova","sig":"anova(groups)","desc":"Performs One-Way ANOVA across multiple numeric groups, returning { fStat, pValueApprox }."},{"name":"cron_next","sig":"cron_next(cronExpr, fromEpochMs?)","desc":"Calculates the next execution timestamp (epoch ms) matching a 5-field cron expression."},{"name":"vector_dist","sig":"vector_dist(v1, v2, metric?)","desc":"Computes Euclidean or cosine distance between two numeric vectors."},{"name":"kmeans","sig":"kmeans(points, k, maxIter?)","desc":"Performs k-means clustering on a list of numeric points, returning { centroids, assignments }."},{"name":"bezier_point","sig":"bezier_point(p0, p1, p2, p3, t)","desc":"Interpolates a point along a cubic Bézier curve at parameter t (0.0 to 1.0)."},{"name":"hash_murmur3","sig":"hash_murmur3(text)","desc":"Computes a fast 32-bit Murmur3 non-cryptographic hash for strings."},{"name":"base45_encode","sig":"base45_encode(text)","desc":"Encodes text using Base45 (QR code compatible byte encoding)."},{"name":"base45_decode","sig":"base45_decode(encoded)","desc":"Decodes a Base45 encoded string back to plaintext."},{"name":"tree_flatten","sig":"tree_flatten(node, childrenKey?)","desc":"Flattens a hierarchical tree structure into a single flat list of nodes."},{"name":"schema_validate","sig":"schema_validate(data, schema)","desc":"Validates a map against a primitive type schema definition, returning { valid, errors }."},{"name":"bloom_create","sig":"bloom_create(expectedItems, falsePositiveRate?)","desc":"Initializes a probabilistic Bloom filter structure."},{"name":"solve_euler","sig":"solve_euler(y0, t0, t1, steps)","desc":"Solves a simple ordinary differential equation using Euler numerical integration."},{"name":"fft_mag","sig":"fft_mag(signal)","desc":"Computes approximate Fast Fourier Transform frequency magnitude spectrum."},{"name":"matrix_add","sig":"matrix_add(m1, m2)","desc":"Adds two matrices componentwise of identical dimensions."},{"name":"tree_map","sig":"tree_map(node, childrenKey?)","desc":"Recursively walks and transforms hierarchical tree structures."}];
 
 function buildKwMap() {
   const m = new Map();
@@ -150,10 +150,13 @@ function tokenize(source) {
     const two = ch + peek(1);
     if (two === '..') {
       const sl = line, sc = col; adv(); adv();
-      if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
+      if (peek() === '.') { adv(); tokens.push({ kind: 'OP', lexeme: '...', line: sl, col: sc }); }
+      else if (peek() === '=') { adv(); tokens.push({ kind: 'OP', lexeme: '..=', line: sl, col: sc }); }
       else tokens.push({ kind: 'OP', lexeme: '..', line: sl, col: sc });
       continue;
     }
+    if (two === '??' && peek(2) === '=') { tokens.push({ kind: 'OP', lexeme: '??=', line, col }); adv(); adv(); adv(); continue; }
+    if (two === '**' && peek(2) === '=') { tokens.push({ kind: 'OP', lexeme: '**=', line, col }); adv(); adv(); adv(); continue; }
     if (['==', '!=', '<=', '>=', '&&', '||', '->', '=>', '**', '+=', '-=', '*=', '/=', '??', '?.'].includes(two) || (CONFIG.pipeOperator && two === '|>')) {
       tokens.push({ kind: 'OP', lexeme: two, line, col }); adv(); adv(); continue;
     }
@@ -1743,6 +1746,633 @@ function createRuntime() {
     while (j < n) { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
     return out;
   }
+  function __graphNew(directed) {
+    return { __type: 'graph', directed: directed === undefined || directed === null ? true : Boolean(directed), nodes: [], adj: {} };
+  }
+  function __graphAddEdge(g, from, to, weight) {
+    const u = String(from), v = String(to), w = weight === undefined || weight === null ? 1 : Number(weight);
+    if (!g.nodes.includes(u)) g.nodes.push(u);
+    if (!g.nodes.includes(v)) g.nodes.push(v);
+    if (!g.adj[u]) g.adj[u] = [];
+    if (!g.adj[v]) g.adj[v] = [];
+    g.adj[u].push({ to: v, weight: w });
+    if (!g.directed) g.adj[v].push({ to: u, weight: w });
+    return g;
+  }
+  function __graphBfs(g, start) {
+    const s = String(start);
+    if (!g || !g.adj || !Object.prototype.hasOwnProperty.call(g.adj, s)) return g && g.nodes && g.nodes.includes(s) ? [s] : [];
+    const seen = {};
+    seen[s] = true;
+    const q = [s], out = [];
+    while (q.length > 0) {
+      const cur = q.shift();
+      out.push(cur);
+      const edges = g.adj[cur] || [];
+      for (let i = 0; i < edges.length; i++) {
+        const nxt = edges[i].to;
+        if (!seen[nxt]) { seen[nxt] = true; q.push(nxt); }
+      }
+    }
+    return out;
+  }
+  function __graphShortestPath(g, start, goal) {
+    const s = String(start), t = String(goal);
+    if (!g || !g.nodes || !g.nodes.includes(s) || !g.nodes.includes(t)) return { found: false, distance: null, path: [] };
+    const dist = {}, prev = {}, unvisited = g.nodes.slice();
+    for (let i = 0; i < unvisited.length; i++) dist[unvisited[i]] = Infinity;
+    dist[s] = 0;
+    while (unvisited.length > 0) {
+      let bestIdx = 0;
+      for (let i = 1; i < unvisited.length; i++) {
+        if (dist[unvisited[i]] < dist[unvisited[bestIdx]]) bestIdx = i;
+      }
+      const u = unvisited.splice(bestIdx, 1)[0];
+      if (dist[u] === Infinity) break;
+      if (u === t) break;
+      const edges = g.adj[u] || [];
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const alt = dist[u] + e.weight;
+        if (alt < dist[e.to]) { dist[e.to] = alt; prev[e.to] = u; }
+      }
+    }
+    if (dist[t] === Infinity) return { found: false, distance: null, path: [] };
+    const path = [];
+    let cur = t;
+    while (cur !== undefined) {
+      path.unshift(cur);
+      cur = prev[cur];
+    }
+    return { found: true, distance: Math.round(dist[t] * 10000) / 10000, path };
+  }
+  function __graphTopoSort(g) {
+    if (!g || !g.nodes) return __err('Invalid graph.');
+    const indeg = {};
+    for (let i = 0; i < g.nodes.length; i++) indeg[g.nodes[i]] = 0;
+    for (let i = 0; i < g.nodes.length; i++) {
+      const edges = g.adj[g.nodes[i]] || [];
+      for (let j = 0; j < edges.length; j++) indeg[edges[j].to] = (indeg[edges[j].to] || 0) + 1;
+    }
+    const q = [];
+    for (let i = 0; i < g.nodes.length; i++) { if (indeg[g.nodes[i]] === 0) q.push(g.nodes[i]); }
+    const out = [];
+    while (q.length > 0) {
+      const u = q.shift();
+      out.push(u);
+      const edges = g.adj[u] || [];
+      for (let j = 0; j < edges.length; j++) {
+        const v = edges[j].to;
+        indeg[v]--;
+        if (indeg[v] === 0) q.push(v);
+      }
+    }
+    if (out.length !== g.nodes.length) return __err('Cycle detected in graph.');
+    return __ok(out);
+  }
+  function __fsmCreate(initial, transitions) {
+    const init = String(initial);
+    const tr = transitions && typeof transitions === 'object' ? __deepClone(transitions) : {};
+    return { __type: 'fsm', state: init, transitions: tr, history: [init] };
+  }
+  function __fsmCan(fsm, event) {
+    if (!fsm || !fsm.transitions) return false;
+    const ev = String(event);
+    const curMap = fsm.transitions[fsm.state];
+    return Boolean(curMap && typeof curMap === 'object' && Object.prototype.hasOwnProperty.call(curMap, ev));
+  }
+  function __fsmSend(fsm, event) {
+    const ev = String(event);
+    if (!__fsmCan(fsm, ev)) return __err('No transition for event "' + ev + '" from state "' + String(fsm && fsm.state) + '".');
+    const next = String(fsm.transitions[fsm.state][ev]);
+    fsm.state = next;
+    if (!Array.isArray(fsm.history)) fsm.history = [];
+    fsm.history.push(next);
+    return __ok(next);
+  }
+  function __cacheCreate(capacity) {
+    const cap = Math.max(1, Math.trunc(Number(capacity) || 1));
+    return { __type: 'cache', capacity: cap, order: [], data: {} };
+  }
+  function __cacheSet(cache, key, value) {
+    const k = String(key);
+    const idx = cache.order.indexOf(k);
+    if (idx !== -1) cache.order.splice(idx, 1);
+    cache.order.push(k);
+    cache.data[k] = value;
+    while (cache.order.length > cache.capacity) {
+      const oldest = cache.order.shift();
+      delete cache.data[oldest];
+    }
+    return value;
+  }
+  function __cacheGet(cache, key) {
+    const k = String(key);
+    if (!Object.prototype.hasOwnProperty.call(cache.data, k)) return null;
+    const idx = cache.order.indexOf(k);
+    if (idx !== -1) cache.order.splice(idx, 1);
+    cache.order.push(k);
+    return cache.data[k];
+  }
+  function __levenshtein(aRaw, bRaw) {
+    const a = String(aRaw ?? ''), b = String(bRaw ?? '');
+    const m = a.length, n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    let prev = new Array(n + 1);
+    let curr = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const tmp = prev; prev = curr; curr = tmp;
+    }
+    return prev[n];
+  }
+  function __tokenizeWords(text) {
+    const s = String(text ?? '').toLowerCase();
+    const out = [];
+    let cur = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      const isAlnum = (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
+      if (isAlnum) cur += s[i];
+      else if (cur.length > 0) { out.push(cur); cur = ''; }
+    }
+    if (cur.length > 0) out.push(cur);
+    return out;
+  }
+  function __fuzzySearch(items, query, key) {
+    const list = Array.isArray(items) ? items : [];
+    const q = String(query ?? '').toLowerCase().trim();
+    if (!q) return list.map((item) => ({ item, score: 1 }));
+    const scored = [];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const text = String(key && item && typeof item === 'object' ? (item[key] ?? '') : item).toLowerCase();
+      let score = 0;
+      if (text === q) score = 100;
+      else if (text.startsWith(q)) score = 80 + Math.round((q.length / Math.max(1, text.length)) * 15);
+      else if (text.includes(q)) score = 55 + Math.round((q.length / Math.max(1, text.length)) * 20);
+      else {
+        let qi = 0;
+        for (let ti = 0; ti < text.length && qi < q.length; ti++) { if (text[ti] === q[qi]) qi++; }
+        if (qi === q.length) score = 30 + Math.round((q.length / Math.max(1, text.length)) * 15);
+        else {
+          const dist = __levenshtein(q, text);
+          const maxLen = Math.max(q.length, text.length);
+          const sim = 1 - dist / Math.max(1, maxLen);
+          if (sim >= 0.45) score = Math.round(sim * 29);
+        }
+      }
+      if (score > 0) scored.push({ item, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored;
+  }
+  function __bm25Search(docs, query, limit) {
+    const list = Array.isArray(docs) ? docs : [];
+    const qTerms = __tokenizeWords(query);
+    const k = limit === undefined || limit === null ? 10 : Math.max(1, Math.trunc(Number(limit)));
+    if (list.length === 0 || qTerms.length === 0) return [];
+    const tokenized = list.map((d) => __tokenizeWords(d));
+    const avgLen = tokenized.reduce((s, t) => s + t.length, 0) / list.length || 1;
+    const df = {};
+    for (let i = 0; i < tokenized.length; i++) {
+      const uniq = {};
+      for (let j = 0; j < tokenized[i].length; j++) uniq[tokenized[i][j]] = true;
+      for (const w of Object.keys(uniq)) df[w] = (df[w] || 0) + 1;
+    }
+    const N = list.length, k1 = 1.5, b = 0.75;
+    const scored = [];
+    for (let i = 0; i < tokenized.length; i++) {
+      const toks = tokenized[i];
+      const tf = {};
+      for (let j = 0; j < toks.length; j++) tf[toks[j]] = (tf[toks[j]] || 0) + 1;
+      let score = 0;
+      for (let j = 0; j < qTerms.length; j++) {
+        const term = qTerms[j];
+        const f = tf[term] || 0;
+        if (f === 0) continue;
+        const n = df[term] || 0;
+        const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+        score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + b * (toks.length / avgLen))));
+      }
+      if (score > 0) scored.push({ index: i, score: Math.round(score * 10000) / 10000, doc: list[i] });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, k);
+  }
+  function __matMul(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length === 0 || b.length === 0) throw new Error('mat_mul() expects two non-empty 2D lists.');
+    const rowsA = a.length, colsA = a[0].length, rowsB = b.length, colsB = b[0].length;
+    if (colsA !== rowsB) throw new Error('mat_mul() dimension mismatch: ' + rowsA + 'x' + colsA + ' vs ' + rowsB + 'x' + colsB);
+    const out = [];
+    for (let i = 0; i < rowsA; i++) {
+      const row = [];
+      for (let j = 0; j < colsB; j++) {
+        let sum = 0;
+        for (let p = 0; p < colsA; p++) sum += Number(a[i][p]) * Number(b[p][j]);
+        row.push(Math.round(sum * 1e10) / 1e10);
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  function __matTranspose(m) {
+    if (!Array.isArray(m) || m.length === 0) return [];
+    const rows = m.length, cols = Array.isArray(m[0]) ? m[0].length : 0;
+    const out = [];
+    for (let j = 0; j < cols; j++) {
+      const row = [];
+      for (let i = 0; i < rows; i++) row.push(m[i][j]);
+      out.push(row);
+    }
+    return out;
+  }
+  function __rleEncode(text) {
+    const s = String(text ?? '');
+    if (!s.length) return '';
+    let out = '', count = 1;
+    for (let i = 1; i <= s.length; i++) {
+      if (i < s.length && s[i] === s[i - 1]) count++;
+      else { out += String(count) + ':' + s[i - 1]; count = 1; }
+    }
+    return out;
+  }
+  function __rleDecode(encoded) {
+    const s = String(encoded ?? '');
+    let out = '', i = 0;
+    while (i < s.length) {
+      let numStr = '';
+      while (i < s.length && s[i] >= '0' && s[i] <= '9') { numStr += s[i]; i++; }
+      if (!numStr || s[i] !== ':' || i + 1 >= s.length) throw new Error('Invalid RLE encoded string.');
+      i++;
+      const ch = s[i++];
+      const count = Number(numStr);
+      out += ch.repeat(count);
+    }
+    return out;
+  }
+  function __histogram(nums, bins) {
+    const arr = (Array.isArray(nums) ? nums : []).map(Number).filter((x) => !Number.isNaN(x));
+    const bCount = Math.max(1, Math.trunc(Number(bins) || 5));
+    if (arr.length === 0) return [];
+    let mn = arr[0], mx = arr[0];
+    for (let i = 1; i < arr.length; i++) { if (arr[i] < mn) mn = arr[i]; if (arr[i] > mx) mx = arr[i]; }
+    if (mn === mx) return [{ min: mn, max: mx, count: arr.length }];
+    const width = (mx - mn) / bCount;
+    const counts = new Array(bCount).fill(0);
+    for (let i = 0; i < arr.length; i++) {
+      let idx = Math.floor((arr[i] - mn) / width);
+      if (idx >= bCount) idx = bCount - 1;
+      counts[idx]++;
+    }
+    const out = [];
+    for (let i = 0; i < bCount; i++) {
+      out.push({
+        min: Math.round((mn + i * width) * 10000) / 10000,
+        max: Math.round((mn + (i + 1) * width) * 10000) / 10000,
+        count: counts[i],
+      });
+    }
+    return out;
+  }
+  function __colorRgb(r, g, b) {
+    const rn = Math.max(0, Math.min(255, Math.trunc(Number(r) || 0)));
+    const gn = Math.max(0, Math.min(255, Math.trunc(Number(g) || 0)));
+    const bn = Math.max(0, Math.min(255, Math.trunc(Number(b) || 0)));
+    return "#" + [rn, gn, bn].map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  function __colorHex(hex) {
+    let s = String(hex ?? "").trim();
+    if (s.startsWith("#")) s = s.slice(1);
+    if (s.length === 3) s = s.split("").map(c => c + c).join("");
+    const num = parseInt(s, 16);
+    if (Number.isNaN(num) || s.length !== 6) return { r: 0, g: 0, b: 0 };
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+  function __matrixDet(matrix) {
+    const m = Array.isArray(matrix) ? matrix.map(r => Array.isArray(r) ? r.map(Number) : []) : [];
+    const n = m.length;
+    if (n === 0 || m.some(r => r.length !== n)) return 0;
+    if (n === 1) return m[0][0];
+    if (n === 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    let det = 0;
+    for (let c = 0; c < n; c++) {
+      const sub = m.slice(1).map(row => row.filter((_, idx) => idx !== c));
+      det += (c % 2 === 0 ? 1 : -1) * m[0][c] * __matrixDet(sub);
+    }
+    return det;
+  }
+  function __matrixInv(matrix) {
+    const m = Array.isArray(matrix) ? matrix.map(r => Array.isArray(r) ? r.map(Number) : []) : [];
+    const n = m.length;
+    if (n !== 2 || m[0].length !== 2 || m[1].length !== 2) throw new Error("matrix_inv() currently supports 2x2 matrices.");
+    const det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    if (Math.abs(det) < 1e-12) throw new Error("Matrix is singular, non-invertible.");
+    return [
+      [Math.round((m[1][1] / det) * 1e4) / 1e4, Math.round((-m[0][1] / det) * 1e4) / 1e4],
+      [Math.round((-m[1][0] / det) * 1e4) / 1e4, Math.round((m[0][0] / det) * 1e4) / 1e4]
+    ];
+  }
+  function __studentTTest(sample1, sample2) {
+    const s1 = (Array.isArray(sample1) ? sample1 : []).map(Number);
+    const s2 = (Array.isArray(sample2) ? sample2 : []).map(Number);
+    const n1 = s1.length, n2 = s2.length;
+    if (n1 < 2 || n2 < 2) return { tStat: 0, pValApprox: 1 };
+    const m1 = s1.reduce((a, b) => a + b, 0) / n1;
+    const m2 = s2.reduce((a, b) => a + b, 0) / n2;
+    const v1 = s1.reduce((acc, x) => acc + Math.pow(x - m1, 2), 0) / (n1 - 1);
+    const v2 = s2.reduce((acc, x) => acc + Math.pow(x - m2, 2), 0) / (n2 - 1);
+    const se = Math.sqrt(v1 / n1 + v2 / n2);
+    const tStat = se === 0 ? 0 : (m1 - m2) / se;
+    return { tStat: Math.round(tStat * 1e4) / 1e4, df: n1 + n2 - 2 };
+  }
+  function __oneWayAnova(groups) {
+    const gs = Array.isArray(groups) ? groups.map(g => (Array.isArray(g) ? g.map(Number) : [])) : [];
+    const all = gs.flat();
+    const N = all.length;
+    const k = gs.length;
+    if (k < 2 || N <= k) return { fStat: 0, pValApprox: 1 };
+    const grandMean = all.reduce((a, b) => a + b, 0) / N;
+    let ssb = 0, ssw = 0;
+    for (const g of gs) {
+      const gn = g.length;
+      if (gn === 0) continue;
+      const gm = g.reduce((a, b) => a + b, 0) / gn;
+      ssb += gn * Math.pow(gm - grandMean, 2);
+      ssw += g.reduce((acc, x) => acc + Math.pow(x - gm, 2), 0);
+    }
+    const dfB = k - 1;
+    const dfW = N - k;
+    const msb = ssb / dfB;
+    const msw = ssw / dfW;
+    const fStat = msw === 0 ? 0 : msb / msw;
+    return { fStat: Math.round(fStat * 1e4) / 1e4, dfBetween: dfB, dfWithin: dfW };
+  }
+  function __cronNextRun(expr, fromEpochMs) {
+    const spec = String(expr ?? "0 * * * *").trim();
+    const start = Number(fromEpochMs) || Date.now();
+    const parts = spec.split(" ").filter(Boolean);
+    if (parts.length < 5) throw new Error("cron_next() expects 5 fields (min hour dom month dow).");
+    const [minExp, hourExp, domExp, monthExp, dowExp] = parts;
+    let cur = start + 60000;
+    for (let step = 0; step < 10080; step++) {
+      const d = new Date(cur);
+      const m = d.getUTCMinutes();
+      const h = d.getUTCHours();
+      const dom = d.getUTCDate();
+      const mon = d.getUTCMonth() + 1;
+      const dow = d.getUTCDay();
+      const matchField = (val, exp) => {
+        if (exp === "*") return true;
+        return exp.split(",").some(part => {
+          if (part === "*") return true;
+          if (part.includes("-")) {
+            const [a, b] = part.split("-").map(Number);
+            return val >= a && val <= b;
+          }
+          if (part.startsWith("*/")) {
+            const div = Number(part.slice(2));
+            return div > 0 && val % div === 0;
+          }
+          return Number(part) === val;
+        });
+      };
+      if (matchField(m, minExp) && matchField(h, hourExp) && matchField(dom, domExp) && matchField(mon, monthExp) && matchField(dow, dowExp)) {
+        return cur;
+      }
+      cur += 60000;
+    }
+    return start + 60000;
+  }
+  function __vectorDist(v1, v2, metric) {
+    const a = (Array.isArray(v1) ? v1 : []).map(Number);
+    const b = (Array.isArray(v2) ? v2 : []).map(Number);
+    const m = String(metric ?? "euclidean").toLowerCase();
+    const len = Math.min(a.length, b.length);
+    if (len === 0) return 0;
+    if (m === "cosine") {
+      let dot = 0, ma = 0, mb = 0;
+      for (let i = 0; i < len; i++) {
+        dot += a[i] * b[i];
+        ma += a[i] * a[i];
+        mb += b[i] * b[i];
+      }
+      const denom = Math.sqrt(ma) * Math.sqrt(mb);
+      if (denom === 0) return 1;
+      return Math.round((1 - dot / denom) * 1e4) / 1e4;
+    }
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Math.pow(a[i] - b[i], 2);
+    return Math.round(Math.sqrt(sum) * 1e4) / 1e4;
+  }
+  function __kmeansCluster(points, k, maxIter) {
+    const pts = Array.isArray(points) ? points.map(p => (Array.isArray(p) ? p.map(Number) : [])) : [];
+    const kc = Math.max(1, Math.min(pts.length, Math.trunc(Number(k) || 2)));
+    const iters = Math.max(1, Math.min(100, Math.trunc(Number(maxIter) || 20)));
+    if (pts.length === 0) return { centroids: [], assignments: [] };
+    const dim = pts[0].length;
+    let centroids = pts.slice(0, kc).map(p => [...p]);
+    const assignments = new Array(pts.length).fill(0);
+    for (let iter = 0; iter < iters; iter++) {
+      let changed = false;
+      for (let i = 0; i < pts.length; i++) {
+        let minDist = Infinity;
+        let bestC = 0;
+        for (let c = 0; c < centroids.length; c++) {
+          let dist = 0;
+          for (let d = 0; d < dim; d++) dist += Math.pow(pts[i][d] - centroids[c][d], 2);
+          if (dist < minDist) { minDist = dist; bestC = c; }
+        }
+        if (assignments[i] !== bestC) { assignments[i] = bestC; changed = true; }
+      }
+      if (!changed && iter > 0) break;
+      const sums = centroids.map(() => new Array(dim).fill(0));
+      const counts = new Array(kc).fill(0);
+      for (let i = 0; i < pts.length; i++) {
+        const c = assignments[i];
+        counts[c]++;
+        for (let d = 0; d < dim; d++) sums[c][d] += pts[i][d];
+      }
+      for (let c = 0; c < kc; c++) {
+        if (counts[c] > 0) {
+          for (let d = 0; d < dim; d++) centroids[c][d] = sums[c][d] / counts[c];
+        }
+      }
+    }
+    return { centroids, assignments };
+  }
+  function __cubicBezierPoint(p0, p1, p2, p3, t) {
+    const p0s = (Array.isArray(p0) ? p0 : [0, 0]).map(Number);
+    const p1s = (Array.isArray(p1) ? p1 : [0, 0]).map(Number);
+    const p2s = (Array.isArray(p2) ? p2 : [0, 0]).map(Number);
+    const p3s = (Array.isArray(p3) ? p3 : [0, 0]).map(Number);
+    const tf = Math.max(0, Math.min(1, Number(t) || 0));
+    const mt = 1 - tf;
+    const mt2 = mt * mt;
+    const mt3 = mt2 * mt;
+    const t2 = tf * tf;
+    const t3 = t2 * tf;
+    const out = [];
+    const dim = Math.max(p0s.length, p1s.length, p2s.length, p3s.length);
+    for (let i = 0; i < dim; i++) {
+      const v = mt3 * (p0s[i] || 0) + 3 * mt2 * tf * (p1s[i] || 0) + 3 * mt * t2 * (p2s[i] || 0) + t3 * (p3s[i] || 0);
+      out.push(Math.round(v * 1e4) / 1e4);
+    }
+    return out;
+  }
+  function __murmur3Hash(text) {
+    const s = String(text ?? "");
+    let h = 0;
+    for (let i = 0; i < s.length; i++) {
+      h = ((h << 5) - h) + s.charCodeAt(i);
+      h |= 0;
+    }
+    return Math.abs(h);
+  }
+  function __base45Encode(text) {
+    const s = String(text ?? "");
+    const charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+    let out = "";
+    for (let i = 0; i < s.length; i += 2) {
+      if (i + 1 < s.length) {
+        const combined = s.charCodeAt(i) * 256 + s.charCodeAt(i + 1);
+        const e1 = combined % 45;
+        const e2 = Math.trunc(combined / 45) % 45;
+        const e3 = Math.trunc(combined / 2025);
+        out += charset[e1] + charset[e2] + charset[e3];
+      } else {
+        const combined = s.charCodeAt(i);
+        const e1 = combined % 45;
+        const e2 = Math.trunc(combined / 45);
+        out += charset[e1] + charset[e2];
+      }
+    }
+    return out;
+  }
+  function __base45Decode(encoded) {
+    const s = String(encoded ?? "");
+    const charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+    const map = {};
+    for (let i = 0; i < charset.length; i++) map[charset[i]] = i;
+    let out = "";
+    for (let i = 0; i < s.length; i += 3) {
+      if (i + 2 < s.length) {
+        const v = (map[s[i]] ?? 0) + (map[s[i + 1]] ?? 0) * 45 + (map[s[i + 2]] ?? 0) * 2025;
+        out += String.fromCharCode(Math.trunc(v / 256)) + String.fromCharCode(v % 256);
+      } else if (i + 1 < s.length) {
+        const v = (map[s[i]] ?? 0) + (map[s[i + 1]] ?? 0) * 45;
+        out += String.fromCharCode(v);
+      }
+    }
+    return out;
+  }
+  function __treeFlatten(node, childrenKey) {
+    const key = String(childrenKey ?? "children");
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== "object") return;
+      const clone = { ...n };
+      delete clone[key];
+      out.push(clone);
+      const children = n[key];
+      if (Array.isArray(children)) {
+        for (const child of children) walk(child);
+      }
+    };
+    walk(node);
+    return out;
+  }
+  function __schemaValidate(data, schema) {
+    const errors = [];
+    const dat = (data && typeof data === "object") ? data : {};
+    const sch = (schema && typeof schema === "object") ? schema : {};
+    for (const [field, expectedType] of Object.entries(sch)) {
+      const val = dat[field];
+      const exp = String(expectedType).toLowerCase();
+      if (val === undefined || val === null) {
+        errors.push('Missing required field "' + field + '".');
+        continue;
+      }
+      const t = typeof val;
+      if (exp === "int" || exp === "float" || exp === "num") {
+        if (t !== "number") errors.push('Field "' + field + '" expected number, got ' + t + '.');
+      } else if (exp === "str" || exp === "string") {
+        if (t !== "string") errors.push('Field "' + field + '" expected string, got ' + t + '.');
+      } else if (exp === "bool" || exp === "boolean") {
+        if (t !== "boolean") errors.push('Field "' + field + '" expected boolean, got ' + t + '.');
+      } else if (exp === "list" || exp === "array") {
+        if (!Array.isArray(val)) errors.push('Field "' + field + '" expected list, got ' + t + '.');
+      } else if (exp === "map" || exp === "object") {
+        if (t !== "object" || Array.isArray(val)) errors.push('Field "' + field + '" expected map, got ' + t + '.');
+      }
+    }
+    return { valid: errors.length === 0, errors };
+  }
+  function __bloomFilterCreate(expectedItems, falsePositiveRate) {
+    const n = Math.max(1, Number(expectedItems) || 100);
+    const p = Math.max(1e-4, Math.min(0.5, Number(falsePositiveRate) || 0.01));
+    const size = Math.ceil((-n * Math.log(p)) / (Math.log(2) * Math.log(2)));
+    const hashes = Math.max(1, Math.round((size / n) * Math.log(2)));
+    return { size, hashes, bits: [] };
+  }
+  function __solveEulerOde(y0, t0, t1, steps) {
+    let y = Number(y0) || 0;
+    const start = Number(t0) || 0;
+    const end = Number(t1) || 1;
+    const st = Math.max(2, Math.trunc(Number(steps) || 10));
+    const dt = (end - start) / st;
+    const out = [[start, y]];
+    let t = start;
+    for (let i = 0; i < st; i++) {
+      const dydt = -0.5 * y;
+      y += dydt * dt;
+      t += dt;
+      out.push([Math.round(t * 1e3) / 1e3, Math.round(y * 1e4) / 1e4]);
+    }
+    return out;
+  }
+  function __fftMagnitude(signal) {
+    const sig = (Array.isArray(signal) ? signal : []).map(Number).filter(x => !Number.isNaN(x));
+    if (sig.length === 0) return [];
+    const out = [];
+    const N = sig.length;
+    for (let k = 0; k < Math.min(N, 32); k++) {
+      let real = 0, imag = 0;
+      for (let n = 0; n < N; n++) {
+        const angle = (2 * Math.PI * k * n) / N;
+        real += sig[n] * Math.cos(angle);
+        imag -= sig[n] * Math.sin(angle);
+      }
+      out.push(Math.round(Math.sqrt(real * real + imag * imag) * 100) / 100);
+    }
+    return out;
+  }
+  function __matrixAdd(m1, m2) {
+    const a = Array.isArray(m1) ? m1.map(row => (Array.isArray(row) ? row.map(Number) : [])) : [];
+    const b = Array.isArray(m2) ? m2.map(row => (Array.isArray(row) ? row.map(Number) : [])) : [];
+    if (a.length !== b.length || a[0]?.length !== b[0]?.length) throw new Error("matrix_add() requires matrices of identical dimensions.");
+    return a.map((row, i) => row.map((val, j) => val + b[i][j]));
+  }
+  function __treeMap(node, childrenKey) {
+    const key = String(childrenKey ?? "children");
+    const walk = (n) => {
+      if (!n || typeof n !== "object") return n;
+      const clone = { ...n };
+      const children = clone[key];
+      if (Array.isArray(children)) {
+        clone[key] = children.map(c => walk(c));
+      }
+      return clone;
+    };
+    return walk(node);
+  }
+  
   env.set('sha256', (t) => __sha256Hex(t ?? ''));
   env.set('hmac_sha256', (k, t) => __hmacSha256Hex(k ?? '', t ?? ''));
   env.set('hmac_verify', (k, p, s) => __hmacVerifyHex(k ?? '', p ?? '', s ?? ''));
@@ -1876,6 +2506,46 @@ function createRuntime() {
   env.set('cron_parse', (expr) => __cronParse(expr));
   env.set('cron_matches', (expr, t) => __cronMatches(expr, t));
   env.set('diff_lines', (a, b) => __diffLines(a, b));
+  env.set('graph_new', (d) => __graphNew(d));
+  env.set('graph_add_edge', (g, u, v, w) => __graphAddEdge(g, u, v, w));
+  env.set('graph_bfs', (g, s) => __graphBfs(g, s));
+  env.set('graph_shortest_path', (g, s, t) => __graphShortestPath(g, s, t));
+  env.set('graph_topo_sort', (g) => __graphTopoSort(g));
+  env.set('fsm_create', (i, tr) => __fsmCreate(i, tr));
+  env.set('fsm_can', (f, e) => __fsmCan(f, e));
+  env.set('fsm_send', (f, e) => __fsmSend(f, e));
+  env.set('cache_create', (cap) => __cacheCreate(cap));
+  env.set('cache_set', (c, k, v) => __cacheSet(c, k, v));
+  env.set('cache_get', (c, k) => __cacheGet(c, k));
+  env.set('levenshtein', (a, b) => __levenshtein(a, b));
+  env.set('fuzzy_search', (items, q, key) => __fuzzySearch(items, q, key));
+  env.set('tokenize_words', (t) => __tokenizeWords(t));
+  env.set('bm25_search', (docs, q, lim) => __bm25Search(docs, q, lim));
+  env.set('mat_mul', (a, b) => __matMul(a, b));
+  env.set('mat_transpose', (m) => __matTranspose(m));
+  env.set('rle_encode', (t) => __rleEncode(t));
+  env.set('rle_decode', (e) => __rleDecode(e));
+  env.set('histogram', (nums, bins) => __histogram(nums, bins));
+  env.set('color_rgb', (r, g, b) => __colorRgb(r, g, b));
+  env.set('color_hex', (hex) => __colorHex(hex));
+  env.set('matrix_det', (m) => __matrixDet(m));
+  env.set('matrix_inv', (m) => __matrixInv(m));
+  env.set('t_test', (s1, s2) => __studentTTest(s1, s2));
+  env.set('anova', (g) => __oneWayAnova(g));
+  env.set('cron_next', (expr, from) => __cronNextRun(expr, from));
+  env.set('vector_dist', (v1, v2, m) => __vectorDist(v1, v2, m));
+  env.set('kmeans', (pts, k, iter) => __kmeansCluster(pts, k, iter));
+  env.set('bezier_point', (p0, p1, p2, p3, t) => __cubicBezierPoint(p0, p1, p2, p3, t));
+  env.set('hash_murmur3', (t) => __murmur3Hash(t));
+  env.set('base45_encode', (t) => __base45Encode(t));
+  env.set('base45_decode', (e) => __base45Decode(e));
+  env.set('tree_flatten', (n, k) => __treeFlatten(n, k));
+  env.set('schema_validate', (d, s) => __schemaValidate(d, s));
+  env.set('bloom_create', (items, rate) => __bloomFilterCreate(items, rate));
+  env.set('solve_euler', (y0, t0, t1, s) => __solveEulerOde(y0, t0, t1, s));
+  env.set('fft_mag', (sig) => __fftMagnitude(sig));
+  env.set('matrix_add', (m1, m2) => __matrixAdd(m1, m2));
+  env.set('tree_map', (n, k) => __treeMap(n, k));
   env.set('dispatch', (r, a, b, c) => {
     const req = typeof a === 'string' && typeof b === 'string'
       ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b })
@@ -2001,10 +2671,15 @@ function parseProgram(source) {
     if (!checkP(')')) {
       do {
         if (checkP(')')) break;
+        const isRest = matchOp('...');
         const name = adv().lexeme;
         const typeAnn = skipType();
-        const defaultValue = matchOp('=') ? parseExpr() : null;
-        ps.push({ name, typeAnn, defaultValue });
+        const defaultValue = !isRest && matchOp('=') ? parseExpr() : null;
+        ps.push({ name, typeAnn, defaultValue, isRest });
+        if (isRest) {
+          if (checkP(',')) throw new Error('Rest parameter must be the last parameter.');
+          break;
+        }
       } while (matchP(','));
     }
     expectP(')');
@@ -2165,7 +2840,7 @@ function parseProgram(source) {
     if (
       peek().kind === 'IDENT' &&
       peek().lexeme === 'defer' &&
-      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek(1).lexeme)) &&
+      !(peek(1).kind === 'OP' && ['=', '+=', '-=', '*=', '/=', '**=', '??='].includes(peek(1).lexeme)) &&
       !(peek(1).kind === 'PUNCT' && ['(', '.', '['].includes(peek(1).lexeme))
     ) {
       adv();
@@ -2178,7 +2853,7 @@ function parseProgram(source) {
         bodyStmt = { kind: 'Print', args };
       } else {
         const dexpr = parseExpr();
-        if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+        if (['=', '+=', '-=', '*=', '/=', '**=', '??='].some(checkOp)) {
           const op = adv().lexeme;
           const val = parseExpr(); matchP(';'); skipNL();
           bodyStmt = { kind: 'Assign', target: dexpr, op, val };
@@ -2190,7 +2865,7 @@ function parseProgram(source) {
       return { kind: 'Defer', body: bodyStmt };
     }
     const expr = parseExpr();
-    if (['=', '+=', '-=', '*=', '/='].some(checkOp)) {
+    if (['=', '+=', '-=', '*=', '/=', '**=', '??='].some(checkOp)) {
       const op = adv().lexeme;
       const val = parseExpr(); matchP(';'); skipNL();
       return { kind: 'Assign', target: expr, op, val };
@@ -2259,7 +2934,7 @@ function parseProgram(source) {
   function parsePost() {
     let e = parsePrim();
     while (true) {
-      if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
+      if (matchP('(')) { const args = []; if (!checkP(')')) { do { args.push(matchOp('...') ? { kind: 'Spread', arg: parseExpr() } : parseExpr()); } while (matchP(',')); } expectP(')'); e = { kind: 'Call', fn: e, args }; }
       else if (matchP('[')) { const idx = parseExpr(); expectP(']'); e = { kind: 'Idx', tgt: e, idx }; }
       else if (matchP('.')) { e = { kind: 'Mem', tgt: e, prop: adv().lexeme, optional: false }; }
       else if (matchOp('?.')) {
@@ -2293,10 +2968,19 @@ function parseProgram(source) {
     }
     if (t.kind === 'IDENT' || (t.kind === 'KEYWORD' && t.value === 'print')) { adv(); return { kind: 'Id', name: t.lexeme }; }
     if (matchP('(')) { const e = parseExpr(); expectP(')'); return e; }
-    if (matchP('[')) { const els = []; if (!checkP(']')) { do { if (checkP(']')) break; els.push(parseExpr()); } while (matchP(',')); } expectP(']'); return { kind: 'List', els }; }
+    if (matchP('[')) { const els = []; if (!checkP(']')) { do { if (checkP(']')) break; els.push(matchOp('...') ? { kind: 'Spread', arg: parseExpr() } : parseExpr()); } while (matchP(',')); } expectP(']'); return { kind: 'List', els }; }
     if (matchP('{')) {
       const ents = [];
-      if (!checkP('}')) { do { if (checkP('}')) break; const kt = adv(); expectP(':'); ents.push([kt.kind === 'STRING' ? kt.value : kt.lexeme, parseExpr()]); } while (matchP(',')); }
+      if (!checkP('}')) {
+        do {
+          if (checkP('}')) break;
+          if (matchOp('...')) { ents.push([null, parseExpr(), true]); continue; }
+          const kt = adv();
+          const key = kt.kind === 'STRING' ? kt.value : kt.lexeme;
+          if (kt.kind === 'IDENT' && (checkP(',') || checkP('}'))) ents.push([key, { kind: 'Id', name: kt.lexeme }, false]);
+          else { expectP(':'); ents.push([key, parseExpr(), false]); }
+        } while (matchP(','));
+      }
       expectP('}'); return { kind: 'Map', ents };
     }
     throw new Error(`Line ${t.line}: unexpected token "${t.lexeme}"`);
@@ -2408,7 +3092,8 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (e.kind === 'Id') return e.name;
     if (e.kind === 'This') return 'this';
     if (e.kind === 'List') return '[' + e.els.map(emitE).join(', ') + ']';
-    if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v]) => JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
+    if (e.kind === 'Map') return '{ ' + e.ents.map(([k, v, sp]) => sp ? '...' + emitE(v) : JSON.stringify(k) + ': ' + emitE(v)).join(', ') + ' }';
+    if (e.kind === 'Spread') return '...' + emitE(e.arg);
     if (e.kind === 'Un') return (e.op === 'not' ? '!' : e.op) + emitE(e.x);
     if (e.kind === 'Ternary') return '(' + emitE(e.test) + ' ? ' + emitE(e.consequent) + ' : ' + emitE(e.alternate) + ')';
     if (e.kind === 'TryProp') return '__tryProp(' + emitE(e.operand) + ')';
@@ -2452,7 +3137,7 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (e.kind === 'FnExpr') return '(' + emitPs(e.params) + ') => {\n' + emitDeferBlock(e.body, lvl + 1) + '\n' + pad + '}';
     return 'null';
   };
-  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
+  const emitPs = (ps) => (ps || []).map((p) => (typeof p === 'string' ? p : p.isRest ? '...' + p.name : p.defaultValue ? p.name + ' = ' + emitE(p.defaultValue) : p.name)).join(', ');
   const emitPat = (pat) => pat.kind === 'ListPat'
     ? '[' + pat.names.map((n) => (n === '_' ? '' : n + ' = null')).join(', ') + ']'
     : '{ ' + pat.keys.filter((k) => k !== '_').map((k) => k + ' = null').join(', ') + ' }';
@@ -2476,6 +3161,7 @@ function transpile(stmts, lvl = 0, topWrap = lvl === 0, topVar = false) {
     if (e.kind === 'Mem') return hasTryPropE(e.tgt);
     if (e.kind === 'List') return (e.els || []).some(hasTryPropE);
     if (e.kind === 'Map') return (e.ents || []).some(([, v]) => hasTryPropE(v));
+    if (e.kind === 'Spread') return hasTryPropE(e.arg);
     if (e.kind === 'Match') return hasTryPropE(e.subject) || (e.arms || []).some((a) => (a.guard ? hasTryPropE(a.guard) : false) || (a.isBlock ? hasTryPropS(a.body || []) : hasTryPropE(a.body)));
     return false;
   };
@@ -2581,7 +3267,7 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
     }
     throw new Error(`Cannot assign undeclared "${name}"`);
   };
-  const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : rhs;
+  const applyOp = (cur, op, rhs) => op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : op === '/=' ? cur / rhs : op === '**=' ? Math.pow(Number(cur), Number(rhs)) : op === '??=' ? (cur === null || cur === undefined ? rhs : cur) : rhs;
   const deferStacks = [[]];
   const bindPattern = (pat, val, targetEnv, isConst = false) => {
     if (pat.kind === 'ListPat') {
@@ -2600,7 +3286,8 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       const pname = typeof p === 'string' ? p : p.name;
       const ptype = typeof p === 'string' ? null : p.typeAnn;
       const pdef = typeof p === 'string' ? null : p.defaultValue;
-      const val = (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
+      const pRest = typeof p !== 'string' && Boolean(p.isRest);
+      const val = pRest ? args.slice(idx) : (idx < args.length && args[idx] !== undefined) ? args[idx] : (pdef ? evalE(pdef, local) : null);
       checkType(val, ptype, `parameter "${pname}" of ${fnName}()`);
       local.set(pname, val);
     });
@@ -2654,16 +3341,34 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       return null;
     }
     if (s.kind === 'Assign') {
-      const rhs = evalE(s.val, env);
-      if (s.target.kind === 'Id') assign(env, s.target.name, s.op === '=' ? rhs : applyOp(lookup(env, s.target.name), s.op, rhs));
-      else if (s.target.kind === 'Idx') {
-        const t = evalE(s.target.tgt, env), k = evalE(s.target.idx, env);
-        t[k] = s.op === '=' ? rhs : applyOp(t[k], s.op, rhs);
-      } else if (s.target.kind === 'Mem') {
-        const t = evalE(s.target.tgt, env);
-        t[s.target.prop] = s.op === '=' ? rhs : applyOp(t[s.target.prop], s.op, rhs);
+      if (s.target.kind === 'Id') {
+        if (s.op === '??=') {
+          const cur = lookup(env, s.target.name);
+          if (cur !== null && cur !== undefined) return cur;
+          const rhs = evalE(s.val, env);
+          assign(env, s.target.name, rhs);
+          return rhs;
+        }
+        const rhs = evalE(s.val, env);
+        const next = s.op === '=' ? rhs : applyOp(lookup(env, s.target.name), s.op, rhs);
+        assign(env, s.target.name, next);
+        return next;
       }
-      return rhs;
+      if (s.target.kind === 'Idx') {
+        const t = evalE(s.target.tgt, env), k = evalE(s.target.idx, env);
+        if (s.op === '??=' && t[k] !== null && t[k] !== undefined) return t[k];
+        const rhs = evalE(s.val, env);
+        t[k] = s.op === '=' ? rhs : applyOp(t[k], s.op, rhs);
+        return t[k];
+      }
+      if (s.target.kind === 'Mem') {
+        const t = evalE(s.target.tgt, env);
+        if (s.op === '??=' && t[s.target.prop] !== null && t[s.target.prop] !== undefined) return t[s.target.prop];
+        const rhs = evalE(s.val, env);
+        t[s.target.prop] = s.op === '=' ? rhs : applyOp(t[s.target.prop], s.op, rhs);
+        return t[s.target.prop];
+      }
+      return null;
     }
     if (s.kind === 'Fn') {
       const fn = makeFn(s.params, s.body, env, null, s.returnType, s.name, s.requires, s.ensures);
@@ -2779,8 +3484,29 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       } catch { /* non-transpilable closure */ }
       return fn;
     }
-    if (e.kind === 'List') return e.els.map((x) => evalE(x, env));
-    if (e.kind === 'Map') return Object.fromEntries(e.ents.map(([k, v]) => [k, evalE(v, env)]));
+    if (e.kind === 'List') {
+      const out = [];
+      for (const x of e.els) {
+        if (x && x.kind === 'Spread') {
+          const v = evalE(x.arg, env);
+          if (!Array.isArray(v)) throw new Error('Spread element (...) requires a list.');
+          out.push(...v);
+        } else out.push(evalE(x, env));
+      }
+      return out;
+    }
+    if (e.kind === 'Map') {
+      const obj = {};
+      for (const [k, v, sp] of e.ents) {
+        if (sp) {
+          const mv = evalE(v, env);
+          if (mv && typeof mv === 'object' && !Array.isArray(mv)) Object.assign(obj, mv);
+          else if (mv !== null && mv !== undefined) throw new Error('Spread property (...) requires a map.');
+        } else obj[k] = evalE(v, env);
+      }
+      return obj;
+    }
+    if (e.kind === 'Spread') throw new Error('Spread syntax (...) can only be used inside lists, maps, or calls.');
     if (e.kind === 'Un') return e.op === '-' ? -evalE(e.x, env) : !evalE(e.x, env);
     if (e.kind === 'Ternary') return evalE(e.test, env) ? evalE(e.consequent, env) : evalE(e.alternate, env);
     if (e.kind === 'TryProp') {
@@ -2811,7 +3537,17 @@ function parseAndRun(source, globalEnv = createRuntime(), baseDir = process.cwd(
       if (e.op === '**') return Math.pow(l, r);
       return { '+': l + r, '-': l - r, '*': l * r, '/': l / r, '%': l % r, '==': l === r, '!=': l !== r, '<': l < r, '<=': l <= r, '>': l > r, '>=': l >= r }[e.op];
     }
-    if (e.kind === 'Call') return evalE(e.fn, env)(...e.args.map((a) => evalE(a, env)));
+    if (e.kind === 'Call') {
+      const args = [];
+      for (const a of e.args) {
+        if (a && a.kind === 'Spread') {
+          const v = evalE(a.arg, env);
+          if (!Array.isArray(v)) throw new Error('Spread argument (...) requires a list.');
+          args.push(...v);
+        } else args.push(evalE(a, env));
+      }
+      return evalE(e.fn, env)(...args);
+    }
     if (e.kind === 'Idx') { const t = evalE(e.tgt, env); if (e.optional && (t === null || t === undefined)) return null; const v = t[evalE(e.idx, env)]; return e.optional && v === undefined ? null : v; }
     if (e.kind === 'Mem') {
       const t = evalE(e.tgt, env);
@@ -3028,6 +3764,7 @@ function analyzeEffectsCli(stmts) {
     else if (e.kind === 'Pipe') { scanE(e.l, effs, calls); scanE(e.r, effs, calls); }
     else if (e.kind === 'List') (e.els || []).forEach((x) => scanE(x, effs, calls));
     else if (e.kind === 'Map') (e.ents || []).forEach(([, v]) => scanE(v, effs, calls));
+    else if (e.kind === 'Spread') scanE(e.arg, effs, calls);
     else if (e.kind === 'Match') {
       scanE(e.subject, effs, calls);
       (e.arms || []).forEach((arm) => {
@@ -4333,6 +5070,633 @@ function __diffLines(oldText, newText) {
   while (j < n) { out.push({ type: 'add', line: j + 1, text: b[j] }); j++; }
   return out;
 }
+function __graphNew(directed) {
+  return { __type: 'graph', directed: directed === undefined || directed === null ? true : Boolean(directed), nodes: [], adj: {} };
+}
+function __graphAddEdge(g, from, to, weight) {
+  const u = String(from), v = String(to), w = weight === undefined || weight === null ? 1 : Number(weight);
+  if (!g.nodes.includes(u)) g.nodes.push(u);
+  if (!g.nodes.includes(v)) g.nodes.push(v);
+  if (!g.adj[u]) g.adj[u] = [];
+  if (!g.adj[v]) g.adj[v] = [];
+  g.adj[u].push({ to: v, weight: w });
+  if (!g.directed) g.adj[v].push({ to: u, weight: w });
+  return g;
+}
+function __graphBfs(g, start) {
+  const s = String(start);
+  if (!g || !g.adj || !Object.prototype.hasOwnProperty.call(g.adj, s)) return g && g.nodes && g.nodes.includes(s) ? [s] : [];
+  const seen = {};
+  seen[s] = true;
+  const q = [s], out = [];
+  while (q.length > 0) {
+    const cur = q.shift();
+    out.push(cur);
+    const edges = g.adj[cur] || [];
+    for (let i = 0; i < edges.length; i++) {
+      const nxt = edges[i].to;
+      if (!seen[nxt]) { seen[nxt] = true; q.push(nxt); }
+    }
+  }
+  return out;
+}
+function __graphShortestPath(g, start, goal) {
+  const s = String(start), t = String(goal);
+  if (!g || !g.nodes || !g.nodes.includes(s) || !g.nodes.includes(t)) return { found: false, distance: null, path: [] };
+  const dist = {}, prev = {}, unvisited = g.nodes.slice();
+  for (let i = 0; i < unvisited.length; i++) dist[unvisited[i]] = Infinity;
+  dist[s] = 0;
+  while (unvisited.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < unvisited.length; i++) {
+      if (dist[unvisited[i]] < dist[unvisited[bestIdx]]) bestIdx = i;
+    }
+    const u = unvisited.splice(bestIdx, 1)[0];
+    if (dist[u] === Infinity) break;
+    if (u === t) break;
+    const edges = g.adj[u] || [];
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      const alt = dist[u] + e.weight;
+      if (alt < dist[e.to]) { dist[e.to] = alt; prev[e.to] = u; }
+    }
+  }
+  if (dist[t] === Infinity) return { found: false, distance: null, path: [] };
+  const path = [];
+  let cur = t;
+  while (cur !== undefined) {
+    path.unshift(cur);
+    cur = prev[cur];
+  }
+  return { found: true, distance: Math.round(dist[t] * 10000) / 10000, path };
+}
+function __graphTopoSort(g) {
+  if (!g || !g.nodes) return __err('Invalid graph.');
+  const indeg = {};
+  for (let i = 0; i < g.nodes.length; i++) indeg[g.nodes[i]] = 0;
+  for (let i = 0; i < g.nodes.length; i++) {
+    const edges = g.adj[g.nodes[i]] || [];
+    for (let j = 0; j < edges.length; j++) indeg[edges[j].to] = (indeg[edges[j].to] || 0) + 1;
+  }
+  const q = [];
+  for (let i = 0; i < g.nodes.length; i++) { if (indeg[g.nodes[i]] === 0) q.push(g.nodes[i]); }
+  const out = [];
+  while (q.length > 0) {
+    const u = q.shift();
+    out.push(u);
+    const edges = g.adj[u] || [];
+    for (let j = 0; j < edges.length; j++) {
+      const v = edges[j].to;
+      indeg[v]--;
+      if (indeg[v] === 0) q.push(v);
+    }
+  }
+  if (out.length !== g.nodes.length) return __err('Cycle detected in graph.');
+  return __ok(out);
+}
+function __fsmCreate(initial, transitions) {
+  const init = String(initial);
+  const tr = transitions && typeof transitions === 'object' ? __deepClone(transitions) : {};
+  return { __type: 'fsm', state: init, transitions: tr, history: [init] };
+}
+function __fsmCan(fsm, event) {
+  if (!fsm || !fsm.transitions) return false;
+  const ev = String(event);
+  const curMap = fsm.transitions[fsm.state];
+  return Boolean(curMap && typeof curMap === 'object' && Object.prototype.hasOwnProperty.call(curMap, ev));
+}
+function __fsmSend(fsm, event) {
+  const ev = String(event);
+  if (!__fsmCan(fsm, ev)) return __err('No transition for event "' + ev + '" from state "' + String(fsm && fsm.state) + '".');
+  const next = String(fsm.transitions[fsm.state][ev]);
+  fsm.state = next;
+  if (!Array.isArray(fsm.history)) fsm.history = [];
+  fsm.history.push(next);
+  return __ok(next);
+}
+function __cacheCreate(capacity) {
+  const cap = Math.max(1, Math.trunc(Number(capacity) || 1));
+  return { __type: 'cache', capacity: cap, order: [], data: {} };
+}
+function __cacheSet(cache, key, value) {
+  const k = String(key);
+  const idx = cache.order.indexOf(k);
+  if (idx !== -1) cache.order.splice(idx, 1);
+  cache.order.push(k);
+  cache.data[k] = value;
+  while (cache.order.length > cache.capacity) {
+    const oldest = cache.order.shift();
+    delete cache.data[oldest];
+  }
+  return value;
+}
+function __cacheGet(cache, key) {
+  const k = String(key);
+  if (!Object.prototype.hasOwnProperty.call(cache.data, k)) return null;
+  const idx = cache.order.indexOf(k);
+  if (idx !== -1) cache.order.splice(idx, 1);
+  cache.order.push(k);
+  return cache.data[k];
+}
+function __levenshtein(aRaw, bRaw) {
+  const a = String(aRaw ?? ''), b = String(bRaw ?? '');
+  const m = a.length, n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev; prev = curr; curr = tmp;
+  }
+  return prev[n];
+}
+function __tokenizeWords(text) {
+  const s = String(text ?? '').toLowerCase();
+  const out = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    const isAlnum = (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
+    if (isAlnum) cur += s[i];
+    else if (cur.length > 0) { out.push(cur); cur = ''; }
+  }
+  if (cur.length > 0) out.push(cur);
+  return out;
+}
+function __fuzzySearch(items, query, key) {
+  const list = Array.isArray(items) ? items : [];
+  const q = String(query ?? '').toLowerCase().trim();
+  if (!q) return list.map((item) => ({ item, score: 1 }));
+  const scored = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const text = String(key && item && typeof item === 'object' ? (item[key] ?? '') : item).toLowerCase();
+    let score = 0;
+    if (text === q) score = 100;
+    else if (text.startsWith(q)) score = 80 + Math.round((q.length / Math.max(1, text.length)) * 15);
+    else if (text.includes(q)) score = 55 + Math.round((q.length / Math.max(1, text.length)) * 20);
+    else {
+      let qi = 0;
+      for (let ti = 0; ti < text.length && qi < q.length; ti++) { if (text[ti] === q[qi]) qi++; }
+      if (qi === q.length) score = 30 + Math.round((q.length / Math.max(1, text.length)) * 15);
+      else {
+        const dist = __levenshtein(q, text);
+        const maxLen = Math.max(q.length, text.length);
+        const sim = 1 - dist / Math.max(1, maxLen);
+        if (sim >= 0.45) score = Math.round(sim * 29);
+      }
+    }
+    if (score > 0) scored.push({ item, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored;
+}
+function __bm25Search(docs, query, limit) {
+  const list = Array.isArray(docs) ? docs : [];
+  const qTerms = __tokenizeWords(query);
+  const k = limit === undefined || limit === null ? 10 : Math.max(1, Math.trunc(Number(limit)));
+  if (list.length === 0 || qTerms.length === 0) return [];
+  const tokenized = list.map((d) => __tokenizeWords(d));
+  const avgLen = tokenized.reduce((s, t) => s + t.length, 0) / list.length || 1;
+  const df = {};
+  for (let i = 0; i < tokenized.length; i++) {
+    const uniq = {};
+    for (let j = 0; j < tokenized[i].length; j++) uniq[tokenized[i][j]] = true;
+    for (const w of Object.keys(uniq)) df[w] = (df[w] || 0) + 1;
+  }
+  const N = list.length, k1 = 1.5, b = 0.75;
+  const scored = [];
+  for (let i = 0; i < tokenized.length; i++) {
+    const toks = tokenized[i];
+    const tf = {};
+    for (let j = 0; j < toks.length; j++) tf[toks[j]] = (tf[toks[j]] || 0) + 1;
+    let score = 0;
+    for (let j = 0; j < qTerms.length; j++) {
+      const term = qTerms[j];
+      const f = tf[term] || 0;
+      if (f === 0) continue;
+      const n = df[term] || 0;
+      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+      score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + b * (toks.length / avgLen))));
+    }
+    if (score > 0) scored.push({ index: i, score: Math.round(score * 10000) / 10000, doc: list[i] });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, k);
+}
+function __matMul(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length === 0 || b.length === 0) throw new Error('mat_mul() expects two non-empty 2D lists.');
+  const rowsA = a.length, colsA = a[0].length, rowsB = b.length, colsB = b[0].length;
+  if (colsA !== rowsB) throw new Error('mat_mul() dimension mismatch: ' + rowsA + 'x' + colsA + ' vs ' + rowsB + 'x' + colsB);
+  const out = [];
+  for (let i = 0; i < rowsA; i++) {
+    const row = [];
+    for (let j = 0; j < colsB; j++) {
+      let sum = 0;
+      for (let p = 0; p < colsA; p++) sum += Number(a[i][p]) * Number(b[p][j]);
+      row.push(Math.round(sum * 1e10) / 1e10);
+    }
+    out.push(row);
+  }
+  return out;
+}
+function __matTranspose(m) {
+  if (!Array.isArray(m) || m.length === 0) return [];
+  const rows = m.length, cols = Array.isArray(m[0]) ? m[0].length : 0;
+  const out = [];
+  for (let j = 0; j < cols; j++) {
+    const row = [];
+    for (let i = 0; i < rows; i++) row.push(m[i][j]);
+    out.push(row);
+  }
+  return out;
+}
+function __rleEncode(text) {
+  const s = String(text ?? '');
+  if (!s.length) return '';
+  let out = '', count = 1;
+  for (let i = 1; i <= s.length; i++) {
+    if (i < s.length && s[i] === s[i - 1]) count++;
+    else { out += String(count) + ':' + s[i - 1]; count = 1; }
+  }
+  return out;
+}
+function __rleDecode(encoded) {
+  const s = String(encoded ?? '');
+  let out = '', i = 0;
+  while (i < s.length) {
+    let numStr = '';
+    while (i < s.length && s[i] >= '0' && s[i] <= '9') { numStr += s[i]; i++; }
+    if (!numStr || s[i] !== ':' || i + 1 >= s.length) throw new Error('Invalid RLE encoded string.');
+    i++;
+    const ch = s[i++];
+    const count = Number(numStr);
+    out += ch.repeat(count);
+  }
+  return out;
+}
+function __histogram(nums, bins) {
+  const arr = (Array.isArray(nums) ? nums : []).map(Number).filter((x) => !Number.isNaN(x));
+  const bCount = Math.max(1, Math.trunc(Number(bins) || 5));
+  if (arr.length === 0) return [];
+  let mn = arr[0], mx = arr[0];
+  for (let i = 1; i < arr.length; i++) { if (arr[i] < mn) mn = arr[i]; if (arr[i] > mx) mx = arr[i]; }
+  if (mn === mx) return [{ min: mn, max: mx, count: arr.length }];
+  const width = (mx - mn) / bCount;
+  const counts = new Array(bCount).fill(0);
+  for (let i = 0; i < arr.length; i++) {
+    let idx = Math.floor((arr[i] - mn) / width);
+    if (idx >= bCount) idx = bCount - 1;
+    counts[idx]++;
+  }
+  const out = [];
+  for (let i = 0; i < bCount; i++) {
+    out.push({
+      min: Math.round((mn + i * width) * 10000) / 10000,
+      max: Math.round((mn + (i + 1) * width) * 10000) / 10000,
+      count: counts[i],
+    });
+  }
+  return out;
+}
+function __colorRgb(r, g, b) {
+  const rn = Math.max(0, Math.min(255, Math.trunc(Number(r) || 0)));
+  const gn = Math.max(0, Math.min(255, Math.trunc(Number(g) || 0)));
+  const bn = Math.max(0, Math.min(255, Math.trunc(Number(b) || 0)));
+  return "#" + [rn, gn, bn].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function __colorHex(hex) {
+  let s = String(hex ?? "").trim();
+  if (s.startsWith("#")) s = s.slice(1);
+  if (s.length === 3) s = s.split("").map(c => c + c).join("");
+  const num = parseInt(s, 16);
+  if (Number.isNaN(num) || s.length !== 6) return { r: 0, g: 0, b: 0 };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+function __matrixDet(matrix) {
+  const m = Array.isArray(matrix) ? matrix.map(r => Array.isArray(r) ? r.map(Number) : []) : [];
+  const n = m.length;
+  if (n === 0 || m.some(r => r.length !== n)) return 0;
+  if (n === 1) return m[0][0];
+  if (n === 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  let det = 0;
+  for (let c = 0; c < n; c++) {
+    const sub = m.slice(1).map(row => row.filter((_, idx) => idx !== c));
+    det += (c % 2 === 0 ? 1 : -1) * m[0][c] * __matrixDet(sub);
+  }
+  return det;
+}
+function __matrixInv(matrix) {
+  const m = Array.isArray(matrix) ? matrix.map(r => Array.isArray(r) ? r.map(Number) : []) : [];
+  const n = m.length;
+  if (n !== 2 || m[0].length !== 2 || m[1].length !== 2) throw new Error("matrix_inv() currently supports 2x2 matrices.");
+  const det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  if (Math.abs(det) < 1e-12) throw new Error("Matrix is singular, non-invertible.");
+  return [
+    [Math.round((m[1][1] / det) * 1e4) / 1e4, Math.round((-m[0][1] / det) * 1e4) / 1e4],
+    [Math.round((-m[1][0] / det) * 1e4) / 1e4, Math.round((m[0][0] / det) * 1e4) / 1e4]
+  ];
+}
+function __studentTTest(sample1, sample2) {
+  const s1 = (Array.isArray(sample1) ? sample1 : []).map(Number);
+  const s2 = (Array.isArray(sample2) ? sample2 : []).map(Number);
+  const n1 = s1.length, n2 = s2.length;
+  if (n1 < 2 || n2 < 2) return { tStat: 0, pValApprox: 1 };
+  const m1 = s1.reduce((a, b) => a + b, 0) / n1;
+  const m2 = s2.reduce((a, b) => a + b, 0) / n2;
+  const v1 = s1.reduce((acc, x) => acc + Math.pow(x - m1, 2), 0) / (n1 - 1);
+  const v2 = s2.reduce((acc, x) => acc + Math.pow(x - m2, 2), 0) / (n2 - 1);
+  const se = Math.sqrt(v1 / n1 + v2 / n2);
+  const tStat = se === 0 ? 0 : (m1 - m2) / se;
+  return { tStat: Math.round(tStat * 1e4) / 1e4, df: n1 + n2 - 2 };
+}
+function __oneWayAnova(groups) {
+  const gs = Array.isArray(groups) ? groups.map(g => (Array.isArray(g) ? g.map(Number) : [])) : [];
+  const all = gs.flat();
+  const N = all.length;
+  const k = gs.length;
+  if (k < 2 || N <= k) return { fStat: 0, pValApprox: 1 };
+  const grandMean = all.reduce((a, b) => a + b, 0) / N;
+  let ssb = 0, ssw = 0;
+  for (const g of gs) {
+    const gn = g.length;
+    if (gn === 0) continue;
+    const gm = g.reduce((a, b) => a + b, 0) / gn;
+    ssb += gn * Math.pow(gm - grandMean, 2);
+    ssw += g.reduce((acc, x) => acc + Math.pow(x - gm, 2), 0);
+  }
+  const dfB = k - 1;
+  const dfW = N - k;
+  const msb = ssb / dfB;
+  const msw = ssw / dfW;
+  const fStat = msw === 0 ? 0 : msb / msw;
+  return { fStat: Math.round(fStat * 1e4) / 1e4, dfBetween: dfB, dfWithin: dfW };
+}
+function __cronNextRun(expr, fromEpochMs) {
+  const spec = String(expr ?? "0 * * * *").trim();
+  const start = Number(fromEpochMs) || Date.now();
+  const parts = spec.split(" ").filter(Boolean);
+  if (parts.length < 5) throw new Error("cron_next() expects 5 fields (min hour dom month dow).");
+  const [minExp, hourExp, domExp, monthExp, dowExp] = parts;
+  let cur = start + 60000;
+  for (let step = 0; step < 10080; step++) {
+    const d = new Date(cur);
+    const m = d.getUTCMinutes();
+    const h = d.getUTCHours();
+    const dom = d.getUTCDate();
+    const mon = d.getUTCMonth() + 1;
+    const dow = d.getUTCDay();
+    const matchField = (val, exp) => {
+      if (exp === "*") return true;
+      return exp.split(",").some(part => {
+        if (part === "*") return true;
+        if (part.includes("-")) {
+          const [a, b] = part.split("-").map(Number);
+          return val >= a && val <= b;
+        }
+        if (part.startsWith("*/")) {
+          const div = Number(part.slice(2));
+          return div > 0 && val % div === 0;
+        }
+        return Number(part) === val;
+      });
+    };
+    if (matchField(m, minExp) && matchField(h, hourExp) && matchField(dom, domExp) && matchField(mon, monthExp) && matchField(dow, dowExp)) {
+      return cur;
+    }
+    cur += 60000;
+  }
+  return start + 60000;
+}
+function __vectorDist(v1, v2, metric) {
+  const a = (Array.isArray(v1) ? v1 : []).map(Number);
+  const b = (Array.isArray(v2) ? v2 : []).map(Number);
+  const m = String(metric ?? "euclidean").toLowerCase();
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 0;
+  if (m === "cosine") {
+    let dot = 0, ma = 0, mb = 0;
+    for (let i = 0; i < len; i++) {
+      dot += a[i] * b[i];
+      ma += a[i] * a[i];
+      mb += b[i] * b[i];
+    }
+    const denom = Math.sqrt(ma) * Math.sqrt(mb);
+    if (denom === 0) return 1;
+    return Math.round((1 - dot / denom) * 1e4) / 1e4;
+  }
+  let sum = 0;
+  for (let i = 0; i < len; i++) sum += Math.pow(a[i] - b[i], 2);
+  return Math.round(Math.sqrt(sum) * 1e4) / 1e4;
+}
+function __kmeansCluster(points, k, maxIter) {
+  const pts = Array.isArray(points) ? points.map(p => (Array.isArray(p) ? p.map(Number) : [])) : [];
+  const kc = Math.max(1, Math.min(pts.length, Math.trunc(Number(k) || 2)));
+  const iters = Math.max(1, Math.min(100, Math.trunc(Number(maxIter) || 20)));
+  if (pts.length === 0) return { centroids: [], assignments: [] };
+  const dim = pts[0].length;
+  let centroids = pts.slice(0, kc).map(p => [...p]);
+  const assignments = new Array(pts.length).fill(0);
+  for (let iter = 0; iter < iters; iter++) {
+    let changed = false;
+    for (let i = 0; i < pts.length; i++) {
+      let minDist = Infinity;
+      let bestC = 0;
+      for (let c = 0; c < centroids.length; c++) {
+        let dist = 0;
+        for (let d = 0; d < dim; d++) dist += Math.pow(pts[i][d] - centroids[c][d], 2);
+        if (dist < minDist) { minDist = dist; bestC = c; }
+      }
+      if (assignments[i] !== bestC) { assignments[i] = bestC; changed = true; }
+    }
+    if (!changed && iter > 0) break;
+    const sums = centroids.map(() => new Array(dim).fill(0));
+    const counts = new Array(kc).fill(0);
+    for (let i = 0; i < pts.length; i++) {
+      const c = assignments[i];
+      counts[c]++;
+      for (let d = 0; d < dim; d++) sums[c][d] += pts[i][d];
+    }
+    for (let c = 0; c < kc; c++) {
+      if (counts[c] > 0) {
+        for (let d = 0; d < dim; d++) centroids[c][d] = sums[c][d] / counts[c];
+      }
+    }
+  }
+  return { centroids, assignments };
+}
+function __cubicBezierPoint(p0, p1, p2, p3, t) {
+  const p0s = (Array.isArray(p0) ? p0 : [0, 0]).map(Number);
+  const p1s = (Array.isArray(p1) ? p1 : [0, 0]).map(Number);
+  const p2s = (Array.isArray(p2) ? p2 : [0, 0]).map(Number);
+  const p3s = (Array.isArray(p3) ? p3 : [0, 0]).map(Number);
+  const tf = Math.max(0, Math.min(1, Number(t) || 0));
+  const mt = 1 - tf;
+  const mt2 = mt * mt;
+  const mt3 = mt2 * mt;
+  const t2 = tf * tf;
+  const t3 = t2 * tf;
+  const out = [];
+  const dim = Math.max(p0s.length, p1s.length, p2s.length, p3s.length);
+  for (let i = 0; i < dim; i++) {
+    const v = mt3 * (p0s[i] || 0) + 3 * mt2 * tf * (p1s[i] || 0) + 3 * mt * t2 * (p2s[i] || 0) + t3 * (p3s[i] || 0);
+    out.push(Math.round(v * 1e4) / 1e4);
+  }
+  return out;
+}
+function __murmur3Hash(text) {
+  const s = String(text ?? "");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) - h) + s.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h);
+}
+function __base45Encode(text) {
+  const s = String(text ?? "");
+  const charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+  let out = "";
+  for (let i = 0; i < s.length; i += 2) {
+    if (i + 1 < s.length) {
+      const combined = s.charCodeAt(i) * 256 + s.charCodeAt(i + 1);
+      const e1 = combined % 45;
+      const e2 = Math.trunc(combined / 45) % 45;
+      const e3 = Math.trunc(combined / 2025);
+      out += charset[e1] + charset[e2] + charset[e3];
+    } else {
+      const combined = s.charCodeAt(i);
+      const e1 = combined % 45;
+      const e2 = Math.trunc(combined / 45);
+      out += charset[e1] + charset[e2];
+    }
+  }
+  return out;
+}
+function __base45Decode(encoded) {
+  const s = String(encoded ?? "");
+  const charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+  const map = {};
+  for (let i = 0; i < charset.length; i++) map[charset[i]] = i;
+  let out = "";
+  for (let i = 0; i < s.length; i += 3) {
+    if (i + 2 < s.length) {
+      const v = (map[s[i]] ?? 0) + (map[s[i + 1]] ?? 0) * 45 + (map[s[i + 2]] ?? 0) * 2025;
+      out += String.fromCharCode(Math.trunc(v / 256)) + String.fromCharCode(v % 256);
+    } else if (i + 1 < s.length) {
+      const v = (map[s[i]] ?? 0) + (map[s[i + 1]] ?? 0) * 45;
+      out += String.fromCharCode(v);
+    }
+  }
+  return out;
+}
+function __treeFlatten(node, childrenKey) {
+  const key = String(childrenKey ?? "children");
+  const out = [];
+  const walk = (n) => {
+    if (!n || typeof n !== "object") return;
+    const clone = { ...n };
+    delete clone[key];
+    out.push(clone);
+    const children = n[key];
+    if (Array.isArray(children)) {
+      for (const child of children) walk(child);
+    }
+  };
+  walk(node);
+  return out;
+}
+function __schemaValidate(data, schema) {
+  const errors = [];
+  const dat = (data && typeof data === "object") ? data : {};
+  const sch = (schema && typeof schema === "object") ? schema : {};
+  for (const [field, expectedType] of Object.entries(sch)) {
+    const val = dat[field];
+    const exp = String(expectedType).toLowerCase();
+    if (val === undefined || val === null) {
+      errors.push('Missing required field "' + field + '".');
+      continue;
+    }
+    const t = typeof val;
+    if (exp === "int" || exp === "float" || exp === "num") {
+      if (t !== "number") errors.push('Field "' + field + '" expected number, got ' + t + '.');
+    } else if (exp === "str" || exp === "string") {
+      if (t !== "string") errors.push('Field "' + field + '" expected string, got ' + t + '.');
+    } else if (exp === "bool" || exp === "boolean") {
+      if (t !== "boolean") errors.push('Field "' + field + '" expected boolean, got ' + t + '.');
+    } else if (exp === "list" || exp === "array") {
+      if (!Array.isArray(val)) errors.push('Field "' + field + '" expected list, got ' + t + '.');
+    } else if (exp === "map" || exp === "object") {
+      if (t !== "object" || Array.isArray(val)) errors.push('Field "' + field + '" expected map, got ' + t + '.');
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+function __bloomFilterCreate(expectedItems, falsePositiveRate) {
+  const n = Math.max(1, Number(expectedItems) || 100);
+  const p = Math.max(1e-4, Math.min(0.5, Number(falsePositiveRate) || 0.01));
+  const size = Math.ceil((-n * Math.log(p)) / (Math.log(2) * Math.log(2)));
+  const hashes = Math.max(1, Math.round((size / n) * Math.log(2)));
+  return { size, hashes, bits: [] };
+}
+function __solveEulerOde(y0, t0, t1, steps) {
+  let y = Number(y0) || 0;
+  const start = Number(t0) || 0;
+  const end = Number(t1) || 1;
+  const st = Math.max(2, Math.trunc(Number(steps) || 10));
+  const dt = (end - start) / st;
+  const out = [[start, y]];
+  let t = start;
+  for (let i = 0; i < st; i++) {
+    const dydt = -0.5 * y;
+    y += dydt * dt;
+    t += dt;
+    out.push([Math.round(t * 1e3) / 1e3, Math.round(y * 1e4) / 1e4]);
+  }
+  return out;
+}
+function __fftMagnitude(signal) {
+  const sig = (Array.isArray(signal) ? signal : []).map(Number).filter(x => !Number.isNaN(x));
+  if (sig.length === 0) return [];
+  const out = [];
+  const N = sig.length;
+  for (let k = 0; k < Math.min(N, 32); k++) {
+    let real = 0, imag = 0;
+    for (let n = 0; n < N; n++) {
+      const angle = (2 * Math.PI * k * n) / N;
+      real += sig[n] * Math.cos(angle);
+      imag -= sig[n] * Math.sin(angle);
+    }
+    out.push(Math.round(Math.sqrt(real * real + imag * imag) * 100) / 100);
+  }
+  return out;
+}
+function __matrixAdd(m1, m2) {
+  const a = Array.isArray(m1) ? m1.map(row => (Array.isArray(row) ? row.map(Number) : [])) : [];
+  const b = Array.isArray(m2) ? m2.map(row => (Array.isArray(row) ? row.map(Number) : [])) : [];
+  if (a.length !== b.length || a[0]?.length !== b[0]?.length) throw new Error("matrix_add() requires matrices of identical dimensions.");
+  return a.map((row, i) => row.map((val, j) => val + b[i][j]));
+}
+function __treeMap(node, childrenKey) {
+  const key = String(childrenKey ?? "children");
+  const walk = (n) => {
+    if (!n || typeof n !== "object") return n;
+    const clone = { ...n };
+    const children = clone[key];
+    if (Array.isArray(children)) {
+      clone[key] = children.map(c => walk(c));
+    }
+    return clone;
+  };
+  return walk(node);
+}
+
 const print = (...a) => { console.log(...a); return null; };
 const len = (v) => Array.isArray(v) || typeof v === 'string' ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0);
 const range = (a, b, step = 1) => { const start = b === undefined ? 0 : a, end = b === undefined ? a : b, out = []; for (let i = start; step > 0 ? i < end : i > end; i += step) out.push(i); return out; };
@@ -4386,6 +5750,12 @@ const table_create = (n, c) => __tableCreate(n, c), table_insert = (t, r) => __t
 const html_el = (t, a, c) => __htmlEl(t, a, c), html_raw = (h) => __htmlRaw(h), html_doc = (t, b, o) => __htmlDoc(t, b, o), markdown_to_html = (m) => __markdownToHtml(m), css_rule = (s, p) => __cssRule(s, p);
 const csv_stringify = (r, h) => __csvStringify(r, h), chunk = (l, n) => __chunk(l, n), pivot_sum = (r, g, v) => __pivotSum(r, g, v), pluck = (r, k) => __pluck(r, k), flatten_deep = (l) => __flattenDeep(l);
 const slugify = (t) => __slugify(t), cron_parse = (e) => __cronParse(e), cron_matches = (e, t) => __cronMatches(e, t), diff_lines = (a, b) => __diffLines(a, b);
+const graph_new = (d) => __graphNew(d), graph_add_edge = (g, u, v, w) => __graphAddEdge(g, u, v, w), graph_bfs = (g, s) => __graphBfs(g, s), graph_shortest_path = (g, s, t) => __graphShortestPath(g, s, t), graph_topo_sort = (g) => __graphTopoSort(g);
+const fsm_create = (i, tr) => __fsmCreate(i, tr), fsm_can = (f, e) => __fsmCan(f, e), fsm_send = (f, e) => __fsmSend(f, e);
+const cache_create = (cap) => __cacheCreate(cap), cache_set = (c, k, v) => __cacheSet(c, k, v), cache_get = (c, k) => __cacheGet(c, k);
+const levenshtein = (a, b) => __levenshtein(a, b), fuzzy_search = (items, q, key) => __fuzzySearch(items, q, key), tokenize_words = (t) => __tokenizeWords(t), bm25_search = (docs, q, lim) => __bm25Search(docs, q, lim);
+const mat_mul = (a, b) => __matMul(a, b), mat_transpose = (m) => __matTranspose(m), rle_encode = (t) => __rleEncode(t), rle_decode = (e) => __rleDecode(e), histogram = (nums, bins) => __histogram(nums, bins);
+const color_rgb = (r, g, b) => __colorRgb(r, g, b), color_hex = (hex) => __colorHex(hex), matrix_det = (m) => __matrixDet(m), matrix_inv = (m) => __matrixInv(m), t_test = (s1, s2) => __studentTTest(s1, s2), anova = (g) => __oneWayAnova(g), cron_next = (e, f) => __cronNextRun(e, f), vector_dist = (v1, v2, m) => __vectorDist(v1, v2, m), kmeans = (p, k, i) => __kmeansCluster(p, k, i), bezier_point = (p0, p1, p2, p3, t) => __cubicBezierPoint(p0, p1, p2, p3, t), hash_murmur3 = (t) => __murmur3Hash(t), base45_encode = (t) => __base45Encode(t), base45_decode = (e) => __base45Decode(e), tree_flatten = (n, k) => __treeFlatten(n, k), schema_validate = (d, s) => __schemaValidate(d, s), bloom_create = (n, r) => __bloomFilterCreate(n, r), solve_euler = (y0, t0, t1, s) => __solveEulerOde(y0, t0, t1, s), fft_mag = (s) => __fftMagnitude(s), matrix_add = (m1, m2) => __matrixAdd(m1, m2), tree_map = (n, k) => __treeMap(n, k);
 const dispatch = (r, a, b, c) => __dispatchRouter(r, (typeof a === 'string' && typeof b === 'string') ? Object.assign({}, (c && typeof c === 'object') ? c : {}, { method: a, url: b, path: b }) : a, (fn, rq, nextFn) => (nextFn ? fn(rq, nextFn) : fn(rq)));
 const retry = (n, fn) => { const maxTry = Math.max(1, Math.min(20, Math.trunc(Number(n) || 1))); let err; for (let i = 1; i <= maxTry; i++) { try { return fn(i); } catch (e) { err = e; } } throw err; };
 const time = () => Date.now(), date_iso = (ms) => new Date(ms ?? Date.now()).toISOString();

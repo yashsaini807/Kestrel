@@ -1473,7 +1473,7 @@ export const STDLIB_ENTRIES: StdlibEntry[] = [
   },
   {
     name: 'hash_murmur3',
-    category: 'Security',
+    category: 'Data',
     signature: 'hash_murmur3(text)',
     description: 'Computes a fast 32-bit Murmur3 non-cryptographic hash for strings.',
     exampleArgs: '"kovrent_v41"',
