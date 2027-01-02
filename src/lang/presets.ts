@@ -35,7 +35,7 @@ export const LANGUAGE_PRESETS: LanguageConfig[] = [
     name: 'Kovrent',
     extension: 'kvt',
     cliCommand: 'kovrent',
-    version: '4.0.0',
+    version: '4.1.0',
     author: 'Kovrent Contributors',
     license: 'MIT',
     tagline: 'One language for APIs, graphs, state machines, LRU caching, BM25/fuzzy search, relational tables, SSR HTML/CSS/Markdown & Rust-grade safety — compiles to ES2022 JS & WASM.',

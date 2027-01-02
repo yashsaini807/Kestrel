@@ -109,6 +109,26 @@ import {
   rleEncodeText,
   rleDecodeText,
   calcHistogram,
+  colorRgbToHex,
+  colorHexToRgb,
+  matrixDet,
+  matrixInv,
+  studentTTest,
+  oneWayAnova,
+  cronNextRun,
+  vectorDist,
+  kmeansCluster,
+  cubicBezierPoint,
+  murmur3Hash,
+  base45Encode,
+  base45Decode,
+  treeFlatten,
+  schemaValidate,
+  bloomFilterCreate,
+  solveEulerOde,
+  fftMagnitude,
+  matrixAdd,
+  treeMap,
   type KovrentGraph,
   type KovrentFsm,
   type KovrentLruCache,
@@ -3637,6 +3657,26 @@ export function execute(
   env.define('rle_encode', { __callable: true, name: 'rle_encode', call: (args) => rleEncodeText(args[0]) } satisfies Callable);
   env.define('rle_decode', { __callable: true, name: 'rle_decode', call: (args) => rleDecodeText(args[0]) } satisfies Callable);
   env.define('histogram', { __callable: true, name: 'histogram', call: (args) => calcHistogram(args[0], args[1]) } satisfies Callable);
+  env.define('color_rgb', { __callable: true, name: 'color_rgb', call: (args) => colorRgbToHex(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('color_hex', { __callable: true, name: 'color_hex', call: (args) => colorHexToRgb(args[0]) } satisfies Callable);
+  env.define('matrix_det', { __callable: true, name: 'matrix_det', call: (args) => matrixDet(args[0]) } satisfies Callable);
+  env.define('matrix_inv', { __callable: true, name: 'matrix_inv', call: (args) => matrixInv(args[0]) } satisfies Callable);
+  env.define('t_test', { __callable: true, name: 't_test', call: (args) => studentTTest(args[0], args[1]) } satisfies Callable);
+  env.define('anova', { __callable: true, name: 'anova', call: (args) => oneWayAnova(args[0]) } satisfies Callable);
+  env.define('cron_next', { __callable: true, name: 'cron_next', call: (args) => cronNextRun(args[0], args[1]) } satisfies Callable);
+  env.define('vector_dist', { __callable: true, name: 'vector_dist', call: (args) => vectorDist(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('kmeans', { __callable: true, name: 'kmeans', call: (args) => kmeansCluster(args[0], args[1], args[2]) } satisfies Callable);
+  env.define('bezier_point', { __callable: true, name: 'bezier_point', call: (args) => cubicBezierPoint(args[0], args[1], args[2], args[3], args[4]) } satisfies Callable);
+  env.define('hash_murmur3', { __callable: true, name: 'hash_murmur3', call: (args) => murmur3Hash(args[0]) } satisfies Callable);
+  env.define('base45_encode', { __callable: true, name: 'base45_encode', call: (args) => base45Encode(args[0]) } satisfies Callable);
+  env.define('base45_decode', { __callable: true, name: 'base45_decode', call: (args) => base45Decode(args[0]) } satisfies Callable);
+  env.define('tree_flatten', { __callable: true, name: 'tree_flatten', call: (args) => treeFlatten(args[0], args[1]) } satisfies Callable);
+  env.define('schema_validate', { __callable: true, name: 'schema_validate', call: (args) => schemaValidate(args[0], args[1]) } satisfies Callable);
+  env.define('bloom_create', { __callable: true, name: 'bloom_create', call: (args) => bloomFilterCreate(args[0], args[1]) } satisfies Callable);
+  env.define('solve_euler', { __callable: true, name: 'solve_euler', call: (args) => solveEulerOde(args[0], args[1], args[2], args[3]) } satisfies Callable);
+  env.define('fft_mag', { __callable: true, name: 'fft_mag', call: (args) => fftMagnitude(args[0]) } satisfies Callable);
+  env.define('matrix_add', { __callable: true, name: 'matrix_add', call: (args) => matrixAdd(args[0], args[1]) } satisfies Callable);
+  env.define('tree_map', { __callable: true, name: 'tree_map', call: (args) => treeMap(args[0], args[1]) } satisfies Callable);
 
   env.define('dispatch', {
     __callable: true,

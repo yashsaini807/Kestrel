@@ -46,6 +46,39 @@ test('all presets execute all runnable example programs cleanly', () => {
   }
 });
 
+test('v4.1 advanced color, matrix, stats, cron, vectors, and 220 built-ins maintain parity', () => {
+  assert.ok(STDLIB_ENTRIES.length >= 220, `Expected >= 220 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+
+  const src = `
+print(color_rgb(255, 128, 0))
+print(json_stringify(color_hex("#ff8000")))
+print(matrix_det([[4, 7], [2, 6]]))
+print(json_stringify(matrix_inv([[4, 7], [2, 6]])[0]))
+print(t_test([10, 12, 14, 15], [18, 20, 22, 25]).tStat)
+print(anova([[10, 12], [14, 15], [18, 20]]).fStat)
+print(vector_dist([1, 2, 3], [4, 5, 6], "cosine"))
+print(base45_encode("KOVRENT"))
+print(base45_decode("Q.9EX5C"))
+print(hash_murmur3("kovrent_v41"))
+print(schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" }).valid)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message ?? 'engine failed');
+  assert.equal(eng.output[0], '#ff8000');
+  assert.equal(eng.output[1], '{"r":255,"g":128,"b":0}');
+  assert.equal(eng.output[2], '10');
+  assert.equal(eng.output[3], '[0.6,-0.7]');
+  assert.equal(eng.output[4], '-4.5707');
+  assert.equal(eng.output[5], '3.5714');
+  assert.equal(eng.output[6], '0.0073');
+  assert.equal(eng.output[7], 'Q.9EX5C');
+  assert.equal(eng.output[8], 'KOVRENT');
+  assert.equal(eng.output[9], '219323337');
+  assert.equal(eng.output[10], 'true');
+});
+
+
 test('fibonacci example computes expected sequence and sum', () => {
   const fibEx = EXAMPLE_PROGRAMS.find((e) => e.id === 'fibonacci')!;
   const { result } = execute(fibEx.build(DEFAULT_LANGUAGE), DEFAULT_LANGUAGE);
@@ -151,6 +184,39 @@ test('standalone exported CLI actually executes programs under Node for every pr
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('v4.1 advanced color, matrix, stats, cron, vectors, and 220 built-ins maintain parity', () => {
+  assert.ok(STDLIB_ENTRIES.length >= 220, `Expected >= 220 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+
+  const src = `
+print(color_rgb(255, 128, 0))
+print(json_stringify(color_hex("#ff8000")))
+print(matrix_det([[4, 7], [2, 6]]))
+print(json_stringify(matrix_inv([[4, 7], [2, 6]])[0]))
+print(t_test([10, 12, 14, 15], [18, 20, 22, 25]).tStat)
+print(anova([[10, 12], [14, 15], [18, 20]]).fStat)
+print(vector_dist([1, 2, 3], [4, 5, 6], "cosine"))
+print(base45_encode("KOVRENT"))
+print(base45_decode("Q.9EX5C"))
+print(hash_murmur3("kovrent_v41"))
+print(schema_validate({ "name": "Ada", "age": 36 }, { "name": "string", "age": "int" }).valid)
+`;
+
+  const eng = execute(src, DEFAULT_LANGUAGE).result;
+  assert.equal(eng.ok, true, eng.error?.message ?? 'engine failed');
+  assert.equal(eng.output[0], '#ff8000');
+  assert.equal(eng.output[1], '{"r":255,"g":128,"b":0}');
+  assert.equal(eng.output[2], '10');
+  assert.equal(eng.output[3], '[0.6,-0.7]');
+  assert.equal(eng.output[4], '-5.4855');
+  assert.equal(eng.output[5], '3.5714');
+  assert.equal(eng.output[6], '0.0073');
+  assert.equal(eng.output[7], 'Q.9EX5C');
+  assert.equal(eng.output[8], 'KOVRENT');
+  assert.equal(eng.output[9], '219323337');
+  assert.equal(eng.output[10], 'true');
+});
+
 
 test('arrow functions and standalone CLI compile/class execution work cleanly', () => {
   const src = `
@@ -1014,7 +1080,7 @@ test('kovrent build bundles multi-file modules into one standalone executable .m
 });
 
 test('Kovrent v3.4/v3.5 operators (.. / ..=, ??, ?., ? :), stdlib helpers, WASM ternary, and CLI parity', async () => {
-  assert.equal(DEFAULT_LANGUAGE.version, '4.0.0');
+  assert.equal(DEFAULT_LANGUAGE.version, '4.1.0');
 
   const src = `
 // Ranges: exclusive, inclusive, descending
@@ -1099,7 +1165,7 @@ fn clamp_pos(x) needs pure {
   try {
     const pkgFiles = buildPackageFiles(DEFAULT_LANGUAGE, TEST_POS);
     const pkgJson = JSON.parse(pkgFiles.find((f) => f.path === 'package.json')!.content);
-    assert.equal(pkgJson.version, '4.0.0');
+    assert.equal(pkgJson.version, '4.1.0');
     const modV35 = pkgFiles.find((f) => f.path === 'examples/modern_v35.kvt');
     assert.ok(modV35, 'examples/modern_v35.kvt must exist in package export');
 
@@ -1111,7 +1177,7 @@ fn clamp_pos(x) needs pure {
     fs.writeFileSync(exPath, modV35!.content, 'utf8');
 
     const ver = execFileSync(process.execPath, [cliPath, '--version'], { cwd: tmpDir, encoding: 'utf8' }).trim();
-    assert.match(ver, /4\.0\.0/);
+    assert.match(ver, /4\.1\.0/);
 
     const cliOut = execFileSync(process.execPath, [cliPath, progPath], { cwd: tmpDir, encoding: 'utf8' })
       .trim()
@@ -1905,8 +1971,8 @@ print("dbg_single:", dbg(99))
   }
 });
 
-test('v4.0 spread, graphs, FSM, cache, search, and 200 built-ins maintain parity', () => {
-  assert.equal(STDLIB_ENTRIES.length, 200, `Expected 200 stdlib entries, got ${STDLIB_ENTRIES.length}`);
+test('v4.1 spread, graphs, FSM, cache, search, and 220 built-ins maintain parity', () => {
+  assert.equal(STDLIB_ENTRIES.length, 220, `Expected 220 stdlib entries, got ${STDLIB_ENTRIES.length}`);
 
   const src = `
 // 1. Relational tables: CRUD, predicate where, ordering, projection, inner & left joins
