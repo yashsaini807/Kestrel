@@ -2868,6 +2868,12 @@ git push --follow-tags
 export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[] {
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
+  const publisher =
+    (config.author || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || cli;
   const kwPattern = `\\b(${Object.values(config.keywords).filter(Boolean).join('|')})\\b`;
   const builtinPattern = `\\b(${STDLIB_ENTRIES.map((e) => e.name).join('|')})\\b`;
 
@@ -2875,6 +2881,7 @@ export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[]
     {
       name: `${cli}-vscode`,
       displayName: config.name,
+      publisher,
       description: `Syntax highlighting, autocomplete, hover docs, and diagnostics for ${config.name} (.${ext})`,
       version: config.version || '1.0.0',
       engines: { vscode: '^1.80.0' },
@@ -2936,6 +2943,7 @@ export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[]
 
   const extensionJs = `// Zero-dependency VS Code extension wired to "${cli} lsp"
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
 
@@ -2961,7 +2969,8 @@ function request(method, params) {
 
 function activate(context) {
   const diags = vscode.languages.createDiagnosticCollection('${cli}');
-  const binPath = path.resolve(__dirname, '../../bin/${cli}.mjs');
+  const bundledBin = path.resolve(__dirname, 'bin/${cli}.mjs');
+  const binPath = fs.existsSync(bundledBin) ? bundledBin : path.resolve(__dirname, '../../bin/${cli}.mjs');
   lspProc = spawn(process.execPath, [binPath, 'lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
 
   lspProc.stdout.on('data', (chunk) => {
@@ -3514,15 +3523,72 @@ function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-export function createZipBytes(files: { path: string; content: string }[]): Uint8Array {
+export interface ZipInputFile {
+  path: string;
+  content: string | Uint8Array;
+}
+
+export interface VsixMeta {
+  id?: string;
+  publisher?: string;
+  version?: string;
+  displayName?: string;
+  description?: string;
+  categories?: string[];
+  tags?: string[];
+  vscodeEngine?: string;
+}
+
+function escapeXml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function sanitizeVsixToken(value: string, fallback: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || fallback
+  );
+}
+
+const OPC_CONTENT_TYPES: Record<string, string> = {
+  '.json': 'application/json',
+  '.js': 'application/javascript',
+  '.mjs': 'application/javascript',
+  '.cjs': 'application/javascript',
+  '.ts': 'text/plain',
+  '.tsx': 'text/plain',
+  '.jsx': 'text/plain',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.md': 'text/markdown',
+  '.txt': 'text/plain',
+  '.xml': 'text/xml',
+  '.vsixmanifest': 'text/xml',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.wasm': 'application/wasm',
+};
+
+export function createZipBytes(files: ZipInputFile[]): Uint8Array {
   const encoder = new TextEncoder();
   const localParts: Uint8Array[] = [];
   const centralParts: Uint8Array[] = [];
   let offset = 0;
 
   for (const file of files) {
-    const nameBytes = encoder.encode(file.path);
-    const dataBytes = encoder.encode(file.content);
+    const normalizedPath = file.path.replace(/\\/g, '/').replace(/^\/+/, '');
+    const nameBytes = encoder.encode(normalizedPath);
+    const dataBytes = typeof file.content === 'string' ? encoder.encode(file.content) : file.content;
     const crc = crc32(dataBytes);
     const size = dataBytes.length;
 
@@ -3593,4 +3659,190 @@ export function createZipBytes(files: { path: string; content: string }[]): Uint
   }
   result.set(endRecord, cursor);
   return result;
+}
+
+export function createVsixBytes(inputFiles: ZipInputFile[], meta: VsixMeta = {}): Uint8Array {
+  const decoder = new TextDecoder();
+  const normalized: ZipInputFile[] = inputFiles.map((f) => ({
+    path: f.path.replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '').replace(/^extension\//, ''),
+    content: f.content,
+  }));
+
+  let pkgData: Record<string, unknown> | null = null;
+  const pkgFile = normalized.find((f) => f.path === 'package.json');
+  if (pkgFile) {
+    try {
+      const raw = typeof pkgFile.content === 'string' ? pkgFile.content : decoder.decode(pkgFile.content);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') pkgData = parsed as Record<string, unknown>;
+    } catch {
+      pkgData = null;
+    }
+  }
+
+  const id = sanitizeVsixToken(
+    meta.id || (typeof pkgData?.name === 'string' ? pkgData.name : '') || 'custom-extension',
+    'custom-extension'
+  );
+  const publisher = sanitizeVsixToken(
+    meta.publisher || (typeof pkgData?.publisher === 'string' ? pkgData.publisher : '') || 'local-dev',
+    'local-dev'
+  );
+  const version = String(
+    meta.version || (typeof pkgData?.version === 'string' ? pkgData.version : '') || '1.0.0'
+  ).trim();
+  const displayName = String(
+    meta.displayName || (typeof pkgData?.displayName === 'string' ? pkgData.displayName : '') || id
+  ).trim();
+  const description = String(
+    meta.description ||
+      (typeof pkgData?.description === 'string' ? pkgData.description : '') ||
+      `Packaged VS Code extension containing ${normalized.length} file(s).`
+  ).trim();
+  const vscodeEngine = String(
+    meta.vscodeEngine ||
+      (pkgData?.engines && typeof (pkgData.engines as Record<string, unknown>).vscode === 'string'
+        ? (pkgData.engines as Record<string, unknown>).vscode
+        : '') ||
+      '^1.80.0'
+  ).trim();
+  const categories =
+    meta.categories && meta.categories.length > 0
+      ? meta.categories
+      : Array.isArray(pkgData?.categories)
+        ? (pkgData.categories as unknown[]).map(String)
+        : ['Other'];
+  const tags = meta.tags && meta.tags.length > 0 ? meta.tags : [];
+
+  const extEntries: ZipInputFile[] = normalized.map((f) => ({
+    path: `extension/${f.path}`,
+    content: f.content,
+  }));
+
+  if (!pkgFile) {
+    const synthesizedPkg = {
+      name: id,
+      displayName,
+      publisher,
+      description,
+      version,
+      engines: { vscode: vscodeEngine },
+      categories,
+    };
+    extEntries.unshift({
+      path: 'extension/package.json',
+      content: JSON.stringify(synthesizedPkg, null, 2),
+    });
+  } else if (pkgData && typeof pkgData.publisher !== 'string') {
+    const patched = { ...pkgData, publisher };
+    const idx = extEntries.findIndex((f) => f.path === 'extension/package.json');
+    if (idx >= 0) {
+      extEntries[idx] = { path: 'extension/package.json', content: JSON.stringify(patched, null, 2) };
+    }
+  }
+
+  const hasReadme = extEntries.some((f) => f.path.toLowerCase() === 'extension/readme.md');
+  if (!hasReadme) {
+    const fileList = normalized.map((f) => `- \`${f.path}\``).join('\n');
+    extEntries.push({
+      path: 'extension/README.md',
+      content: `# ${displayName}\n\n${description}\n\n## Packaged Files\n\n${fileList}\n`,
+    });
+  }
+
+  const hasLicense = extEntries.some((f) => /^extension\/license(\..+)?$/i.test(f.path));
+
+  const seenExts = new Set<string>(['.vsixmanifest', '.json', '.md']);
+  for (const f of extEntries) {
+    const dot = f.path.lastIndexOf('.');
+    const slash = f.path.lastIndexOf('/');
+    if (dot > slash) {
+      seenExts.add(f.path.slice(dot).toLowerCase());
+    }
+  }
+
+  const contentTypeDefaults = Array.from(seenExts)
+    .sort()
+    .map((ext) => {
+      const mime = OPC_CONTENT_TYPES[ext] || 'application/octet-stream';
+      return `  <Default Extension="${escapeXml(ext)}" ContentType="${escapeXml(mime)}" />`;
+    })
+    .join('\n');
+
+  const contentTypesXml = `<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+${contentTypeDefaults}
+</Types>
+`;
+
+  const assetLines = [
+    '    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />',
+    '    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />',
+  ];
+  if (hasLicense) {
+    const lic = extEntries.find((f) => /^extension\/license(\..+)?$/i.test(f.path))!;
+    assetLines.push(
+      `    <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="${escapeXml(lic.path)}" Addressable="true" />`
+    );
+  }
+
+  const manifestXml = `<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="${escapeXml(id)}" Version="${escapeXml(version)}" Publisher="${escapeXml(publisher)}" />
+    <DisplayName>${escapeXml(displayName)}</DisplayName>
+    <Description xml:space="preserve">${escapeXml(description)}</Description>
+    <Tags>${escapeXml(tags.join(','))}</Tags>
+    <Categories>${escapeXml(categories.join(','))}</Categories>
+    <GalleryFlags>Public</GalleryFlags>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="${escapeXml(vscodeEngine)}" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value="" />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace" />
+      <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value="" />
+      <Property Id="Microsoft.VisualStudio.Code.EnabledApiProposals" Value="" />
+    </Properties>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Code" />
+  </Installation>
+  <Dependencies />
+  <Assets>
+${assetLines.join('\n')}
+  </Assets>
+</PackageManifest>
+`;
+
+  return createZipBytes([
+    { path: '[Content_Types].xml', content: contentTypesXml },
+    { path: 'extension.vsixmanifest', content: manifestXml },
+    ...extEntries,
+  ]);
+}
+
+export function buildVsCodeVsixBytes(config: LanguageConfig): Uint8Array {
+  const cli = sanitizeCli(config.cliCommand);
+  const ext = sanitizeExtension(config.extension);
+  const vsFiles = buildVsCodeExtensionFiles(config).map((f) => ({
+    path: f.path.replace(/^editors\/vscode\//, ''),
+    content: f.content,
+  }));
+  // Bundle the standalone CLI directly inside the .vsix so LSP works out of the box
+  vsFiles.push({
+    path: `bin/${cli}.mjs`,
+    content: buildStandaloneCLI(config),
+  });
+
+  const publisher = sanitizeVsixToken(config.author || cli, cli);
+  return createVsixBytes(vsFiles, {
+    id: `${cli}-vscode`,
+    publisher,
+    version: config.version || '1.0.0',
+    displayName: config.name,
+    description: `Syntax highlighting, autocomplete, hover docs, and diagnostics for ${config.name} (.${ext})`,
+    categories: ['Programming Languages'],
+    tags: [cli, ext, 'language', 'lsp'],
+    vscodeEngine: '^1.80.0',
+  });
 }

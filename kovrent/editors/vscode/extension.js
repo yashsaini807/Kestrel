@@ -1,5 +1,6 @@
 // Zero-dependency VS Code extension wired to "kovrent lsp"
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
 
@@ -25,7 +26,8 @@ function request(method, params) {
 
 function activate(context) {
   const diags = vscode.languages.createDiagnosticCollection('kovrent');
-  const binPath = path.resolve(__dirname, '../../bin/kovrent.mjs');
+  const bundledBin = path.resolve(__dirname, 'bin/kovrent.mjs');
+  const binPath = fs.existsSync(bundledBin) ? bundledBin : path.resolve(__dirname, '../../bin/kovrent.mjs');
   lspProc = spawn(process.execPath, [binPath, 'lsp'], { stdio: ['pipe', 'pipe', 'pipe'] });
 
   lspProc.stdout.on('data', (chunk) => {

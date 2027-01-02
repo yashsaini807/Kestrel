@@ -13,7 +13,7 @@ import {
   buildHelloExample,
   validateKeywords,
 } from './presets';
-import { buildPackageFiles, buildStandaloneCLI, buildWasmCompilerModule, createZipBytes } from './exporter';
+import { buildPackageFiles, buildStandaloneCLI, buildVsCodeVsixBytes, buildWasmCompilerModule, createVsixBytes, createZipBytes } from './exporter';
 import { compileToWasm } from './wasm';
 import { STDLIB_ENTRIES } from './stdlib';
 import type { PositioningState } from './types';
@@ -225,6 +225,44 @@ test('ZIP archive builder emits valid PK zip header and end record', () => {
   assert.equal(bytes[eocdOffset + 1], 0x4b);
   assert.equal(bytes[eocdOffset + 2], 0x05);
   assert.equal(bytes[eocdOffset + 3], 0x06);
+});
+
+test('VSIX packager wraps VS Code extension and arbitrary code files into valid OPC archive', () => {
+  const listEntries = (buf: Uint8Array) => {
+    const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const dec = new TextDecoder();
+    const out: string[] = [];
+    let offset = 0;
+    while (offset < buf.length && view.getUint32(offset, true) === 0x04034b50) {
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      const size = view.getUint32(offset + 18, true);
+      out.push(dec.decode(buf.subarray(offset + 30, offset + 30 + nameLen)));
+      offset += 30 + nameLen + extraLen + size;
+    }
+    return out;
+  };
+
+  const vsix = buildVsCodeVsixBytes(DEFAULT_LANGUAGE);
+  assert.equal(vsix[0], 0x50);
+  assert.equal(vsix[1], 0x4b);
+  const names = listEntries(vsix);
+  assert.ok(names.includes('[Content_Types].xml'));
+  assert.ok(names.includes('extension.vsixmanifest'));
+  assert.ok(names.includes('extension/package.json'));
+  assert.ok(names.includes('extension/extension.js'));
+  assert.ok(names.includes('extension/bin/kovrent.mjs'));
+
+  const custom = createVsixBytes(
+    [{ path: 'snippets/demo.kvt', content: 'print("hi")' }, { path: 'helper.ts', content: 'export const x = 1;' }],
+    { id: 'demo-pack', publisher: 'tester', version: '0.1.0' }
+  );
+  const customNames = listEntries(custom);
+  assert.ok(customNames.includes('[Content_Types].xml'));
+  assert.ok(customNames.includes('extension.vsixmanifest'));
+  assert.ok(customNames.includes('extension/package.json'));
+  assert.ok(customNames.includes('extension/snippets/demo.kvt'));
+  assert.ok(customNames.includes('extension/helper.ts'));
 });
 
 test('expanded standard library functions work identically in browser engine and standalone CLI', () => {

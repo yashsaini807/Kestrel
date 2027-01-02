@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Download, Copy, Check, FileText, Share2, Terminal } from 'lucide-react';
-import { buildPackageFiles, createZipBytes } from '../lang/exporter';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Download, Copy, Check, FileText, Share2, Terminal, Package, Upload, X } from 'lucide-react';
+import { buildPackageFiles, buildVsCodeVsixBytes, createVsixBytes, createZipBytes, type ZipInputFile } from '../lang/exporter';
 import { sanitizeCli, sanitizeExtension } from '../lang/presets';
 import type { LanguageConfig, PositioningState } from '../lang/types';
 import { downloadBinaryFile, downloadTextFile } from '../utils/storage';
@@ -58,6 +58,12 @@ export function PublishView({
   const [copiedFile, setCopiedFile] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [vsixFiles, setVsixFiles] = useState<ZipInputFile[]>([]);
+  const [vsixName, setVsixName] = useState('');
+  const [vsixPublisher, setVsixPublisher] = useState('');
+  const [vsixVersion, setVsixVersion] = useState('1.0.0');
+  const [vsixNotice, setVsixNotice] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeFile = files.find((f) => f.path === selectedPath) ?? files[0];
   const cli = sanitizeCli(config.cliCommand);
@@ -68,6 +74,56 @@ export function PublishView({
     const bytes = createZipBytes(files);
     downloadBinaryFile(`${cli}-${config.version}.zip`, bytes, 'application/zip');
     if (!checklist.export) onToggleCheck('export');
+  };
+
+  const handleDownloadVsix = () => {
+    const bytes = buildVsCodeVsixBytes(config);
+    downloadBinaryFile(`${cli}-vscode-${config.version}.vsix`, bytes, 'application/vsix');
+  };
+
+  const handlePickVsixFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files;
+    if (!list || list.length === 0) return;
+    const loaded: ZipInputFile[] = [];
+    for (const f of Array.from(list)) {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+      loaded.push({ path: rel, content: buf });
+    }
+    setVsixFiles((prev) => {
+      const map = new Map<string, ZipInputFile>();
+      for (const item of prev) map.set(item.path, item);
+      for (const item of loaded) map.set(item.path, item);
+      return Array.from(map.values());
+    });
+    setVsixNotice(null);
+    e.target.value = '';
+  };
+
+  const handleBuildCustomVsix = () => {
+    if (vsixFiles.length === 0) return;
+    const nameSlug =
+      vsixName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'custom-extension';
+    const pubSlug =
+      vsixPublisher
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'local-dev';
+    const ver = vsixVersion.trim() || '1.0.0';
+    const bytes = createVsixBytes(vsixFiles, {
+      id: vsixName.trim() ? nameSlug : undefined,
+      publisher: vsixPublisher.trim() ? pubSlug : undefined,
+      version: ver,
+      displayName: vsixName.trim() || undefined,
+    });
+    const outFile = `${nameSlug}-${ver}.vsix`;
+    downloadBinaryFile(outFile, bytes, 'application/vsix');
+    setVsixNotice(`Packaged ${vsixFiles.length} file(s) into ${outFile}`);
   };
 
   const handleCopyFile = async () => {
@@ -109,6 +165,14 @@ export function PublishView({
             >
               {shareCopied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
               {shareCopied ? 'Link Copied' : 'Copy Share Link'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadVsix}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors whitespace-nowrap"
+            >
+              <Package className="h-3.5 w-3.5 text-blue-700" />
+              Download .vsix
             </button>
             <button
               type="button"
@@ -203,6 +267,120 @@ export function PublishView({
                 {activeFile.content}
               </pre>
             </div>
+          </div>
+        </section>
+
+        {/* Code Files to .vsix Converter */}
+        <section aria-labelledby="vsix-heading" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <div>
+              <h2 id="vsix-heading" className="text-lg font-semibold text-slate-900">
+                Convert Code Files to .vsix
+              </h2>
+              <p className="text-xs text-slate-500">
+                Select any code files (or an extension folder with <code className="font-mono text-slate-700">package.json</code>) to package them into an installable VS Code <code className="font-mono text-slate-700">.vsix</code> archive with <code className="font-mono text-slate-700">[Content_Types].xml</code> and <code className="font-mono text-slate-700">extension.vsixmanifest</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadVsix}
+              className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 text-xs font-medium text-blue-800 whitespace-nowrap shrink-0"
+            >
+              <Package className="h-3.5 w-3.5" />
+              Export {config.name} .vsix
+            </button>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-slate-700">Extension ID / Name</span>
+                <input
+                  type="text"
+                  value={vsixName}
+                  onChange={(e) => setVsixName(e.target.value)}
+                  placeholder="my-extension (or from package.json)"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-slate-700">Publisher</span>
+                <input
+                  type="text"
+                  value={vsixPublisher}
+                  onChange={(e) => setVsixPublisher(e.target.value)}
+                  placeholder="local-dev (or from package.json)"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs font-medium text-slate-700">Version</span>
+                <input
+                  type="text"
+                  value={vsixVersion}
+                  onChange={(e) => setVsixVersion(e.target.value)}
+                  placeholder="1.0.0"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                onChange={handlePickVsixFiles}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-800"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Add Code Files
+              </button>
+              <button
+                type="button"
+                disabled={vsixFiles.length === 0}
+                onClick={handleBuildCustomVsix}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 hover:bg-blue-600 disabled:bg-slate-300 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white transition-colors"
+              >
+                <Package className="h-3.5 w-3.5" />
+                Convert & Download .vsix
+              </button>
+              {vsixFiles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setVsixFiles([]); setVsixNotice(null); }}
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs text-slate-500 hover:text-slate-800"
+                >
+                  Clear ({vsixFiles.length})
+                </button>
+              )}
+              {vsixNotice && (
+                <span className="text-xs font-medium text-emerald-700">{vsixNotice}</span>
+              )}
+            </div>
+
+            {vsixFiles.length > 0 && (
+              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-slate-50/60 max-h-40 overflow-y-auto">
+                {vsixFiles.map((f) => (
+                  <li key={f.path} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-mono text-slate-700">
+                    <span className="truncate">{f.path}</span>
+                    <button
+                      type="button"
+                      onClick={() => setVsixFiles((prev) => prev.filter((item) => item.path !== f.path))}
+                      className="text-slate-400 hover:text-slate-700 shrink-0"
+                      aria-label={`Remove ${f.path}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
 
