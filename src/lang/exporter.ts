@@ -2877,6 +2877,8 @@ export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[]
   const kwPattern = `\\b(${Object.values(config.keywords).filter(Boolean).join('|')})\\b`;
   const builtinPattern = `\\b(${STDLIB_ENTRIES.map((e) => e.name).join('|')})\\b`;
 
+  const repoUrl = config.repoUrl && /^https?:\/\//i.test(config.repoUrl) ? config.repoUrl.replace(/\/+$/, '') : undefined;
+
   const pkgJson = JSON.stringify(
     {
       name: `${cli}-vscode`,
@@ -2884,6 +2886,16 @@ export function buildVsCodeExtensionFiles(config: LanguageConfig): PackageFile[]
       publisher,
       description: `Syntax highlighting, autocomplete, hover docs, and diagnostics for ${config.name} (.${ext})`,
       version: config.version || '1.0.0',
+      license: config.license || 'MIT',
+      icon: 'icon.png',
+      galleryBanner: {
+        color: '#0f172a',
+        theme: 'dark',
+      },
+      keywords: [cli, ext, 'programming language', 'syntax highlighting', 'lsp', 'autocomplete'],
+      repository: repoUrl ? { type: 'git', url: repoUrl } : undefined,
+      bugs: repoUrl ? { url: `${repoUrl}/issues` } : undefined,
+      homepage: repoUrl,
       engines: { vscode: '^1.80.0' },
       categories: ['Programming Languages'],
       main: './extension.js',
@@ -3037,11 +3049,58 @@ module.exports = { activate, deactivate };
 
   const readme = `# ${config.name} for VS Code
 
-Includes syntax highlighting (\`.${ext}\`), auto-closing brackets, live diagnostics, autocomplete, and hover documentation powered by \`${cli} lsp\`.
+Official VS Code extension for **${config.name}** (\`.${ext}\`) with syntax highlighting, auto-closing brackets, live diagnostics, autocomplete, and hover documentation powered by the bundled \`${cli} lsp\` server.
 
-## Install locally
-1. Copy \`editors/vscode\` into \`~/.vscode/extensions/${cli}-vscode\`.
-2. Restart VS Code and open any \`.${ext}\` file.
+## Features
+- TextMate syntax highlighting for keywords, strings, numbers, comments, and **${STDLIB_ENTRIES.length} standard library built-ins**
+- Bracket matching and auto-closing pairs
+- Live parse & effect diagnostics via \`${cli} lsp\`
+- Autocomplete and hover documentation for built-ins and user symbols
+
+## Install
+- **From VS Code Marketplace:** Search for \`${config.name}\` in the Extensions panel, or run \`ext install ${publisher}.${cli}-vscode\`.
+- **From local \`.vsix\`:** Run \`code --install-extension ${cli}-vscode-${config.version || '1.0.0'}.vsix\`.
+- **From folder:** Copy \`editors/vscode\` into \`~/.vscode/extensions/${cli}-vscode\` and reload VS Code.
+
+## Requirements
+- Node.js 18+ (required to run the bundled LSP server)
+`;
+
+  const changelog = `# Changelog
+
+## [${config.version || '1.0.0'}]
+- Initial Marketplace-ready VS Code release for ${config.name} (\`.${ext}\`).
+- Includes syntax highlighting for ${STDLIB_ENTRIES.length} built-ins, bracket configuration, and bundled \`${cli} lsp\` support.
+`;
+
+  const licenseText = `${config.license || 'MIT'} License
+
+Copyright (c) ${new Date().getFullYear()} ${config.author || config.name}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`;
+
+  const vscodeIgnore = `.vscode/**
+.vscode-test/**
+**/*.map
+.DS_Store
+*.vsix
 `;
 
   return [
@@ -3050,6 +3109,9 @@ Includes syntax highlighting (\`.${ext}\`), auto-closing brackets, live diagnost
     { path: `editors/vscode/syntaxes/${cli}.tmLanguage.json`, content: grammar, language: 'json' },
     { path: 'editors/vscode/extension.js', content: extensionJs, language: 'js' },
     { path: 'editors/vscode/README.md', content: readme, language: 'md' },
+    { path: 'editors/vscode/CHANGELOG.md', content: changelog, language: 'md' },
+    { path: 'editors/vscode/LICENSE', content: licenseText, language: 'md' },
+    { path: 'editors/vscode/.vscodeignore', content: vscodeIgnore, language: 'md' },
   ];
 }
 
@@ -3751,20 +3813,27 @@ export function createVsixBytes(inputFiles: ZipInputFile[], meta: VsixMeta = {})
   }
 
   const hasLicense = extEntries.some((f) => /^extension\/license(\..+)?$/i.test(f.path));
+  const hasChangelog = extEntries.some((f) => /^extension\/changelog\.md$/i.test(f.path));
+  const iconRel = typeof pkgData?.icon === 'string' ? pkgData.icon.replace(/^\.\//, '') : 'icon.png';
+  const iconEntry = extEntries.find((f) => f.path.toLowerCase() === `extension/${iconRel.toLowerCase()}`);
 
-  const seenExts = new Set<string>(['.vsixmanifest', '.json', '.md']);
+  const seenExts = new Set<string>(['vsixmanifest', 'json', 'md']);
+  const overrides: string[] = [];
   for (const f of extEntries) {
-    const dot = f.path.lastIndexOf('.');
     const slash = f.path.lastIndexOf('/');
-    if (dot > slash) {
-      seenExts.add(f.path.slice(dot).toLowerCase());
+    const base = f.path.slice(slash + 1);
+    const dot = base.lastIndexOf('.');
+    if (dot > 0) {
+      seenExts.add(base.slice(dot + 1).toLowerCase());
+    } else if (/^license$/i.test(base)) {
+      overrides.push(`  <Override PartName="/${escapeXml(f.path)}" ContentType="text/plain" />`);
     }
   }
 
   const contentTypeDefaults = Array.from(seenExts)
     .sort()
     .map((ext) => {
-      const mime = OPC_CONTENT_TYPES[ext] || 'application/octet-stream';
+      const mime = OPC_CONTENT_TYPES[`.${ext}`] || 'application/octet-stream';
       return `  <Default Extension="${escapeXml(ext)}" ContentType="${escapeXml(mime)}" />`;
     })
     .join('\n');
@@ -3772,17 +3841,28 @@ export function createVsixBytes(inputFiles: ZipInputFile[], meta: VsixMeta = {})
   const contentTypesXml = `<?xml version="1.0" encoding="utf-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 ${contentTypeDefaults}
-</Types>
+${overrides.join('\n')}${overrides.length > 0 ? '\n' : ''}</Types>
 `;
 
   const assetLines = [
     '    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />',
     '    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />',
   ];
+  if (hasChangelog) {
+    const cl = extEntries.find((f) => /^extension\/changelog\.md$/i.test(f.path))!;
+    assetLines.push(
+      `    <Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="${escapeXml(cl.path)}" Addressable="true" />`
+    );
+  }
   if (hasLicense) {
     const lic = extEntries.find((f) => /^extension\/license(\..+)?$/i.test(f.path))!;
     assetLines.push(
       `    <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="${escapeXml(lic.path)}" Addressable="true" />`
+    );
+  }
+  if (iconEntry) {
+    assetLines.push(
+      `    <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="${escapeXml(iconEntry.path)}" Addressable="true" />`
     );
   }
 
@@ -3803,6 +3883,8 @@ ${contentTypeDefaults}
       <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value="" />
       <Property Id="Microsoft.VisualStudio.Code.EnabledApiProposals" Value="" />
     </Properties>
+    ${hasLicense ? `<License>${escapeXml(extEntries.find((f) => /^extension\/license(\..+)?$/i.test(f.path))!.path)}</License>` : ''}
+    ${iconEntry ? `<Icon>${escapeXml(iconEntry.path)}</Icon>` : ''}
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Code" />
@@ -3821,20 +3903,165 @@ ${assetLines.join('\n')}
   ]);
 }
 
-export function buildVsCodeVsixBytes(config: LanguageConfig): Uint8Array {
+function pngChunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length, false);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  const crcInput = out.subarray(4, 8 + data.length);
+  view.setUint32(8 + data.length, crc32(crcInput), false);
+  return out;
+}
+
+function adler32(bytes: Uint8Array): number {
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a = (a + bytes[i]) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+function zlibStore(raw: Uint8Array): Uint8Array {
+  const blocks: Uint8Array[] = [];
+  const maxBlock = 65535;
+  for (let offset = 0; offset < raw.length; offset += maxBlock) {
+    const end = Math.min(offset + maxBlock, raw.length);
+    const len = end - offset;
+    const isFinal = end === raw.length ? 1 : 0;
+    const hdr = new Uint8Array(5);
+    hdr[0] = isFinal;
+    hdr[1] = len & 0xff;
+    hdr[2] = (len >>> 8) & 0xff;
+    const nlen = ~len & 0xffff;
+    hdr[3] = nlen & 0xff;
+    hdr[4] = (nlen >>> 8) & 0xff;
+    blocks.push(hdr, raw.subarray(offset, end));
+  }
+  const totalPayload = blocks.reduce((s, b) => s + b.length, 0);
+  const out = new Uint8Array(2 + totalPayload + 4);
+  out[0] = 0x78;
+  out[1] = 0x01;
+  let cursor = 2;
+  for (const b of blocks) {
+    out.set(b, cursor);
+    cursor += b.length;
+  }
+  new DataView(out.buffer).setUint32(cursor, adler32(raw), false);
+  return out;
+}
+
+export function buildExtensionIconPng(): Uint8Array {
+  const size = 128;
+  const stride = 1 + size * 4;
+  const raw = new Uint8Array(stride * size);
+
+  const distToSegment = (px: number, py: number, x1: number, y1: number, x2: number, y2: number) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  };
+
+  for (let y = 0; y < size; y++) {
+    raw[y * stride] = 0; // filter: none
+    for (let x = 0; x < size; x++) {
+      const idx = y * stride + 1 + x * 4;
+      // Rounded square mask (radius 24)
+      const cx = Math.max(24, Math.min(size - 25, x));
+      const cy = Math.max(24, Math.min(size - 25, y));
+      const cornerDist = Math.hypot(x - cx, y - cy);
+      if (cornerDist > 24.5) {
+        raw[idx] = 0;
+        raw[idx + 1] = 0;
+        raw[idx + 2] = 0;
+        raw[idx + 3] = 0;
+        continue;
+      }
+      const alpha = cornerDist > 23.5 ? Math.round((24.5 - cornerDist) * 255) : 255;
+
+      // Deep slate-to-indigo diagonal gradient
+      const g = (x + y) / (2 * size);
+      let r = Math.round(15 + g * 18);
+      let gr = Math.round(23 + g * 45);
+      let b = Math.round(42 + g * 115);
+
+      // Subtle inner border ring
+      if (cornerDist > 20.5 && cornerDist <= 23.5) {
+        r = Math.min(255, r + 40);
+        gr = Math.min(255, gr + 70);
+        b = Math.min(255, b + 115);
+      }
+
+      // Crisp white geometric "K" glyph
+      const dStem = distToSegment(x, y, 42, 32, 42, 96);
+      const dTop = distToSegment(x, y, 48, 64, 86, 32);
+      const dBot = distToSegment(x, y, 48, 64, 86, 96);
+      const glyphDist = Math.min(dStem, dTop, dBot);
+
+      if (glyphDist <= 7.8) {
+        const blend = glyphDist <= 6.2 ? 1 : (7.8 - glyphDist) / 1.6;
+        // Accent sky tint on lower diagonal
+        const tr = dBot <= dStem && dBot <= dTop ? 96 : 248;
+        const tg = dBot <= dStem && dBot <= dTop ? 165 : 250;
+        const tb = dBot <= dStem && dBot <= dTop ? 250 : 252;
+        r = Math.round(r * (1 - blend) + tr * blend);
+        gr = Math.round(gr * (1 - blend) + tg * blend);
+        b = Math.round(b * (1 - blend) + tb * blend);
+      }
+
+      raw[idx] = r;
+      raw[idx + 1] = gr;
+      raw[idx + 2] = b;
+      raw[idx + 3] = alpha;
+    }
+  }
+
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = new Uint8Array(13);
+  const iv = new DataView(ihdr.buffer);
+  iv.setUint32(0, size, false);
+  iv.setUint32(4, size, false);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  const cIhdr = pngChunk('IHDR', ihdr);
+  const cIdat = pngChunk('IDAT', zlibStore(raw));
+  const cIend = pngChunk('IEND', new Uint8Array(0));
+
+  const out = new Uint8Array(sig.length + cIhdr.length + cIdat.length + cIend.length);
+  let pos = 0;
+  for (const part of [sig, cIhdr, cIdat, cIend]) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out;
+}
+
+export function buildVsCodeVsixBytes(config: LanguageConfig, publisherOverride?: string): Uint8Array {
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
-  const vsFiles = buildVsCodeExtensionFiles(config).map((f) => ({
-    path: f.path.replace(/^editors\/vscode\//, ''),
-    content: f.content,
-  }));
-  // Bundle the standalone CLI directly inside the .vsix so LSP works out of the box
-  vsFiles.push({
-    path: `bin/${cli}.mjs`,
-    content: buildStandaloneCLI(config),
+  const publisher = sanitizeVsixToken(publisherOverride || config.author || cli, cli);
+
+  const vsFiles: ZipInputFile[] = buildVsCodeExtensionFiles(config).map((f) => {
+    const rel = f.path.replace(/^editors\/vscode\//, '');
+    if (rel === 'package.json') {
+      const parsed = JSON.parse(f.content) as Record<string, unknown>;
+      parsed.publisher = publisher;
+      return { path: rel, content: JSON.stringify(parsed, null, 2) };
+    }
+    return { path: rel, content: f.content };
   });
 
-  const publisher = sanitizeVsixToken(config.author || cli, cli);
+  // Include 128x128 PNG Marketplace icon & bundled standalone CLI for LSP
+  vsFiles.push({ path: 'icon.png', content: buildExtensionIconPng() });
+  vsFiles.push({ path: `bin/${cli}.mjs`, content: buildStandaloneCLI(config) });
+
   return createVsixBytes(vsFiles, {
     id: `${cli}-vscode`,
     publisher,
@@ -3842,7 +4069,7 @@ export function buildVsCodeVsixBytes(config: LanguageConfig): Uint8Array {
     displayName: config.name,
     description: `Syntax highlighting, autocomplete, hover docs, and diagnostics for ${config.name} (.${ext})`,
     categories: ['Programming Languages'],
-    tags: [cli, ext, 'language', 'lsp'],
+    tags: [cli, ext, 'programming language', 'syntax highlighting', 'lsp'],
     vscodeEngine: '^1.80.0',
   });
 }

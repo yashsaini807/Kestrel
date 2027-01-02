@@ -228,41 +228,67 @@ test('ZIP archive builder emits valid PK zip header and end record', () => {
 });
 
 test('VSIX packager wraps VS Code extension and arbitrary code files into valid OPC archive', () => {
-  const listEntries = (buf: Uint8Array) => {
+  const readEntries = (buf: Uint8Array) => {
     const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const dec = new TextDecoder();
-    const out: string[] = [];
+    const out = new Map<string, Uint8Array>();
     let offset = 0;
     while (offset < buf.length && view.getUint32(offset, true) === 0x04034b50) {
       const nameLen = view.getUint16(offset + 26, true);
       const extraLen = view.getUint16(offset + 28, true);
       const size = view.getUint32(offset + 18, true);
-      out.push(dec.decode(buf.subarray(offset + 30, offset + 30 + nameLen)));
+      const name = dec.decode(buf.subarray(offset + 30, offset + 30 + nameLen));
+      out.set(name, buf.subarray(offset + 30 + nameLen + extraLen, offset + 30 + nameLen + extraLen + size));
       offset += 30 + nameLen + extraLen + size;
     }
     return out;
   };
 
-  const vsix = buildVsCodeVsixBytes(DEFAULT_LANGUAGE);
+  const vsix = buildVsCodeVsixBytes(DEFAULT_LANGUAGE, 'my-pub');
   assert.equal(vsix[0], 0x50);
   assert.equal(vsix[1], 0x4b);
-  const names = listEntries(vsix);
-  assert.ok(names.includes('[Content_Types].xml'));
-  assert.ok(names.includes('extension.vsixmanifest'));
-  assert.ok(names.includes('extension/package.json'));
-  assert.ok(names.includes('extension/extension.js'));
-  assert.ok(names.includes('extension/bin/kovrent.mjs'));
+  const map = readEntries(vsix);
+  const dec = new TextDecoder();
+  for (const req of [
+    '[Content_Types].xml',
+    'extension.vsixmanifest',
+    'extension/package.json',
+    'extension/extension.js',
+    'extension/README.md',
+    'extension/CHANGELOG.md',
+    'extension/LICENSE',
+    'extension/icon.png',
+    'extension/bin/kovrent.mjs',
+  ]) {
+    assert.ok(map.has(req), `Missing VSIX entry: ${req}`);
+  }
+  const ctXml = dec.decode(map.get('[Content_Types].xml')!);
+  assert.ok(!ctXml.includes('Extension=".'), 'OPC Content_Types.xml must not use leading dots in Extension');
+  assert.ok(ctXml.includes('PartName="/extension/LICENSE"'));
+
+  const manifestXml = dec.decode(map.get('extension.vsixmanifest')!);
+  assert.ok(manifestXml.includes('Publisher="my-pub"'));
+  assert.ok(manifestXml.includes('Microsoft.VisualStudio.Services.Icons.Default'));
+  assert.ok(manifestXml.includes('Microsoft.VisualStudio.Services.Content.License'));
+  assert.ok(manifestXml.includes('Microsoft.VisualStudio.Services.Content.Changelog'));
+
+  const pkg = JSON.parse(dec.decode(map.get('extension/package.json')!));
+  assert.equal(pkg.publisher, 'my-pub');
+  assert.equal(pkg.icon, 'icon.png');
+
+  const png = map.get('extension/icon.png')!;
+  assert.deepEqual(Array.from(png.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
 
   const custom = createVsixBytes(
     [{ path: 'snippets/demo.kvt', content: 'print("hi")' }, { path: 'helper.ts', content: 'export const x = 1;' }],
     { id: 'demo-pack', publisher: 'tester', version: '0.1.0' }
   );
-  const customNames = listEntries(custom);
-  assert.ok(customNames.includes('[Content_Types].xml'));
-  assert.ok(customNames.includes('extension.vsixmanifest'));
-  assert.ok(customNames.includes('extension/package.json'));
-  assert.ok(customNames.includes('extension/snippets/demo.kvt'));
-  assert.ok(customNames.includes('extension/helper.ts'));
+  const customMap = readEntries(custom);
+  assert.ok(customMap.has('[Content_Types].xml'));
+  assert.ok(customMap.has('extension.vsixmanifest'));
+  assert.ok(customMap.has('extension/package.json'));
+  assert.ok(customMap.has('extension/snippets/demo.kvt'));
+  assert.ok(customMap.has('extension/helper.ts'));
 });
 
 test('expanded standard library functions work identically in browser engine and standalone CLI', () => {

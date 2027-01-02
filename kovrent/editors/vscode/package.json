@@ -4,6 +4,28 @@
   "publisher": "kovrent-contributors",
   "description": "Syntax highlighting, autocomplete, hover docs, and diagnostics for Kovrent (.kvt)",
   "version": "4.1.0",
+  "license": "MIT",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
+  "keywords": [
+    "kovrent",
+    "kvt",
+    "programming language",
+    "syntax highlighting",
+    "lsp",
+    "autocomplete"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/kovrent"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/kovrent/issues"
+  },
+  "homepage": "https://github.com/your-org/kovrent",
   "engines": {
     "vscode": "^1.80.0"
   },

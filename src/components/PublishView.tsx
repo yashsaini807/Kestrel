@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Download, Copy, Check, FileText, Share2, Terminal, Package, Upload, X } from 'lucide-react';
+import { Download, Copy, Check, FileText, Share2, Terminal, Package, Upload, X, ExternalLink } from 'lucide-react';
 import { buildPackageFiles, buildVsCodeVsixBytes, createVsixBytes, createZipBytes, type ZipInputFile } from '../lang/exporter';
 import { sanitizeCli, sanitizeExtension } from '../lang/presets';
 import type { LanguageConfig, PositioningState } from '../lang/types';
@@ -63,12 +63,25 @@ export function PublishView({
   const [vsixPublisher, setVsixPublisher] = useState('');
   const [vsixVersion, setVsixVersion] = useState('1.0.0');
   const [vsixNotice, setVsixNotice] = useState<string | null>(null);
+  const [marketplacePublisher, setMarketplacePublisher] = useState(
+    (config.author || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40)
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeFile = files.find((f) => f.path === selectedPath) ?? files[0];
   const cli = sanitizeCli(config.cliCommand);
   const ext = sanitizeExtension(config.extension);
   const doneCount = PUBLISH_STEPS.filter((s) => checklist[s.id]).length;
+  const effectivePublisher =
+    marketplacePublisher
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || cli;
 
   const handleDownloadZip = () => {
     const bytes = createZipBytes(files);
@@ -77,7 +90,7 @@ export function PublishView({
   };
 
   const handleDownloadVsix = () => {
-    const bytes = buildVsCodeVsixBytes(config);
+    const bytes = buildVsCodeVsixBytes(config, effectivePublisher);
     downloadBinaryFile(`${cli}-vscode-${config.version}.vsix`, bytes, 'application/vsix');
   };
 
@@ -270,6 +283,69 @@ export function PublishView({
           </div>
         </section>
 
+        {/* Publish to VS Code Marketplace */}
+        <section aria-labelledby="marketplace-heading" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <div>
+              <h2 id="marketplace-heading" className="text-lg font-semibold text-slate-900">
+                Publish to VS Code Marketplace
+              </h2>
+              <p className="text-xs text-slate-500">
+                Packages a Marketplace-ready <code className="font-mono text-slate-700">.vsix</code> with a 128×128 PNG icon, <code className="font-mono text-slate-700">LICENSE</code>, <code className="font-mono text-slate-700">CHANGELOG.md</code>, TextMate grammar, and bundled <code className="font-mono text-slate-700">{cli} lsp</code> server.
+              </p>
+            </div>
+            <a
+              href="https://marketplace.visualstudio.com/manage"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-blue-700" />
+              Open Marketplace Portal
+            </a>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label className="space-y-1 flex-1 max-w-sm">
+                <span className="text-xs font-medium text-slate-700">
+                  VS Code Marketplace Publisher ID
+                </span>
+                <input
+                  type="text"
+                  value={marketplacePublisher}
+                  onChange={(e) => setMarketplacePublisher(e.target.value)}
+                  placeholder={cli}
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleDownloadVsix}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 hover:bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+              >
+                <Package className="h-3.5 w-3.5" />
+                Download {cli}-vscode-{config.version}.vsix
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600">
+              <div className="rounded-md bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                <div className="font-semibold text-slate-900">1. Create a publisher</div>
+                <p>Sign in at <code className="font-mono text-slate-800">marketplace.visualstudio.com/manage</code> and copy your unique Publisher ID into the field above.</p>
+              </div>
+              <div className="rounded-md bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                <div className="font-semibold text-slate-900">2. Upload directly (easiest)</div>
+                <p>Click <strong>New extension → Visual Studio Code</strong> and drag-and-drop <code className="font-mono text-slate-800">{cli}-vscode-{config.version}.vsix</code>.</p>
+              </div>
+              <div className="rounded-md bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                <div className="font-semibold text-slate-900">3. Or publish via CLI</div>
+                <p>Run <code className="font-mono text-slate-800">npx @vscode/vsce publish --packagePath {cli}-vscode-{config.version}.vsix</code> with an Azure DevOps PAT.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Code Files to .vsix Converter */}
         <section aria-labelledby="vsix-heading" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
@@ -281,14 +357,6 @@ export function PublishView({
                 Select any code files (or an extension folder with <code className="font-mono text-slate-700">package.json</code>) to package them into an installable VS Code <code className="font-mono text-slate-700">.vsix</code> archive with <code className="font-mono text-slate-700">[Content_Types].xml</code> and <code className="font-mono text-slate-700">extension.vsixmanifest</code>.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadVsix}
-              className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 text-xs font-medium text-blue-800 whitespace-nowrap shrink-0"
-            >
-              <Package className="h-3.5 w-3.5" />
-              Export {config.name} .vsix
-            </button>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
@@ -462,6 +530,16 @@ ${cli} --version
 npm login
 npm publish --dry-run
 npm publish --access public`}
+                </pre>
+              </div>
+              <div className="space-y-1 pt-3 border-t border-slate-800">
+                <div className="text-slate-400 font-sans text-[11px] font-medium">
+                  4. Publish extension to VS Code Marketplace
+                </div>
+                <pre className="text-amber-300 overflow-x-auto leading-relaxed">
+{`code --install-extension ${cli}-vscode-${config.version}.vsix
+npx @vscode/vsce login ${effectivePublisher}
+npx @vscode/vsce publish --packagePath ${cli}-vscode-${config.version}.vsix`}
                 </pre>
               </div>
             </div>
